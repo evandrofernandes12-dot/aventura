@@ -97,5 +97,66 @@ func _ready() -> void:
 	j._comeca(true, "vila")
 	await quadros(5)
 	ok("continuar do ponto salvo", j.cacos == 2 and j.sombras.size() == 1 and j.fase == Jogo.CACAR and j.estado == "jogo")
+	# ---- Norte
+	j.queue_free()
+	await quadros(3)
+	Jogo.destino = {"ir": "runas", "heroi": "teo", "continua": false}
+	j = (load("res://cenas/Jogo.tscn") as PackedScene).instantiate() as Jogo
+	add_child(j)
+	h = j.heroi
+	for x in j.sombras:
+		x.set_physics_process(false)
+	await quadros(40)
+	ok("chegou no Norte", Mundo.regiao == 1 and h.is_on_floor() and h.tem_voo, h.global_position)
+	for b in j.aldeoes:
+		ok("aldeão " + b.quem + " no lugar", absf(b.position.y - Mundo.altura(b.position.x, b.position.z)) < 0.05)
+	y0 = h.global_position.y
+	Controle.aperta("pular")
+	await quadros(20)
+	Controle.solta("pular")
+	Controle.aperta("pular")
+	alto = 0.0
+	for i in 170:
+		await get_tree().physics_frame
+		alto = maxf(alto, h.global_position.y - y0)
+	Controle.solta("pular")
+	var maior: float = 0.0
+	for i in Neve.ILHAS:
+		maior = maxf(maior, i.y)
+	ok("voo alcança a ilha mais alta", alto > maior + 0.8, snappedf(alto, 0.01))
+	await quadros(220)
+	ok("pousou e recuperou o fôlego", h.is_on_floor() and h.folego > Heroi.VOO_TEMPO - 0.1, snappedf(h.folego, 0.01))
+	# voar com o dedo: toca em PULAR, solta, toca de novo e segura
+	var bp: Vector2 = j.toque.botoes()["pular"][0]
+	y0 = h.global_position.y
+	for passo: Array in [[true, 8], [false, 10], [true, 70]]:
+		if passo[0]:
+			j.toque._encosta(0, bp)
+		else:
+			j.toque._larga(0)
+		await quadros(passo[1])
+	ok("voa pelo botão de toque", h.acao == "voa" and h.global_position.y > y0 + 3.0 and j.toque.botoes()["pular"][2] == "VOAR", snappedf(h.global_position.y - y0, 0.01))
+	j.toque._larga(0)
+	await quadros(250)
+	h.global_position = Vector3(0, 2, -26 + 2)
+	await quadros(40)
+	h.global_position = Vector3(0, 1, Mundo.riacho(0))
+	await quadros(100)
+	ok("queda no abismo volta para a beirada", h.global_position.y > 0.0 and h.vida >= 1 and absf(h.global_position.z - Mundo.riacho(0)) > 9.0, h.global_position)
+	s = j.sombras[0]
+	s.set_physics_process(true)
+	s.global_position = h.global_position + Vector3(0, 0, 9)
+	h.global_position = Mundo.no_chao(3, 5)
+	s.global_position = Mundo.no_chao(3, 11.5)
+	h.olha(Vector3.BACK)
+	s._espera = 0.0
+	s.vida = 9
+	Controle.aperta("escudo")
+	var volta: bool = false
+	for i in 260:
+		await get_tree().physics_frame
+		volta = volta or s.vida < 9
+	Controle.solta("escudo")
+	ok("escudo devolve o gelo", volta, s.vida)
 	print("MEDIDA total de erros: ", erros)
 	get_tree().quit(1 if erros > 0 else 0)

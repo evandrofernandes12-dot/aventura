@@ -2,7 +2,9 @@ class_name Sombra
 extends Node3D
 ## Sombra partida: bicho de pedra negra com rachaduras violeta. Avisa antes de atacar (olhos acesos, corpo encolhe).
 
-const PRETO := Color(0.13, 0.11, 0.19)
+var gelo: bool = false # Sombra do Norte: azul e atira pedra de gelo de longe
+var PRETO := Color(0.13, 0.11, 0.19)
+var _racha := Boneco.VIOLETA
 var jogo: Jogo
 var tamanho: float = 1.0
 var vida: int = 4
@@ -27,6 +29,9 @@ static var _branco: StandardMaterial3D
 
 func _ready() -> void:
 	vida_max = vida
+	if gelo:
+		PRETO = Color(0.3, 0.45, 0.68)
+		_racha = Color(0.5, 0.92, 1.0)
 	casa = global_position
 	scale = Vector3.ONE * tamanho
 	add_child(_corpo)
@@ -38,8 +43,8 @@ func _ready() -> void:
 		f.cil(0.1, 0.0, 0.42, Vector3(0.05 * (i % 2), 1.5 - i * 0.24, 0.42 + 0.05 * sin(i)), PRETO.lightened(0.12), Vector3(62, 0, 0), Forma.FOSCO, 6)
 	var c: Array[Vector3] = [Vector3(-0.28, 1.28, -0.42), Vector3(-0.05, 1.1, -0.53), Vector3(-0.15, 0.92, -0.53), Vector3(0.12, 0.76, -0.5), Vector3(0.04, 0.55, -0.42)]
 	for i in 4:
-		f.osso(c[i], c[i + 1], 0.035, 0.03, Boneco.VIOLETA, Forma.BRILHO)
-	f.osso(c[1], Vector3(0.3, 1.22, -0.42), 0.03, 0.012, Boneco.VIOLETA, Forma.BRILHO)
+		f.osso(c[i], c[i + 1], 0.035, 0.03, _racha, Forma.BRILHO)
+	f.osso(c[1], Vector3(0.3, 1.22, -0.42), 0.03, 0.012, _racha, Forma.BRILHO)
 	f.no(_corpo)
 	_cab.position = Vector3(0, 1.45, -0.22)
 	_corpo.add_child(_cab)
@@ -54,7 +59,7 @@ func _ready() -> void:
 	f.no(_cab)
 	f = Forma.new()
 	for sx: float in [-1.0, 1.0]:
-		f.bola(0.07, Vector3(sx * 0.14, 0.06, -0.31), Color(0.8, 0.5, 1.0), Vector3(1.3, 0.75, 0.6), Vector3(0, 0, sx * 18), Forma.BRILHO)
+		f.bola(0.07, Vector3(sx * 0.14, 0.06, -0.31), Color(0.8, 0.5, 1.0) if not gelo else Color(0.6, 0.95, 1.0), Vector3(1.3, 0.75, 0.6), Vector3(0, 0, sx * 18), Forma.BRILHO)
 	_olhos = f.no(_cab, false)
 	for sx: float in [-1.0, 1.0]:
 		var b := Node3D.new()
@@ -107,7 +112,7 @@ func _physics_process(dt: float) -> void:
 	para.y = 0
 	var d: float = para.length()
 	var alvo := Vector3.ZERO
-	var pode: bool = h.livre and h.vida > 0 and h.global_position.distance_to(casa) < 24.0
+	var pode: bool = h.livre and h.vida > 0 and h.global_position.distance_to(casa) < 24.0 and (Mundo.regiao == 0 or h.global_position.z < 16.5) # a aldeia é segura
 	match estado:
 		"ronda":
 			if t > 2.6:
@@ -129,6 +134,9 @@ func _physics_process(dt: float) -> void:
 			elif d < 2.5 + 0.4 * tamanho and _espera <= 0.0:
 				_muda("arma")
 				Som.toca("sombra_avisa", -7.0, 1.5 / tamanho)
+			elif gelo and d > 5.0 and d < 12.0 and _espera <= 0.0:
+				_muda("mira")
+				Som.toca("sombra_avisa", -7.0, 1.7)
 			elif d > 2.0:
 				alvo = para.normalized() * 3.5
 			else: # espera a vez rodando em volta
@@ -137,6 +145,12 @@ func _physics_process(dt: float) -> void:
 			_vira(para, dt, 5.0)
 			if t > 0.62:
 				_muda("bote")
+		"mira":
+			_vira(para, dt, 8.0)
+			if t > 0.75:
+				Gelo.atira(jogo, self, global_position + Vector3(0, 1.9, 0) + frente() * 0.4, 11.0, 0.3)
+				_espera = 1.6
+				_muda("descansa")
 		"bote":
 			alvo = frente() * (9.5 if t < 0.26 else 0.0)
 			if not _acertou and t > 0.06 and t < 0.34 and d < 1.3 + 0.35 * tamanho and frente().dot(para.normalized()) > 0.2:
@@ -178,7 +192,10 @@ func _physics_process(dt: float) -> void:
 		ate = ate.normalized() * 0.75 * tamanho
 		p.x = h.global_position.x + ate.x
 		p.z = h.global_position.z + ate.y
-	p.z = minf(p.z, -2.0) # não passa do riacho: a vila é segura
+	if Mundo.regiao == 0:
+		p.z = minf(p.z, -2.0) # não passa do riacho: a vila é segura
+	else:
+		p.z = clampf(p.z, -23.0, 13.0)
 	p.y = Mundo.altura(p.x, p.z)
 	global_position = p
 	if estado == "ronda" and _rumo.length() > 0.1:
@@ -213,6 +230,10 @@ func _anima(dt: float) -> void:
 			br = 2.5 * k
 			y = -0.16 * k + 0.02 * sin(t * 60.0)
 			olho = 1.0 + 1.3 * k
+		"mira":
+			inc = 0.22
+			br = 2.7
+			olho = 1.9
 		"bote":
 			var k: float = smoothstep(0.0, 0.14, t)
 			inc = lerpf(0.34, -0.6, k)
@@ -266,3 +287,8 @@ func _pisca() -> void:
 	for m in _malhas:
 		if is_instance_valid(m):
 			m.material_overlay = null
+
+
+## A própria pedra de gelo voltou no escudo do herói.
+func devolvida() -> void:
+	apanha(3, frente() * -5.0)

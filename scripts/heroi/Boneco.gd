@@ -23,6 +23,15 @@ const VISUAIS: Dictionary = {
 	"cora": {"pele": Color(0.85, 0.67, 0.55), "cabelo": Color(0.78, 0.33, 0.13), "penteado": "marias", "roupa": Color(0.32, 0.62, 0.42),
 		"manga": Color(0.95, 0.9, 0.78), "calca": Color(0.55, 0.38, 0.28), "bota": Color(0.5, 0.27, 0.16), "olho": Color(0.2, 0.5, 0.25),
 		"cilios": true, "saia": Color(0.32, 0.62, 0.42), "tamanho": 0.74, "sardas": true},
+	"astrid": {"pele": Color(0.86, 0.66, 0.54), "cabelo": Color(0.92, 0.7, 0.32), "penteado": "elmo", "roupa": Color(0.2, 0.42, 0.62),
+		"manga": Color(0.88, 0.84, 0.76), "calca": Color(0.36, 0.3, 0.32), "bota": Color(0.45, 0.3, 0.2), "olho": Color(0.2, 0.5, 0.75),
+		"cilios": true, "pele_animal": true, "tamanho": 1.04},
+	"ulfo": {"pele": Color(0.82, 0.58, 0.46), "cabelo": Color(0.8, 0.32, 0.12), "penteado": "elmo", "roupa": Color(0.5, 0.2, 0.18),
+		"manga": Color(0.62, 0.5, 0.38), "calca": Color(0.3, 0.32, 0.4), "bota": Color(0.36, 0.24, 0.17), "olho": Color(0.25, 0.4, 0.25),
+		"barba": true, "pele_animal": true, "avental": Color(0.42, 0.28, 0.18), "tamanho": 1.16},
+	"liv": {"pele": Color(0.9, 0.7, 0.58), "cabelo": Color(0.95, 0.85, 0.6), "penteado": "marias", "roupa": Color(0.62, 0.3, 0.55),
+		"manga": Color(0.93, 0.9, 0.84), "calca": Color(0.4, 0.32, 0.36), "bota": Color(0.5, 0.34, 0.24), "olho": Color(0.35, 0.55, 0.8),
+		"cilios": true, "saia": Color(0.62, 0.3, 0.55), "tamanho": 0.74, "sardas": true, "pele_animal": true},
 }
 
 var visual: Dictionary
@@ -31,6 +40,8 @@ var giro := Node3D.new()   # gira o corpo inteiro no rolamento
 var j: Dictionary = {}     # articulações
 var espada: Node3D
 var escudo_luz: MeshInstance3D
+var _asas: Array[Node3D] = []
+var _asa_abre: float = 0.0
 var _pose: Dictionary = {} # ângulos atuais
 var _panos: Array[Array] = []
 var _olhos: Node3D
@@ -120,6 +131,10 @@ func _corpo() -> void:
 		f.anel(0.08, 0.195, Vector3(0, 0.515, 0), (v["detalhe"] as Color).darkened(0.1), Vector3(-5, 0, 8))
 		for i in 3:
 			f.anel(0.02, 0.045, Vector3(-0.17 + i * 0.075 - (0.0 if i < 2 else -0.12), 0.0, -0.17), LATAO, Vector3(90, 0, 0), Forma.METAL)
+	elif v.has("pele_animal"): # gola de pele do Norte
+		for i in 11:
+			var a: float = TAU * i / 11.0
+			f.bola(0.1, Vector3(cos(a) * 0.18, 0.46, sin(a) * 0.14), Color(0.86, 0.82, 0.78).darkened(0.1 * (i % 2)))
 	elif quem == "cora":
 		f.caixa(Vector3(0.05, 0.4, 0.31), Vector3(-0.1, 0.27, 0), roupa.lightened(0.2), Vector3.ZERO, 0.02)
 		f.caixa(Vector3(0.05, 0.4, 0.31), Vector3(0.1, 0.27, 0), roupa.lightened(0.2), Vector3.ZERO, 0.02)
@@ -177,7 +192,7 @@ func _cabeca() -> void:
 		f.bola(0.06, Vector3(sx * 0.285, -0.02, 0.01), pele, Vector3(0.55, 1.0, 0.8))
 		f.bola(0.045, Vector3(sx * 0.16, -0.095, -0.209), pele.lerp(Color(0.95, 0.35, 0.3), 0.28), Vector3(1.0, 0.62, 0.2), Vector3(0, -sx * 35, 0)) # bochecha
 		var bravo: float = 7.0 if v.has("heroi") else -8.0 # herói decidido, aldeão simpático
-		if v["penteado"] != "gorro":
+		if v["penteado"] not in ["gorro"]:
 			f.caixa(Vector3(0.105, 0.024, 0.03), Vector3(sx * 0.112, 0.122, -0.247), cab if v["penteado"] != "idosa" else Color(0.7, 0.7, 0.74), Vector3(14, -sx * 22, sx * bravo), 0.01)
 	f.bola(0.031, Vector3(0, -0.05, -0.283), pele.lightened(0.05), Vector3(1.0, 0.85, 0.9))
 	# sorriso leve desenhado sobre a pele
@@ -228,6 +243,17 @@ func _cabelo(f: Forma, estilo: String, cor: Color) -> void:
 		return
 	f.bola(0.3, Vector3(0, 0.055, 0.05), cor, Vector3(1.0, 0.96, 0.95))
 	match estilo:
+		"elmo":
+			f.bola(0.315, Vector3(0, 0.075, 0.025), ACO.darkened(0.12), Vector3(1.0, 0.97, 0.98), Vector3.ZERO, Forma.METAL)
+			f.anel(0.255, 0.335, Vector3(0, 0.14, 0.01), LATAO, Vector3(-8, 0, 0), Forma.METAL)
+			f.caixa(Vector3(0.05, 0.3, 0.6), Vector3(0, 0.25, 0.02), LATAO, Vector3(-6, 0, 0), 0.02, Forma.METAL)
+			for sx: float in [-1.0, 1.0]:
+				f.osso(Vector3(sx * 0.27, 0.2, 0.02), Vector3(sx * 0.46, 0.27, 0.0), 0.075, 0.06, Color(0.92, 0.88, 0.78))
+				f.osso(Vector3(sx * 0.46, 0.27, 0.0), Vector3(sx * 0.5, 0.52, -0.04), 0.06, 0.01, Color(0.92, 0.88, 0.78))
+				if not visual.has("barba"): # tranças compridas
+					for i in 6:
+						f.bola(0.07 - 0.006 * i, Vector3(sx * (0.25 + 0.012 * i), -0.06 - 0.085 * i, -0.06 - 0.02 * i), cor.darkened(0.08 * (i % 2)))
+					f.anel(0.02, 0.05, Vector3(sx * 0.32, -0.53, -0.17), LATAO, Vector3.ZERO, Forma.METAL)
 		"coque":
 			for i in 34: # cachos em volta, deixando o rosto livre
 				var a: float = i * 2.399
@@ -277,6 +303,19 @@ func _equipa() -> void:
 	espada.rotation_degrees.x = -90.0 # com o braço para baixo, a lâmina aponta para a frente
 	(j["maoD"] as Node3D).add_child(espada)
 	var det: Color = visual["detalhe"]
+	for sx: float in [-1.0, 1.0]: # Asas do Vento: penas de luz, só aparecem voando
+		var asa := Node3D.new()
+		asa.position = Vector3(sx * 0.08, 0.36, 0.2)
+		(j["tronco"] as Node3D).add_child(asa)
+		for i in 5:
+			var g := Forma.new()
+			g.bola(0.5, Vector3(0, 0.5, 0), Color.WHITE, Vector3(0.24, 1.0, 0.05))
+			var m: MeshInstance3D = g.no(asa, false)
+			m.material_override = Mundo.luz(Color(0.35, 0.85, 1.0).lerp(Color(0.7, 0.55, 1.0), i / 4.0), 1.0, 0.55)
+			m.rotation_degrees = Vector3(6.0 * i, 0, -sx * (38.0 + i * 24.0))
+			m.scale = Vector3.ONE * (1.25 - i * 0.15)
+		asa.visible = false
+		_asas.append(asa)
 	if quem == "nara": # meia-capa: do ombro esquerdo até o meio das costas
 		_pano(Vector3(-0.07, 0.44, 0.17), 0.4, 0.21, 3, det, Vector3(0, -10, 0))
 		_pano(Vector3(-0.27, 0.45, 0.02), 0.24, 0.17, 2, det.darkened(0.1), Vector3(0, -78, 0))
@@ -493,6 +532,22 @@ func anima(dt: float, vel: float, no_chao: bool, vy: float, acao: String = "", t
 		"espera": # mão estendida esperando a espada voltar
 			p["bracoD"] = Vector3(96, -12, 6)
 			p["anteD"] = Vector3(8, 0, 0)
+		"voa":
+			rigidez = 9.0
+			p["quadril"] = Vector3(-22.0 - 30.0 * k, 0, sin(_tempo * 2.2) * 5.0)
+			p["tronco"] = Vector3(-8, 0, 0)
+			p["cabeca"] = Vector3(24.0 + 22.0 * k, 0, 0)
+			p["coxaE"] = Vector3(4 + sin(_tempo * 3.0) * 6.0, 0, -5)
+			p["coxaD"] = Vector3(-16 - sin(_tempo * 3.0) * 6.0, 0, 5)
+			p["canelaE"] = Vector3(-34, 0, 0)
+			p["canelaD"] = Vector3(-20, 0, 0)
+			p["peE"] = Vector3(-38, 0, 0)
+			p["peD"] = Vector3(-38, 0, 0)
+			p["bracoE"] = Vector3(30.0 * k, 0, -74 + sin(_tempo * 2.6) * 6.0)
+			p["bracoD"] = Vector3(-12, 0, 58)
+			p["anteE"] = Vector3(14, 0, 0)
+			p["anteD"] = Vector3(10, 0, 0)
+			p["maoD"] = Vector3(20, 0, 0)
 		"dano":
 			rigidez = 30.0
 			var d: float = 1.0 - smoothstep(0.4, 1.0, t)
@@ -580,3 +635,12 @@ func brilho(m: Material) -> void:
 ## Some quando a câmera fica colada (parede atrás), para não ver por dentro da cabeça.
 func transparency_perto(dist: float) -> void:
 	giro.visible = dist > 1.25
+
+
+func asas(dt: float, voando: bool) -> void:
+	_asa_abre = move_toward(_asa_abre, 1.0 if voando else 0.0, dt * 6.0)
+	for i in _asas.size():
+		var sx: float = -1.0 if i == 0 else 1.0
+		_asas[i].visible = _asa_abre > 0.02
+		_asas[i].scale = Vector3.ONE * maxf(0.01, _asa_abre)
+		_asas[i].rotation.y = sx * (0.35 + 0.45 * sin(_tempo * 9.0))

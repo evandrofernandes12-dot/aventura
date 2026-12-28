@@ -8,8 +8,9 @@ Aventura 3D original para jogar no navegador do celular, do tablet ou do computa
 O tempo rachou. A Rainha Sem Hora abriu fendas que misturam todas as épocas do mundo. Nara ou Téo, com uma espada
 quebrada pelo próprio tempo e o besouro Tico, precisa fechá-las uma a uma.
 
-## Versão 0.1
-Vila do Presente, ponte, campo com três Sombras e o Círculo de Pedra.
+## Versão 0.2
+1. **Vila do Presente:** ponte, campo com três Sombras e o Círculo de Pedra.
+2. **Montanhas do Norte:** aldeia viking, Asas do Vento, três runas nas ilhas do céu, abismo e o Gigante de Gelo.
 
 | Ação | Toque | Teclado |
 |---|---|---|
@@ -20,13 +21,14 @@ Vila do Presente, ponte, campo com três Sombras e o Círculo de Pedra.
 | Escudo (segurar) | ESCUDO | K |
 | Lançar a espada | LANÇAR | L |
 | Golpe da Fenda | PULAR e, no ar, ATACAR | Espaço e, no ar, J |
+| Voar (depois de falar com Astrid) | PULAR, soltar e segurar VOAR | Espaço, soltar e segurar Espaço |
 | Conversar | FALAR | E |
 
 ## Para quem programa
 - Godot 4.3, GDScript. Personagens, casas e cenário são feitos por código (`scripts/nucleo/Forma.gd`, `scripts/heroi/Boneco.gd`, `scripts/mundo/Mundo.gd`).
 - `testes/roda.sh`: mede cada movimento e faz um robô jogar do começo ao fim. Se falhar, nada é publicado.
 - Todo envio ao ramo `main` testa e publica (`.github/workflows/publicar.yml`).
-- Atalhos: `?ir=vila|campo|circulo` no link, ou `godot -- ir=campo heroi=teo foto=/tmp/a.png`.
+- Atalhos: `?ir=vila|campo|circulo|norte|runas|gigante` no link, ou `godot -- ir=campo heroi=teo foto=/tmp/a.png`.
 - Não mudar `config/custom_user_dir_name` nem o arquivo de `Save.gd`: o progresso dos jogadores fica ali.
 
 ## Créditos

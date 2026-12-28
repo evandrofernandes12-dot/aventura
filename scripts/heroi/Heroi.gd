@@ -6,6 +6,8 @@ const CORRE: float = 5.8
 const ROLA: float = 8.8
 const PULO: float = 8.7
 const QUEDA: float = 24.0
+const VOO: float = 8.0
+const VOO_TEMPO: float = 3.2
 const DURACAO: Dictionary = {"rolar": 0.56, "corte1": 0.36, "corte2": 0.36, "corte3": 0.54, "impacto": 0.62, "lancar": 0.36, "dano": 0.42}
 const VIDA_MAX: int = 10 # cada coração vale 2
 
@@ -18,6 +20,10 @@ var tempo: float = 0.0
 var defende: bool = false
 var livre: bool = true # falso em conversa e cenas
 var gesto: String = ""  # pose de cena (vitoria, conversa)
+var tem_voo: bool = false # magia das Asas do Vento
+var folego: float = VOO_TEMPO
+var _seguro := Vector3.ZERO # último chão firme, para voltar de um abismo
+var _seguro_t: float = 0.0
 var _bateu: bool = false
 var _emenda: bool = false
 var _ultimo_corte: int = 0
@@ -114,6 +120,11 @@ func _physics_process(dt: float) -> void:
 			acel = 60.0
 		"queda":
 			alvo = Vector3.ZERO
+		"voa":
+			alvo = d * VOO
+			acel = 26.0
+			if d.length() > 0.08:
+				_vira(d, dt, 7.0)
 		"dano", "impacto", "lancar", "caiu":
 			acel = 26.0
 	velocity.x = move_toward(velocity.x, alvo.x + _empurrao.x, acel * dt)
@@ -124,6 +135,13 @@ func _physics_process(dt: float) -> void:
 	velocity.y -= QUEDA * dt
 	if acao == "queda":
 		velocity.y = minf(velocity.y, -15.0) if tempo > 0.16 else 1.5
+	if acao == "voa": # segurar PULAR sobe; soltar plana
+		folego -= dt
+		velocity.y = move_toward(velocity.y, 3.4 if Controle.segurando("pular") else -0.7, 60.0 * dt)
+		if folego <= 0.0 or not livre:
+			acao = ""
+	elif is_on_floor():
+		folego = minf(VOO_TEMPO, folego + dt * 4.0)
 	var vy: float = velocity.y
 	var no_ar: bool = not is_on_floor()
 	move_and_slide()
@@ -133,7 +151,16 @@ func _physics_process(dt: float) -> void:
 	if global_position.y < chao - 1.5: # nunca deixa cair para baixo do mundo
 		global_position.y = chao + 0.3
 		velocity.y = 0.0
+	if Mundo.regiao == 1 and global_position.y < -5.0 and acao != "caiu":
+		jogo.caiu_no_abismo(_seguro)
+	_seguro_t += dt
+	if _seguro_t > 0.25 and is_on_floor() and chao > -0.5:
+		_seguro_t = 0.0
+		if Mundo.regiao == 0 or absf(global_position.z - Mundo.riacho(global_position.x)) > 9.6:
+			_seguro = global_position
 	if no_ar and is_on_floor():
+		if acao == "voa":
+			acao = ""
 		if acao == "queda":
 			_impacto()
 		elif vy < -4.0:
@@ -146,7 +173,8 @@ func _physics_process(dt: float) -> void:
 	var pose: String = acao if acao != "" else gesto
 	if pose == "" and _voo != null and _voo_volta:
 		pose = "espera"
-	boneco.anima(dt, vel if acao == "" else 0.0, is_on_floor(), velocity.y, pose, tempo / dur, defende)
+	boneco.asas(dt, acao == "voa")
+	boneco.anima(dt, vel if acao in ["", "voa"] else 0.0, is_on_floor(), velocity.y, pose, tempo / dur, defende)
 
 
 func _vira(d: Vector3, dt: float, rapidez: float) -> void:
@@ -170,6 +198,16 @@ func _comandos(d: Vector3) -> void:
 			_coiote = 0.0
 			Som.toca("pulo", -6.0)
 			return
+	if acao == "" and tem_voo and _coiote <= 0.0 and folego > 0.2 and not is_on_floor() and Controle.usou("pular"):
+		_comeca("voa")
+		velocity.y = maxf(velocity.y, 3.0) # decola mesmo apertando já perto do chão
+		Som.toca("asas", -3.0)
+		Efeito.faisca(jogo, global_position + Vector3(0, 0.8, 0), Color(0.5, 0.95, 1.0), 14)
+		return
+	if acao == "voa" and Controle.usou("atacar") and tem_espada():
+		_comeca("queda")
+		Som.toca("corte_forte", -4.0, 0.8)
+		return
 	if acao == "" and Controle.usou("lancar") and tem_espada():
 		_mira(d, 12.0)
 		_comeca("lancar")
@@ -208,8 +246,8 @@ func _acoes(dt: float) -> void:
 	if acao == "":
 		return
 	tempo += dt
-	if acao in ["queda", "caiu"]:
-		if acao == "queda" and tempo > 1.6:
+	if acao in ["queda", "caiu", "voa"]:
+		if acao == "queda" and tempo > 2.5:
 			acao = ""
 		return
 	var f: float = tempo / float(DURACAO[acao])

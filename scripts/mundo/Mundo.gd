@@ -3,22 +3,38 @@ extends Node3D
 ## Vila, campo, riacho e Círculo de Pedra. O relevo é uma fórmula (`altura`), então qualquer um sabe onde é o chão.
 
 const PASSO: float = 1.5
-const CAMINHO: Array[Vector2] = [Vector2(0, 56), Vector2(0, 34), Vector2(0, 15), Vector2(0, 5), Vector2(-2, -10), Vector2(-9, -24), Vector2(3, -40), Vector2(0, -56), Vector2(0, -70)]
-const PRACA := Vector2(0, 34)
-const CIRCULO := Vector2(0, -70)
-const LIMITE := Rect2(-42, -82, 90, 141)
-const CASAS: Array = [[-14.0, 43.0, 118.0, 0], [14.5, 44.0, -122.0, 1], [-16.0, 27.0, 72.0, 2], [16.0, 27.5, -70.0, 3], [-6.5, 55.0, 165.0, 4], [8.5, 56.0, -168.0, 0]]
+const CAMINHO_VILA: Array[Vector2] = [Vector2(0, 56), Vector2(0, 34), Vector2(0, 15), Vector2(0, 5), Vector2(-2, -10), Vector2(-9, -24), Vector2(3, -40), Vector2(0, -56), Vector2(0, -70)]
+const CASAS_VILA: Array = [[-14.0, 43.0, 118.0, 0], [14.5, 44.0, -122.0, 1], [-16.0, 27.0, 72.0, 2], [16.0, 27.5, -70.0, 3], [-6.5, 55.0, 165.0, 4], [8.5, 56.0, -168.0, 0]]
 const TELHADOS: Array[Color] = [Color(0.72, 0.2, 0.2), Color(0.16, 0.42, 0.62), Color(0.88, 0.5, 0.14), Color(0.42, 0.24, 0.58), Color(0.18, 0.5, 0.36)]
 const MADEIRA := Color(0.42, 0.26, 0.16)
 const PEDRA := Color(0.56, 0.54, 0.62)
 
+# medidas do lugar atual; `prepara` troca tudo antes de montar
+static var regiao: int = 0 # 0 = Vila do Presente, 1 = Montanhas do Norte
+static var CAMINHO: Array[Vector2] = CAMINHO_VILA
+static var CASAS: Array = CASAS_VILA
+static var PRACA := Vector2(0, 34)
+static var CIRCULO := Vector2(0, -70)
+static var RAIO_CIRCULO: float = 8.4
+static var LIMITE := Rect2(-42, -82, 90, 141)
 static var _r1: FastNoiseLite
 static var _r2: FastNoiseLite
+var portal: Node3D
 var obstaculos: Array[Vector3] = [] # x, z, raio
 var fenda_ceu: Node3D
 var fenda_chao: Node3D
 var corpo := StaticBody3D.new()
 var ambiente := Environment.new()
+
+
+static func prepara(r: int) -> void:
+	regiao = r
+	CAMINHO = Neve.CAMINHO if r == 1 else CAMINHO_VILA
+	CASAS = Neve.CASAS if r == 1 else CASAS_VILA
+	PRACA = Neve.PRACA if r == 1 else Vector2(0, 34)
+	CIRCULO = Neve.ARENA if r == 1 else Vector2(0, -70)
+	RAIO_CIRCULO = 15.0 if r == 1 else 8.4
+	LIMITE = Rect2(-44, -84, 88, 143) if r == 1 else Rect2(-42, -82, 90, 141)
 
 
 static func altura(x: float, z: float) -> float:
@@ -31,6 +47,8 @@ static func altura(x: float, z: float) -> float:
 		_r2.frequency = 0.055
 	var a: float = _r1.get_noise_2d(x, z)
 	var b: float = _r2.get_noise_2d(x, z)
+	if regiao == 1:
+		return Neve.altura(x, z, a, b)
 	var h: float = maxf(a * 5.5 + b * 1.4 + 0.9, 0.05)
 	var plano: float = minf(smoothstep(23.0, 34.0, Vector2(x, z - 38).length()), smoothstep(8.0, 16.0, Vector2(x, z - 5).length()))
 	h *= plano
@@ -41,7 +59,9 @@ static func altura(x: float, z: float) -> float:
 	return lerpf(h, -1.9, 1.0 - smoothstep(1.7, 4.8, absf(z - riacho(x))))
 
 
-static func riacho(x: float) -> float:
+static func riacho(x: float) -> float: # no Norte, é o meio do abismo
+	if regiao == 1:
+		return Neve.abismo(x)
 	return 5.0 + sin(x * 0.07) * 3.5
 
 
@@ -62,6 +82,11 @@ func _ready() -> void:
 	add_child(corpo)
 	_luz()
 	_relevo()
+	if regiao == 1:
+		_circulo()
+		_longe()
+		Neve.monta(self)
+		return
 	_agua()
 	_vila()
 	_ponte()
@@ -81,6 +106,10 @@ func _luz() -> void:
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	var m := ShaderMaterial.new()
 	m.shader = load("res://assets/shaders/ceu.gdshader") as Shader
+	if regiao == 1:
+		m.set_shader_parameter("alto", Color(0.07, 0.12, 0.38))
+		m.set_shader_parameter("baixo", Color(0.62, 0.78, 0.98))
+		m.set_shader_parameter("aurora", 1.0)
 	var ceu := Sky.new()
 	ceu.sky_material = m
 	ceu.radiance_size = Sky.RADIANCE_SIZE_32
@@ -93,13 +122,17 @@ func _luz() -> void:
 	env.fog_light_color = Color(0.84, 0.64, 0.7)
 	env.fog_density = 0.0032
 	env.fog_sky_affect = 0.0
+	if regiao == 1:
+		env.fog_light_color = Color(0.62, 0.74, 0.94)
+		env.ambient_light_color = Color(0.6, 0.7, 1.0)
+		env.ambient_light_energy = 0.55
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	var sol := DirectionalLight3D.new()
 	sol.rotation_degrees = Vector3(-37, -42, 0)
 	sol.light_color = Color(1.0, 0.86, 0.66)
-	sol.light_energy = 1.05
+	sol.light_energy = 1.05 if regiao == 0 else 0.8
 	sol.shadow_enabled = true
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sol.directional_shadow_max_distance = 42.0
@@ -132,9 +165,9 @@ func _relevo() -> void:
 			var q := Vector2(p.x, p.z)
 			var trilha: float = 1.0 - smoothstep(1.2, 3.2, perto_caminho(q)) if absf(p.x) < 16.0 else 0.0
 			var praca: float = 1.0 - smoothstep(7.0, 9.5, q.distance_to(PRACA))
-			praca = maxf(praca, 1.0 - smoothstep(7.5, 10.0, q.distance_to(CIRCULO)))
+			praca = maxf(praca, 1.0 - smoothstep(RAIO_CIRCULO - 0.9, RAIO_CIRCULO + 1.6, q.distance_to(CIRCULO)))
 			var areia: float = 1.0 - smoothstep(-0.7, -0.05, p.y)
-			var rocha: float = smoothstep(0.86, 0.68, nn.y) * smoothstep(1.5, 4.0, p.y)
+			var rocha: float = smoothstep(0.86, 0.68, nn.y) * (smoothstep(1.5, 4.0, p.y) if regiao == 0 else 1.0)
 			c.append(Color(trilha, areia, rocha, praca))
 	for k in nz - 1:
 		for i in nx - 1:
@@ -152,6 +185,11 @@ func _relevo() -> void:
 	m.shader = load("res://assets/shaders/chao.gdshader") as Shader
 	for t: Array in [["grama", "grama"], ["terra", "terra"], ["areia", "areia"], ["rocha", "pedra"], ["calcada", "paralelepipedo"]]:
 		m.set_shader_parameter(t[0], load("res://assets/texturas/%s.jpg" % t[1]))
+	if regiao == 1:
+		m.set_shader_parameter("grama", load("res://assets/texturas/neve.jpg"))
+		m.set_shader_parameter("areia", load("res://assets/texturas/pedra.jpg"))
+		m.set_shader_parameter("tom1", Vector3(0.78, 0.9, 1.12))
+		m.set_shader_parameter("tom2", Vector3(1.0, 1.02, 1.08))
 	malha.surface_set_material(0, m)
 	var mi := MeshInstance3D.new()
 	mi.mesh = malha
@@ -390,19 +428,40 @@ func _ponte() -> void:
 
 
 func _circulo() -> void:
-	var y: float = 3.2
+	var y: float = altura(CIRCULO.x, CIRCULO.y)
 	var f := _forma()
-	for i in 9:
-		var a: float = TAU * i / 9.0 + 0.35
-		var p := Vector2(cos(a), sin(a)) * 8.4 + CIRCULO
-		if absf(p.x) < 2.6 and p.y > CIRCULO.y: # deixa a entrada livre
+	var quantas: int = 9 if regiao == 0 else 15
+	for i in quantas:
+		var a: float = TAU * i / quantas + 0.35
+		var p := Vector2(cos(a), sin(a)) * RAIO_CIRCULO + CIRCULO
+		if absf(p.x) < (2.6 if regiao == 0 else 5.0) and p.y > CIRCULO.y: # deixa a entrada livre
 			continue
 		var alto: float = 2.6 + 1.3 * absf(sin(i * 2.4))
 		f.pedra(i % 3, Vector3(0.75, alto * 0.62, 0.55), Vector3(p.x, y + alto * 0.42, p.y), PEDRA.darkened(0.05 * (i % 3)), Vector3(sin(i * 5.0) * 6.0, -rad_to_deg(a), 0))
 		f.osso(Vector3(p.x, y + 0.7, p.y).lerp(Vector3(CIRCULO.x, y + 0.7, CIRCULO.y), 0.085), Vector3(p.x, y + 1.7, p.y).lerp(Vector3(CIRCULO.x, y + 1.7, CIRCULO.y), 0.08), 0.045, 0.03, Color(0.25, 0.85, 1.0), Forma.BRILHO)
 		_cilindro(p.x, p.y, 0.85)
 	f.no(self)
-	fenda_chao = _fenda(Vector3(CIRCULO.x, y + 2.3, CIRCULO.y - 3.4), 4.6, 0.3, 4)
+	fenda_chao = _fenda(Vector3(CIRCULO.x, y + 2.3, CIRCULO.y - (3.4 if regiao == 0 else 11.0)), 4.6, 0.3, 4)
+
+
+## Portal entre as épocas: um anel de luz que gira.
+func abre_portal(pos: Vector3) -> void:
+	portal = Node3D.new()
+	portal.position = pos + Vector3(0, 1.9, 0)
+	add_child(portal)
+	for k: Array in [[1.35, 1.75, Color(0.3, 0.85, 1.0), 1.5, 0.99], [0.95, 1.3, Boneco.VIOLETA, 1.1, 0.6], [0.4, 0.85, Color(0.5, 0.9, 1.0), 0.9, 0.35]]:
+		var t := TorusMesh.new()
+		t.inner_radius = k[0]
+		t.outer_radius = k[1]
+		t.rings = 9 # poucas pontas de propósito: dá para ver girando
+		t.ring_segments = 5
+		var mi := MeshInstance3D.new()
+		mi.mesh = t
+		mi.rotation_degrees.x = 90
+		mi.scale.y = 0.25
+		mi.material_override = luz(k[2], k[3], k[4])
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		portal.add_child(mi)
 
 
 func _fenda(pos: Vector3, h: float, larg: float, semente: int) -> Node3D:
@@ -663,5 +722,8 @@ static func _flor() -> ArrayMesh:
 func _process(_dt: float) -> void:
 	var t: float = Time.get_ticks_msec() * 0.001
 	fenda_ceu.scale.x = 1.0 + 0.1 * sin(t * 1.3)
+	if portal != null:
+		for i in 3:
+			(portal.get_child(i) as Node3D).rotation = Vector3(PI * 0.5, 0, t * (0.7 + i * 0.6) * (1.0 if i % 2 == 0 else -1.0))
 	if fenda_chao != null:
 		fenda_chao.scale = Vector3(1.0 + 0.2 * sin(t * 2.6), 1.0 + 0.03 * sin(t * 1.9), 1.0)

@@ -1,0 +1,60 @@
+class_name Gelo
+extends Node3D
+## Pedra de gelo atirada pelos inimigos do Norte. O escudo devolve para quem atirou.
+
+var jogo: Jogo
+var dono: Sombra
+var vel := Vector3.ZERO
+var raio: float = 0.3
+var _t: float = 0.0
+var _devolvida: bool = false
+
+
+static func atira(j: Jogo, quem: Sombra, de: Vector3, rapidez: float, r: float) -> void:
+	var g := Gelo.new()
+	g.jogo = j
+	g.dono = quem
+	g.raio = r
+	g.vel = (j.heroi.global_position + Vector3(0, 0.95, 0) - de).normalized() * rapidez
+	j.add_child(g)
+	g.global_position = de
+	Som.toca("lanca", -6.0, 0.7)
+
+
+func _ready() -> void:
+	var f := Forma.new()
+	for i in 6:
+		var a: float = i * 1.9
+		f.cil(raio * 0.4, 0.0, raio * 1.9, Vector3(cos(a), sin(a * 1.7), sin(a)) * raio * 0.45, Neve.GELO, Vector3(i * 61, i * 37, i * 83), Forma.METAL, 5)
+	f.bola(raio * 0.62, Vector3.ZERO, Color(0.45, 0.8, 1.0), Vector3.ONE, Vector3.ZERO, Forma.BRILHO)
+	f.no(self)
+
+
+func _physics_process(dt: float) -> void:
+	_t += dt
+	rotation += Vector3(7, 5, 0) * dt
+	if _devolvida and is_instance_valid(dono) and dono.viva():
+		vel = (dono.global_position + Vector3(0, 0.9 * dono.tamanho, 0) - global_position).normalized() * 17.0
+	global_position += vel * dt
+	var h: Heroi = jogo.heroi
+	if not _devolvida and h.livre and global_position.distance_to(h.global_position + Vector3(0, 0.9, 0)) < raio + 0.5:
+		match h.recebe(2, global_position - vel):
+			"escudo":
+				_devolvida = true
+				_t = 0.0
+			"acertou":
+				_quebra()
+				return
+	if _devolvida and is_instance_valid(dono) and dono.viva() and global_position.distance_to(dono.global_position + Vector3(0, 0.9 * dono.tamanho, 0)) < raio + 0.55 * dono.tamanho:
+		dono.devolvida()
+		_quebra()
+		return
+	if _t > 2.6 or global_position.y < Mundo.altura(global_position.x, global_position.z) + 0.1:
+		_quebra()
+
+
+func _quebra() -> void:
+	Efeito.faisca(jogo, global_position, Neve.GELO, 10)
+	Som.toca("escudo", -14.0, 1.6)
+	queue_free()
+	set_physics_process(false)

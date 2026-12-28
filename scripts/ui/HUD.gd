@@ -145,7 +145,12 @@ func _draw() -> void:
 		var v: float = clampf(jogo.heroi.vida - i * 2, 0, 2) * 0.5
 		var pulsa: float = 1.0 + (0.12 * sin(Time.get_ticks_msec() * 0.012) if jogo.heroi.vida <= 2 and i == 0 else 0.0)
 		_coracao(Vector2(78 + i * 50, 50), 19 * pulsa, v)
-	if objetivo != "":
+	if jogo.heroi.tem_voo: # fôlego das asas
+		var fr := Rect2(332, 41, 150, 18)
+		draw_rect(fr.grow(3), TINTA)
+		draw_rect(Rect2(fr.position, Vector2(fr.size.x * maxf(0.0, jogo.heroi.folego / Heroi.VOO_TEMPO), fr.size.y)), Color(0.35, 0.88, 1.0))
+	_chefao()
+	if objetivo != "" and not (is_instance_valid(jogo.chefe) and jogo.chefe.alerta()):
 		var w: float = fonte().get_string_size(objetivo, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x + 74
 		var brilho: Color = OURO.lerp(Color.WHITE, 0.6 * absf(sin(_obj_t * 12.0)) * _obj_t)
 		_caixa(Rect2(52, 86, w, 52), Color(TINTA, 0.72), Color(brilho, 0.9), 26)
@@ -160,12 +165,12 @@ func _draw() -> void:
 	if jogo.perto_de != null and not jogo.toque.ativo:
 		escreve(self, Vector2(size.x * 0.5, size.y - 90), "E  ·  Falar com " + (jogo.perto_de.get_meta("nome") as String), 32, OURO, 0.5, 10)
 	if not jogo.toque.ativo and jogo.tempo_jogo < 40.0:
-		escreve(self, Vector2(size.x * 0.5, size.y - 34), "WASD andar · Espaço pular · J atacar · K escudo · L lançar espada · Shift rolar · Botão direito gira a câmera", 22, Color(1, 1, 1, 0.8), 0.5, 6)
+		escreve(self, Vector2(size.x * 0.5, size.y - 34), "WASD andar · Espaço pular · J atacar · K escudo · L lançar espada · Shift rolar · E falar · Botão direito gira a câmera", 22, Color(1, 1, 1, 0.8), 0.5, 6)
 
 
 func _barras() -> void: # vida das Sombras que estão brigando
 	for s in jogo.sombras:
-		if not is_instance_valid(s) or not s.alerta():
+		if not is_instance_valid(s) or not s.alerta() or s is Gigante:
 			continue
 		var p3: Vector3 = s.global_position + Vector3(0, 2.55 * s.tamanho, 0)
 		if jogo.camera.is_position_behind(p3):
@@ -176,11 +181,21 @@ func _barras() -> void: # vida das Sombras que estão brigando
 		draw_rect(Rect2(p - Vector2(w * 0.5, 5), Vector2(w * s.vida / float(s.vida_max), 10)), Color(0.72, 0.4, 1.0))
 
 
+func _chefao() -> void:
+	for s in jogo.sombras:
+		if is_instance_valid(s) and s is Gigante and s.alerta():
+			var w: float = minf(620.0, size.x - 830.0) # entre o fôlego e o mapa
+			var p := Vector2(530.0 + (size.x - 830.0 - w) * 0.5, 58)
+			escreve(self, Vector2(p.x + w * 0.5, 30), "GIGANTE DE GELO", 26, Color.WHITE, 0.5, 9)
+			draw_rect(Rect2(p - Vector2(4, 4), Vector2(w + 8, 24)), TINTA)
+			draw_rect(Rect2(p, Vector2(w * s.vida / float(s.vida_max), 16)), Color(1.0, 0.75, 0.3) if (s as Gigante).aberto() else Color(0.4, 0.8, 1.0))
+
+
 func _mapa() -> void:
 	var r: float = 82.0
 	var c := Vector2(size.x - 138, 106)
 	draw_circle(c, r + 6, Color(OURO, 0.9))
-	draw_circle(c, r, Color(0.2, 0.36, 0.24, 0.94))
+	draw_circle(c, r, Color(0.2, 0.36, 0.24, 0.94) if Mundo.regiao == 0 else Color(0.5, 0.6, 0.75, 0.94))
 	var esc: float = r / 46.0
 	var h: Heroi = jogo.heroi
 	var o := Vector2(h.global_position.x, h.global_position.z)
@@ -191,7 +206,7 @@ func _mapa() -> void:
 		var a: Vector2 = conv.call(Vector2(x, Mundo.riacho(x)))
 		var b: Vector2 = conv.call(Vector2(x + 5, Mundo.riacho(x + 5)))
 		if dentro.call(a) and dentro.call(b):
-			draw_line(a, b, Color(0.3, 0.72, 0.9), 7.0)
+			draw_line(a, b, Color(0.3, 0.72, 0.9) if Mundo.regiao == 0 else Color(0.1, 0.12, 0.3), 7.0 if Mundo.regiao == 0 else 20.0)
 	for i in Mundo.CAMINHO.size() - 1:
 		for k in 8:
 			var a: Vector2 = conv.call(Mundo.CAMINHO[i].lerp(Mundo.CAMINHO[i + 1], k / 8.0))

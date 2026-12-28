@@ -62,3 +62,24 @@ for i, (b, ns) in enumerate(acordes):
         if k in (0, 3, 6, 8, 10): ev.append((i * 3 + k * .25, tambor(62 if k in (0, 6) else 88), .75 if k in (0, 6) else .4))
     ev += [(i * 3 + q, harpa(ns[j] + 12, .8), .14) for q, j in [(0, 0), (.75, 1), (1.5, 2), (2.25, 1)]]
 salva("musica_luta", mistura(L, ev), .75)
+
+# ---- parte 2: Norte
+t = T(.8); salva("asas", (ruido(.8) - passa_baixa(ruido(.8), 7)) * np.sin(np.pi * t / .8) ** 2 * .5 + sum(np.sin(2 * np.pi * f * t) * a for f, a in [(784, .3), (1175, .25), (1568, .2)]) * env(.8, .1, 3), .5)
+t = T(1.8); salva("rugido", (np.sin(fase(95 - 22 * t) + 6 * np.sin(2 * np.pi * 27 * t)) + passa_baixa(ruido(1.8), 14) * 2) * np.sin(np.pi * t / 1.8) ** .6, .95)
+t = T(1.2); salva("portal", np.sin(fase(200 + 520 * t) + 2 * np.sin(2 * np.pi * 9 * t)) * np.sin(np.pi * t / 1.2), .5)
+ev = [] # Norte: harpa gelada e melodia longa em si menor
+ac = [(47, [59, 62, 66]), (43, [59, 62, 67]), (50, [57, 62, 66]), (45, [57, 61, 64]), (47, [59, 62, 66]), (52, [59, 64, 67]), (42, [58, 61, 66]), (47, [59, 62, 66])]
+for i, (b, ns) in enumerate(ac):
+    ev += [(i * 3, pad(b, 4.2), .2), (i * 3, pad(b + 7, 4.2), .08)] + [(i * 3, pad(n, 4.1), .05) for n in ns]
+    for k, n in enumerate([ns[0] + 12, ns[2] + 12, ns[1] + 24, ns[2] + 12]): ev.append((i * 3 + k * .75, harpa(n, 2.4), .15))
+    ev.append((i * 3, tambor(50, .7), .35))
+for ini, m, d in [(0, 78, 2.6), (3, 79, 1.4), (4.5, 74, 1.4), (6, 78, 1.4), (7.5, 81, 1.4), (9, 76, 2.7), (12, 74, 1.4), (13.5, 78, 1.4), (15, 79, 1.4), (16.5, 83, 1.4), (18, 82, 1.4), (19.5, 78, 1.4), (21, 71, 2.7)]: ev.append((ini, flauta(m, d), .15))
+salva("musica_neve", mistura(L, ev), .7)
+ev = [] # Gigante: tambores pesados
+for i, (b, ns) in enumerate(ac):
+    ev += [(i * 3, pad(b - 12, 4), .24), (i * 3, pad(ns[1] - 12, 3.4), .1)]
+    for k in range(12):
+        ev.append((i * 3 + k * .25, nota(midi(b - 12 + (7 if k % 4 == 3 else 0)), .28, 4), .32))
+        if k in (0, 2, 3, 6, 8, 9, 11): ev.append((i * 3 + k * .25, tambor(48 if k in (0, 6) else 76), .9 if k in (0, 6) else .45))
+    ev += [(i * 3 + q, flauta(ns[j_] + 12, .32), .13) for q, j_ in [(0, 0), (.75, 1), (1.5, 2), (2.25, 1), (2.5, 2)]]
+salva("musica_chefe", mistura(L, ev), .78)

@@ -29,9 +29,25 @@ func _musica(nome: String) -> AudioStreamPlayer:
 	s.loop_begin = 0
 	s.loop_end = int(s.data.size() / 2)
 	p.stream = s
+	p.set_meta("nome", nome)
 	p.volume_db = -60.0
 	add_child(p)
 	return p
+
+
+## Troca o par de músicas (passeio e luta) quando muda de lugar.
+func lugar(calma: String, luta: String) -> void:
+	var tocando: bool = _calma.playing
+	if (_calma.get_meta("nome") as String) != calma:
+		_calma.queue_free()
+		_calma = _musica(calma)
+		if tocando:
+			_calma.play()
+	if (_luta.get_meta("nome") as String) != luta:
+		_luta.queue_free()
+		_luta = _musica(luta)
+		if tocando:
+			_luta.play()
 
 
 func comeca_musica() -> void:
