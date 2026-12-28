@@ -1,0 +1,238 @@
+class_name HUD
+extends Control
+## Corações, objetivo, mapa, conversa e avisos. Desenhado por código para ficar nítido em qualquer tela.
+
+const TINTA := Color(0.09, 0.06, 0.18)
+const OURO := Color(1.0, 0.8, 0.36)
+static var _f: FontVariation
+var jogo: Jogo
+var objetivo: String = ""
+var _obj_t: float = 0.0
+var _dano: float = 0.0
+var _aviso: String = ""
+var _aviso_t: float = 0.0
+# conversa
+var falas: Array = []
+var _fala_n: int = 0
+var _letras: float = 0.0
+var _depois: Callable
+var _trava: float = 0.0
+
+
+static func fonte() -> Font:
+	if _f == null:
+		_f = FontVariation.new()
+		_f.base_font = ThemeDB.fallback_font
+		_f.variation_embolden = 0.75
+	return _f
+
+
+## alinha: 0 = começa em p, 0.5 = centrado em p, 1 = termina em p. `p.y` é o meio da linha.
+static func escreve(c: Control, p: Vector2, texto: String, tam: int, cor: Color, alinha: float = 0.0, contorno: int = 7) -> void:
+	var f: Font = fonte()
+	var w: float = f.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+	var q := Vector2(p.x - w * alinha, p.y + (f.get_ascent(tam) - f.get_descent(tam)) * 0.5)
+	if contorno > 0:
+		c.draw_string_outline(f, q, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, contorno, Color(TINTA, cor.a))
+	c.draw_string(f, q, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, cor)
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func muda_objetivo(t: String) -> void:
+	if t != objetivo:
+		objetivo = t
+		_obj_t = 1.0
+
+
+func avisa(t: String, dur: float = 3.0) -> void:
+	_aviso = t
+	_aviso_t = dur
+
+
+func dano() -> void:
+	_dano = 1.0
+
+
+func conversa(lista: Array, depois: Callable = Callable()) -> void:
+	falas = lista
+	_fala_n = 0
+	_letras = 0.0
+	_depois = depois
+	_trava = 0.25
+
+
+func falando() -> bool:
+	return not falas.is_empty()
+
+
+func avanca() -> void:
+	if not falando() or _trava > 0.0:
+		return
+	_trava = 0.12
+	if _letras < (falas[_fala_n][1] as String).length():
+		_letras = 9999.0
+		return
+	Som.toca("clique", -8.0)
+	_fala_n += 1
+	_letras = 0.0
+	if _fala_n >= falas.size():
+		falas = []
+		_fala_n = 0
+		if _depois.is_valid():
+			_depois.call()
+
+
+func _process(dt: float) -> void:
+	_obj_t = move_toward(_obj_t, 0.0, dt * 0.8)
+	_dano = move_toward(_dano, 0.0, dt * 2.2)
+	_aviso_t = maxf(0.0, _aviso_t - dt)
+	_trava = maxf(0.0, _trava - dt)
+	if falando():
+		var antes: int = int(_letras / 3.0)
+		_letras += dt * 48.0
+		if int(_letras / 3.0) != antes and _letras < (falas[_fala_n][1] as String).length():
+			Som.toca("fala", -12.0, 1.0 + 0.3 * float(hash(falas[_fala_n][0]) % 5) / 5.0)
+	queue_redraw()
+
+
+func _caixa(r: Rect2, cor: Color, borda: Color, raio: int = 16) -> void:
+	var s := StyleBoxFlat.new()
+	s.bg_color = cor
+	s.set_corner_radius_all(raio)
+	s.border_color = borda
+	s.set_border_width_all(3)
+	draw_style_box(s, r)
+
+
+func _coracao(c: Vector2, r: float, cheio: float) -> void:
+	var pts := PackedVector2Array()
+	for i in 33:
+		var a: float = TAU * i / 32.0
+		pts.append(c + Vector2(16.0 * pow(sin(a), 3.0), -(13.0 * cos(a) - 5.0 * cos(2 * a) - 2.0 * cos(3 * a) - cos(4 * a))) * r / 16.0)
+	var fora := PackedVector2Array()
+	for p in pts:
+		fora.append(c + (p - c) * 1.22)
+	draw_colored_polygon(fora.slice(0, 32), TINTA)
+	draw_colored_polygon(pts.slice(0, 32), Color(0.3, 0.2, 0.36))
+	if cheio >= 1.0:
+		draw_colored_polygon(pts.slice(0, 32), Color(0.95, 0.2, 0.32))
+	elif cheio > 0.0:
+		draw_colored_polygon(pts.slice(16, 33), Color(0.95, 0.2, 0.32))
+	if cheio > 0.0:
+		draw_circle(c + Vector2(-r * 0.45, -r * 0.35), r * 0.2, Color(1, 1, 1, 0.65))
+
+
+func _draw() -> void:
+	if size.y > size.x * 1.05:
+		draw_rect(Rect2(Vector2.ZERO, size), TINTA)
+		escreve(self, size * 0.5 - Vector2(0, 34), "Vire o aparelho", 64, OURO, 0.5)
+		escreve(self, size * 0.5 + Vector2(0, 44), "O jogo é com a tela deitada", 40, Color.WHITE, 0.5)
+		return
+	if jogo.estado == "menu":
+		return
+	if _dano > 0.0:
+		var g: float = 90.0
+		for i in 6:
+			draw_rect(Rect2(Vector2.ONE * i * g / 6.0, size - Vector2.ONE * i * g / 3.0), Color(0.9, 0.05, 0.15, _dano * 0.4 * (1.0 - i / 6.0)), false, g / 6.0)
+	if falando():
+		_conversa()
+		return
+	for i in int(Heroi.VIDA_MAX / 2.0):
+		var v: float = clampf(jogo.heroi.vida - i * 2, 0, 2) * 0.5
+		var pulsa: float = 1.0 + (0.12 * sin(Time.get_ticks_msec() * 0.012) if jogo.heroi.vida <= 2 and i == 0 else 0.0)
+		_coracao(Vector2(78 + i * 50, 50), 19 * pulsa, v)
+	if objetivo != "":
+		var w: float = fonte().get_string_size(objetivo, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x + 74
+		var brilho: Color = OURO.lerp(Color.WHITE, 0.6 * absf(sin(_obj_t * 12.0)) * _obj_t)
+		_caixa(Rect2(52, 86, w, 52), Color(TINTA, 0.72), Color(brilho, 0.9), 26)
+		var e := Vector2(82, 112)
+		draw_colored_polygon(PackedVector2Array([e + Vector2(0, -13), e + Vector2(9, 0), e + Vector2(0, 13), e + Vector2(-9, 0)]), brilho)
+		escreve(self, Vector2(104, 112), objetivo, 27, Color.WHITE)
+	_mapa()
+	_barras()
+	if _aviso_t > 0.0:
+		var a: float = minf(1.0, _aviso_t * 2.0)
+		escreve(self, Vector2(size.x * 0.5, size.y * 0.27), _aviso, 40, Color(1, 0.95, 0.8, a), 0.5, 12)
+	if jogo.perto_de != null and not jogo.toque.ativo:
+		escreve(self, Vector2(size.x * 0.5, size.y - 90), "E  ·  Falar com " + (jogo.perto_de.get_meta("nome") as String), 32, OURO, 0.5, 10)
+	if not jogo.toque.ativo and jogo.tempo_jogo < 40.0:
+		escreve(self, Vector2(size.x * 0.5, size.y - 34), "WASD andar · Espaço pular · J atacar · K escudo · L lançar espada · Shift rolar · Botão direito gira a câmera", 22, Color(1, 1, 1, 0.8), 0.5, 6)
+
+
+func _barras() -> void: # vida das Sombras que estão brigando
+	for s in jogo.sombras:
+		if not is_instance_valid(s) or not s.alerta():
+			continue
+		var p3: Vector3 = s.global_position + Vector3(0, 2.55 * s.tamanho, 0)
+		if jogo.camera.is_position_behind(p3):
+			continue
+		var p: Vector2 = jogo.camera.unproject_position(p3)
+		var w: float = 92.0
+		draw_rect(Rect2(p - Vector2(w * 0.5 + 3, 8), Vector2(w + 6, 16)), TINTA)
+		draw_rect(Rect2(p - Vector2(w * 0.5, 5), Vector2(w * s.vida / float(s.vida_max), 10)), Color(0.72, 0.4, 1.0))
+
+
+func _mapa() -> void:
+	var r: float = 82.0
+	var c := Vector2(size.x - 138, 106)
+	draw_circle(c, r + 6, Color(OURO, 0.9))
+	draw_circle(c, r, Color(0.2, 0.36, 0.24, 0.94))
+	var esc: float = r / 46.0
+	var h: Heroi = jogo.heroi
+	var o := Vector2(h.global_position.x, h.global_position.z)
+	var g: float = jogo.camera.giro
+	var conv: Callable = func(p: Vector2) -> Vector2: return c + (p - o).rotated(g) * esc
+	var dentro: Callable = func(p: Vector2) -> bool: return p.distance_to(c) < r - 4.0
+	for x in range(-44, 52, 5): # riacho
+		var a: Vector2 = conv.call(Vector2(x, Mundo.riacho(x)))
+		var b: Vector2 = conv.call(Vector2(x + 5, Mundo.riacho(x + 5)))
+		if dentro.call(a) and dentro.call(b):
+			draw_line(a, b, Color(0.3, 0.72, 0.9), 7.0)
+	for i in Mundo.CAMINHO.size() - 1:
+		for k in 8:
+			var a: Vector2 = conv.call(Mundo.CAMINHO[i].lerp(Mundo.CAMINHO[i + 1], k / 8.0))
+			var b: Vector2 = conv.call(Mundo.CAMINHO[i].lerp(Mundo.CAMINHO[i + 1], (k + 1) / 8.0))
+			if dentro.call(a) and dentro.call(b):
+				draw_line(a, b, Color(0.82, 0.68, 0.46), 5.0)
+	for k: Array in Mundo.CASAS:
+		var p: Vector2 = conv.call(Vector2(k[0], k[1]))
+		if dentro.call(p):
+			draw_rect(Rect2(p - Vector2(5, 5), Vector2(10, 10)), (Mundo.TELHADOS[k[3]] as Color).lightened(0.15))
+	for s in jogo.sombras:
+		if is_instance_valid(s) and s.viva():
+			var p: Vector2 = conv.call(Vector2(s.global_position.x, s.global_position.z))
+			if dentro.call(p):
+				draw_circle(p, 7, TINTA)
+				draw_circle(p, 5, Color(0.78, 0.4, 1.0))
+	var meta: Vector3 = jogo.meta()
+	if meta != Vector3.INF:
+		var p: Vector2 = conv.call(Vector2(meta.x, meta.z))
+		p = c + (p - c).limit_length(r - 6)
+		var q: float = 9.0 + 2.0 * sin(Time.get_ticks_msec() * 0.006)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -q - 3), p + Vector2(q, 0), p + Vector2(0, q + 3), p + Vector2(-q, 0)]), TINTA)
+		q -= 3.0
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -q - 3), p + Vector2(q, 0), p + Vector2(0, q + 3), p + Vector2(-q, 0)]), OURO)
+	var f: float = g - h.boneco.rotation.y
+	var seta: Array[Vector2] = [Vector2(0, -12), Vector2(8, 9), Vector2(0, 5), Vector2(-8, 9)]
+	var pts := PackedVector2Array()
+	for s in seta:
+		pts.append(c + s.rotated(f))
+	draw_colored_polygon(pts, Color.WHITE)
+
+
+func _conversa() -> void:
+	var w: float = minf(size.x - 180.0, 1120.0)
+	var r := Rect2((size.x - w) * 0.5, size.y - 232, w, 196)
+	_caixa(r, Color(TINTA, 0.92), OURO, 24)
+	var nome: String = falas[_fala_n][0]
+	var nw: float = fonte().get_string_size(nome, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 48
+	_caixa(Rect2(r.position + Vector2(34, -28), Vector2(nw, 54)), OURO, TINTA, 20)
+	escreve(self, r.position + Vector2(58, -1), nome, 30, TINTA, 0.0, 0)
+	var texto: String = falas[_fala_n][1]
+	draw_multiline_string(fonte(), r.position + Vector2(44, 76), texto.left(int(_letras)), HORIZONTAL_ALIGNMENT_LEFT, w - 88, 32, 3, Color.WHITE)
+	if _letras >= texto.length() and fmod(Time.get_ticks_msec() * 0.001, 0.9) < 0.6:
+		escreve(self, r.end - Vector2(36, 26), "Toque para continuar" if jogo.toque.ativo else "Enter ou clique", 22, OURO, 1.0, 0)

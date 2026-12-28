@@ -1,0 +1,36 @@
+# Testa o jogo, gera a versão para navegador e publica no ramo gh-pages.
+# Se um teste falhar, a versão que está no ar continua a mesma.
+name: Testar e publicar
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: publicar
+  cancel-in-progress: true
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar o Godot
+        run: |
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          cp -r /root/.local/share/godot/export_templates/* "$HOME/.local/share/godot/export_templates/" || true
+          godot --headless --import || true
+      - name: Testes (medidas dos movimentos e robô jogando até o fim)
+        run: bash testes/roda.sh
+      - name: Gerar a versão para navegador
+        run: bash ferramentas/exporta_web.sh "$GITHUB_SHA"
+      - name: Publicar
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: build/web
+          publish_branch: gh-pages
+          force_orphan: true

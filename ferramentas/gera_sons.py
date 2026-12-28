@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Cria todos os sons e músicas do jogo por código (originais). Uso: python3 ferramentas/gera_sons.py"""
+import os, wave
+import numpy as np
+R = 22050
+rng = np.random.default_rng(7)
+OUT = os.path.join(os.path.dirname(__file__), "..", "assets", "sons")
+os.makedirs(OUT, exist_ok=True)
+def salva(nome, x, pico=0.85):
+    x = np.asarray(x); x = x / max(1e-6, np.abs(x).max()) * pico
+    with wave.open(f"{OUT}/{nome}.wav", "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes((x * 32767).astype("<i2").tobytes())
+def T(d): return np.arange(int(d * R)) / R
+def ruido(d): return rng.uniform(-1, 1, int(d * R))
+def passa_baixa(x, n): return np.convolve(x, np.hanning(n + 2)[1:-1] / np.hanning(n + 2).sum(), "same")
+def fase(f): return 2 * np.pi * np.cumsum(f) / R
+def env(d, a=.005, k=5): t = T(d); return np.minimum(t / a, 1) * np.exp(-k * t / d) * np.minimum((d - t) / .01, 1)
+# ---- efeitos
+def corte(d, f): t = T(d); n = ruido(d); return (n - passa_baixa(n, f)) * np.sin(np.pi * t / d) ** 2
+salva("corte", corte(.22, 9), .5); salva("corte_forte", passa_baixa(corte(.32, 25), 3), .6)
+t = T(.3); salva("acerto", np.sin(fase(170 - 330 * t.clip(0, .35))) * env(.3, .002, 7) + ruido(.3) * env(.3, .001, 16) * .7)
+t = T(.5); salva("escudo", sum(np.sin(2 * np.pi * f * t) * a for f, a in [(620, .5), (1470, .35), (2310, .25), (3170, .15)]) * env(.5, .001, 8) + ruido(.5) * env(.5, .001, 40) * .5, .6)
+t = T(.22); salva("pulo", np.sin(fase(240 + 900 * t)) * env(.22, .01, 4), .35)
+t = T(.16); salva("pouso", passa_baixa(ruido(.16), 25) * env(.16, .002, 6) + np.sin(fase(110 - 200 * t)) * env(.16, .002, 6) * .1, .5)
+salva("rola", passa_baixa(ruido(.42), 18) * np.sin(np.pi * T(.42) / .42) ** 1.5, .5)
+for i in range(2): salva(f"passo{i+1}", passa_baixa(ruido(.09), 14 + i * 8) * env(.09, .002, 6), .32)
+t = T(1.6); salva("fenda", np.sin(fase(70 - 22 * t)) * env(1.6, .003, 4) + passa_baixa(ruido(1.6), 30) * env(1.6, .003, 4) * 3 + np.sin(fase(300 + 500 * t) + 3 * np.sin(2 * np.pi * 31 * t)) * env(1.6, .05, 5) * .25, .95)
+t = T(.55); salva("lanca", (ruido(.55) - passa_baixa(ruido(.55), 9)) * (0.5 + .5 * np.sin(2 * np.pi * 15 * t)) * env(.55, .02, 3), .45)
+t = T(.3); salva("pega_espada", np.sin(2 * np.pi * 1250 * t) * env(.3, .001, 9) + np.sin(2 * np.pi * 1890 * t) * env(.3, .001, 11) * .6, .45)
+t = T(.4); salva("dano", np.sin(fase(330 - 500 * t)) * env(.4, .003, 5) + ruido(.4) * env(.4, .002, 14) * .6, .7)
+t = T(.9); salva("sombra_morre", (np.sin(fase(190 - 150 * t) + 4 * np.sin(2 * np.pi * 23 * t)) + passa_baixa(ruido(.9), 6) * .8) * env(.9, .01, 4), .7)
+t = T(.5); salva("sombra_avisa", np.sin(fase(90 + 120 * t) + 5 * np.sin(2 * np.pi * 37 * t)) * np.sin(np.pi * t / .5), .6)
+def nota(f, d, k=5): t = T(d); return (np.sin(2 * np.pi * f * t) + .35 * np.sin(4 * np.pi * f * t) * np.exp(-6 * t) + .15 * np.sin(6 * np.pi * f * t) * np.exp(-12 * t)) * env(d, .004, k)
+def seq(ns, passo, d): x = np.zeros(int((passo * len(ns) + d) * R)); [np.add.at(x, np.arange(int(i * passo * R), int(i * passo * R) + int(d * R)), nota(f, d)) for i, f in enumerate(ns)]; return x
+salva("caco", seq([988, 1319, 1760], .06, .4), .4); salva("coracao", seq([523, 659, 784], .09, .4), .45)
+salva("missao", seq([392, 523, 587, 784], .13, .9), .5); salva("vitoria", seq([392, 466, 587, 784, 932, 1175], .16, 1.6), .55)
+salva("clique", nota(740, .1, 7), .35); salva("fala", nota(420, .05, 5), .22); salva("derrota", seq([392, 349, 294, 220], .28, 1.1), .5)
+# ---- músicas (24 s, emendam sem falha)
+def midi(m): return 440 * 2 ** ((m - 69) / 12)
+def mistura(L, eventos):
+    N = int(L * R); x = np.zeros(N)
+    for ini, s, g in eventos: np.add.at(x, (np.arange(len(s)) + int(ini * R)) % N, s * g)
+    return x
+def pad(m, d):
+    t = T(d); e = np.minimum(np.minimum(t / 1.1, 1), np.minimum((d - t) / 1.3, 1))
+    return sum(np.sin(2 * np.pi * midi(m) * (1 + q) * t + p) + .3 * np.sin(4 * np.pi * midi(m) * (1 + q) * t) for q, p in [(-.0022, 0), (.0025, 1.3)]) * e
+def harpa(m, d=1.8): return nota(midi(m), d, 5)
+def flauta(m, d): t = T(d); return (np.sin(fase(midi(m) * (1 + .006 * np.sin(2 * np.pi * 5 * t) * np.minimum(t / .4, 1)))) + .18 * np.sin(4 * np.pi * midi(m) * t)) * np.minimum(np.minimum(t / .07, 1), np.minimum((d - t) / .12, 1))
+L = 24.0; ev = []
+acordes = [(50, [62, 65, 69]), (46, [62, 65, 70]), (53, [60, 65, 69]), (48, [60, 64, 67]), (50, [62, 65, 69]), (55, [62, 67, 70]), (45, [61, 64, 69]), (50, [62, 65, 69])]
+for i, (b, ns) in enumerate(acordes):
+    ev += [(i * 3, pad(b, 4.1), .16)] + [(i * 3, pad(n - 12, 4.1), .07) for n in ns]
+    for k, n in enumerate([ns[0], ns[1], ns[2], ns[0] + 12, ns[2], ns[1]]): ev.append((i * 3 + k * .5, harpa(n), .2))
+for ini, m, d in [(0, 74, 1.4), (1.5, 77, .9), (2.5, 76, .5), (3, 74, 2.4), (6, 72, 1.4), (7.5, 77, 1.4), (9, 76, 2.6), (12, 81, 1.4), (13.5, 79, .9), (14.5, 77, .5), (15, 79, 2.4), (18, 76, 1.4), (19.5, 73, 1.4), (21, 74, 2.6)]: ev.append((ini, flauta(m, d), .17))
+salva("musica_vila", mistura(L, ev), .7)
+def tambor(f=62, d=.45): t = T(d); return np.sin(fase(f + 90 * np.exp(-t * 28))) * env(d, .002, 6) + passa_baixa(ruido(d), 20) * env(d, .001, 14) * 1.2
+ev = []
+for i, (b, ns) in enumerate(acordes):
+    ev += [(i * 3, pad(b - 12, 4), .2)]
+    for k in range(12):
+        ev.append((i * 3 + k * .25, nota(midi(b - 12 + (12 if k % 3 == 2 else 0)), .3, 4), .3))
+        if k in (0, 3, 6, 8, 10): ev.append((i * 3 + k * .25, tambor(62 if k in (0, 6) else 88), .75 if k in (0, 6) else .4))
+    ev += [(i * 3 + q, harpa(ns[j] + 12, .8), .14) for q, j in [(0, 0), (.75, 1), (1.5, 2), (2.25, 1)]]
+salva("musica_luta", mistura(L, ev), .75)

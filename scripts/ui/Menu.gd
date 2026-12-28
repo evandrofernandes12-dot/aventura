@@ -1,0 +1,83 @@
+class_name Menu
+extends Control
+## Tela inicial: escolher Nara ou Téo e jogar.
+
+signal escolheu(id: String)
+signal jogar(continua: bool)
+var jogo: Jogo
+var escolhido: String = "nara"
+var _botoes: Dictionary = {}
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	escolhido = Save.le("heroi", "nara")
+	for id: String in ["nara", "teo"]:
+		_botoes[id] = _botao({"nara": "Nara", "teo": "Téo"}[id], func() -> void: _pega(id))
+	var tem: bool = int(Save.le("fase", 0)) > 0
+	_botoes["jogar"] = _botao("Continuar" if tem else "Jogar", func() -> void: jogar.emit(tem))
+	if tem:
+		_botoes["novo"] = _botao("Começar de novo", func() -> void: jogar.emit(false))
+	resized.connect(_arruma)
+	_arruma()
+	_pega(escolhido, false)
+
+
+func _botao(t: String, ao: Callable) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.add_theme_font_override("font", HUD.fonte())
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func() -> void:
+		Som.toca("clique")
+		ao.call())
+	add_child(b)
+	return b
+
+
+func _estilo(b: Button, cor: Color, borda: Color, texto: Color, tam: int) -> void:
+	b.add_theme_font_size_override("font_size", tam)
+	for e: String in ["normal", "hover", "pressed"]:
+		var s := StyleBoxFlat.new()
+		s.bg_color = cor.lightened(0.08) if e == "hover" else (cor.darkened(0.15) if e == "pressed" else cor)
+		s.set_corner_radius_all(30)
+		s.border_color = borda
+		s.set_border_width_all(4)
+		b.add_theme_stylebox_override(e, s)
+		b.add_theme_color_override("font_color" if e == "normal" else "font_%s_color" % e, texto)
+
+
+func _pega(id: String, avisa: bool = true) -> void:
+	escolhido = id
+	for k: String in ["nara", "teo"]:
+		var sim: bool = k == id
+		_estilo(_botoes[k], HUD.OURO if sim else Color(HUD.TINTA, 0.8), Color.WHITE if sim else HUD.OURO, HUD.TINTA if sim else Color.WHITE, 36)
+	_estilo(_botoes["jogar"], Color(0.8, 0.2, 0.3), Color.WHITE, Color.WHITE, 40)
+	if _botoes.has("novo"):
+		_estilo(_botoes["novo"], Color(HUD.TINTA, 0.8), Color(1, 1, 1, 0.5), Color.WHITE, 26)
+	if avisa:
+		escolheu.emit(id)
+
+
+func _arruma() -> void:
+	var w: float = size.x
+	var h: float = size.y
+	_poe("nara", Vector2(w * 0.5 - 400, h - 104), Vector2(210, 76))
+	_poe("teo", Vector2(w * 0.5 + 190, h - 104), Vector2(210, 76))
+	_poe("jogar", Vector2(w * 0.5 - 155, h - 112), Vector2(310, 92))
+	if _botoes.has("novo"):
+		_poe("novo", Vector2(w - 320, 46), Vector2(268, 62))
+	queue_redraw()
+
+
+func _poe(n: String, p: Vector2, t: Vector2) -> void:
+	(_botoes[n] as Button).position = p
+	(_botoes[n] as Button).size = t
+
+
+func _draw() -> void:
+	HUD.escreve(self, Vector2(size.x * 0.5, 74), "FENDA", 104, HUD.OURO, 0.5, 22)
+	HUD.escreve(self, Vector2(size.x * 0.5, 148), "A RAINHA SEM HORA", 38, Color.WHITE, 0.5, 14)
+	HUD.escreve(self, Vector2(size.x * 0.5, size.y - 134), "Escolha seu herói", 27, Color.WHITE, 0.5, 9)
+	HUD.escreve(self, Vector2(52, 58), "versão " + (ProjectSettings.get_setting("application/config/version") as String), 22, Color(1, 1, 1, 0.8), 0.0, 6)

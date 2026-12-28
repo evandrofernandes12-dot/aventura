@@ -1,0 +1,73 @@
+class_name CameraAventura
+extends Camera3D
+## Câmera atrás do herói. O dedo gira; ela não atravessa parede e volta sozinha para trás de quem corre.
+
+var alvo: Heroi
+var giro: float = 0.0     # 0 = olhando para o norte (-Z)
+var inclina: float = -0.3
+var foco: Node3D          # pessoa com quem o herói conversa
+var solta: bool = false   # cenas (menu) controlam a câmera por fora
+var _dist: float = 5.6
+var _ponto := Vector3.ZERO
+var _parado: float = 9.0
+var _treme: float = 0.0
+
+
+func _ready() -> void:
+	fov = 62.0
+	near = 0.1
+	far = 420.0
+
+
+func treme(f: float) -> void:
+	_treme = maxf(_treme, f)
+
+
+func encaixa() -> void:
+	_ponto = alvo.global_position + Vector3(0, 1.35, 0)
+	_dist = 5.6
+
+
+func _physics_process(dt: float) -> void:
+	if solta or alvo == null:
+		Controle.giro = Vector2.ZERO
+		return
+	var g: Vector2 = Controle.giro
+	Controle.giro = Vector2.ZERO
+	_parado += dt
+	if g.length() > 0.0:
+		_parado = 0.0
+		giro -= g.x * 0.0058
+		inclina = clampf(inclina - g.y * 0.0042, -1.1, 0.25)
+	var quer: float = 5.6
+	var centro: Vector3 = alvo.global_position + Vector3(0, 1.35, 0)
+	if foco != null: # conversa: enquadra os dois de lado
+		var para: Vector3 = foco.global_position - alvo.global_position
+		centro = alvo.global_position + para * 0.5 + Vector3(0, 1.0, 0)
+		giro = lerp_angle(giro, atan2(-para.x, -para.z) + 0.75, 1.0 - exp(-4.0 * dt))
+		inclina = lerpf(inclina, -0.13, 1.0 - exp(-4.0 * dt))
+		quer = 3.5
+	elif _parado > 1.3:
+		var v := Vector3(alvo.velocity.x, 0, alvo.velocity.z)
+		if v.length() > 2.0:
+			var atras: float = atan2(-v.x, -v.z)
+			var dif: float = angle_difference(giro, atras)
+			if absf(dif) < 2.5: # correndo para a tela, não vira
+				giro += dif * (1.0 - exp(-0.9 * dt))
+			inclina = lerpf(inclina, -0.3, 1.0 - exp(-0.8 * dt))
+	# na vertical segue mais devagar, para o pulo não sacudir a tela
+	_ponto.x = lerpf(_ponto.x, centro.x, 1.0 - exp(-16.0 * dt))
+	_ponto.z = lerpf(_ponto.z, centro.z, 1.0 - exp(-16.0 * dt))
+	_ponto.y = lerpf(_ponto.y, centro.y, 1.0 - exp(-7.0 * dt))
+	var b := Basis.from_euler(Vector3(inclina, giro, 0))
+	var raio := PhysicsRayQueryParameters3D.create(_ponto, _ponto + b.z * (quer + 0.35), 1)
+	var bate: Dictionary = get_world_3d().direct_space_state.intersect_ray(raio)
+	if not bate.is_empty():
+		quer = maxf(1.1, _ponto.distance_to(bate["position"]) - 0.35)
+	_dist = quer if quer < _dist else lerpf(_dist, quer, 1.0 - exp(-4.0 * dt))
+	var p: Vector3 = _ponto + b.z * _dist
+	p.y = maxf(p.y, Mundo.altura(p.x, p.z) + 0.35)
+	_treme = move_toward(_treme, 0.0, dt * 1.1)
+	var s := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _treme * 0.22
+	global_transform = Transform3D(b, p + b * s)
+	alvo.boneco.transparency_perto(_dist)

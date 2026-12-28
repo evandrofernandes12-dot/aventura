@@ -1,0 +1,117 @@
+class_name Toque
+extends Control
+## Controles de toque: joystick nasce onde o dedo encosta (lado esquerdo), botões à direita, arrastar no resto gira a câmera.
+
+const RAIO: float = 84.0
+var jogo: Jogo
+var ativo: bool = false      # aparelho de toque
+var _joy: int = -1
+var _joy_c := Vector2.ZERO
+var _joy_p := Vector2.ZERO
+var _cam: int = -1
+var _dedos: Dictionary = {}  # dedo -> botão
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ativo = DisplayServer.is_touchscreen_available() or OS.has_feature("web_ios") or OS.has_feature("web_android") or jogo.arg("toque") != ""
+
+
+## [centro, raio, texto, cor]
+func botoes() -> Dictionary:
+	var w: float = size.x
+	var h: float = size.y
+	var b: Dictionary = {
+		"atacar": [Vector2(w - 158, h - 150), 78.0, "ATACAR", Color(0.86, 0.24, 0.3)],
+		"pular": [Vector2(w - 330, h - 92), 58.0, "PULAR", Color(0.16, 0.62, 0.45)],
+		"rolar": [Vector2(w - 322, h - 222), 54.0, "ROLAR", Color(0.18, 0.46, 0.8)],
+		"escudo": [Vector2(w - 224, h - 322), 54.0, "ESCUDO", Color(0.75, 0.52, 0.18)],
+		"lancar": [Vector2(w - 88, h - 316), 54.0, "LANÇAR", Color(0.52, 0.3, 0.86)],
+	}
+	if jogo.perto_de != null:
+		b["falar"] = [Vector2(w * 0.5, h - 96), 66.0, "FALAR", Color(0.95, 0.72, 0.2)]
+	return b
+
+
+func _input(ev: InputEvent) -> void:
+	if not visible:
+		return
+	if ev is InputEventScreenTouch:
+		var e := ev as InputEventScreenTouch
+		if e.pressed:
+			_encosta(e.index, e.position)
+		else:
+			_larga(e.index)
+	elif ev is InputEventScreenDrag:
+		var e := ev as InputEventScreenDrag
+		if e.index == _joy:
+			_joy_p = e.position
+			var d: Vector2 = _joy_p - _joy_c
+			if d.length() > RAIO * 1.35: # o centro acompanha o dedo
+				_joy_c = _joy_p - d.normalized() * RAIO * 1.35
+				d = _joy_p - _joy_c
+			Controle.mover_toque = (d / RAIO).limit_length(1.0) if d.length() > 10.0 else Vector2.ZERO
+		elif e.index == _cam:
+			Controle.giro += e.relative
+	queue_redraw()
+
+
+func _encosta(i: int, p: Vector2) -> void:
+	ativo = true
+	var b: Dictionary = botoes()
+	for nome: String in b:
+		if p.distance_to(b[nome][0]) < float(b[nome][1]) + 14.0:
+			_dedos[i] = nome
+			Controle.aperta(nome)
+			return
+	if p.x < size.x * 0.42 and p.y > size.y * 0.24 and _joy < 0:
+		_joy = i
+		_joy_c = p
+		_joy_p = p
+	elif _cam < 0:
+		_cam = i
+
+
+func _larga(i: int) -> void:
+	if _dedos.has(i):
+		Controle.solta(_dedos[i])
+		_dedos.erase(i)
+	if i == _joy:
+		_joy = -1
+		Controle.mover_toque = Vector2.ZERO
+	if i == _cam:
+		_cam = -1
+
+
+func solta_tudo() -> void:
+	_joy = -1
+	_cam = -1
+	_dedos.clear()
+	Controle.limpa()
+
+
+func _process(_dt: float) -> void:
+	if visible and ativo:
+		queue_redraw()
+
+
+func _draw() -> void:
+	if not ativo:
+		return
+	var c: Vector2 = _joy_c if _joy >= 0 else Vector2(178, size.y - 168)
+	draw_circle(c, RAIO + 18, Color(0.05, 0.03, 0.12, 0.3))
+	draw_arc(c, RAIO + 18, 0, TAU, 48, Color(1, 1, 1, 0.45), 3.0, true)
+	var p: Vector2 = c + Controle.mover_toque * RAIO
+	draw_circle(p, 40, Color(1, 1, 1, 0.55 if _joy >= 0 else 0.35))
+	var b: Dictionary = botoes()
+	for nome: String in b:
+		var a: Array = b[nome]
+		var aperta: bool = nome in _dedos.values()
+		var r: float = float(a[1]) * (0.92 if aperta else 1.0)
+		var cor: Color = a[3]
+		var fraco: bool = nome in ["lancar"] and jogo.heroi != null and not jogo.heroi.tem_espada()
+		draw_circle(a[0] + Vector2(0, 5), r, Color(0, 0, 0, 0.3))
+		draw_circle(a[0], r, Color(cor, 0.3 if fraco else (0.95 if aperta else 0.72)))
+		draw_arc(a[0], r - 2, 0, TAU, 48, Color(1, 1, 1, 0.8), 3.0, true)
+		HUD.escreve(self, a[0] + Vector2(0, 0), a[2], 25 if r > 70 else 20, Color.WHITE, 0.5)

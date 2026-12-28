@@ -1,0 +1,135 @@
+class_name Efeito
+extends RefCounted
+## Efeitos rápidos que somem sozinhos.
+
+static var _guardado: Dictionary = {}
+
+
+static func _particulas(pai: Node, pos: Vector3, n: int, tam: float, mat: Material, vida: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	var m := SphereMesh.new()
+	m.radius = tam
+	m.height = tam * 2.0
+	m.radial_segments = 7
+	m.rings = 4
+	m.material = mat
+	p.mesh = m
+	p.amount = n
+	p.lifetime = vida
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.direction = Vector3.UP
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var c := Curve.new()
+	c.add_point(Vector2(0, 1))
+	c.add_point(Vector2(1, 0))
+	p.scale_amount_curve = c
+	p.scale_amount_min = 0.5
+	pai.add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	p.get_tree().create_timer(vida + 0.3).timeout.connect(p.queue_free)
+	return p
+
+
+static func poeira(pai: Node, pos: Vector3, n: int, forca: float) -> void:
+	if not _guardado.has("po"):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.8, 0.7, 0.56)
+		m.roughness = 1.0
+		_guardado["po"] = m
+	var p := _particulas(pai, pos + Vector3(0, 0.1, 0), n, 0.13, _guardado["po"], 0.55)
+	p.spread = 80.0
+	p.initial_velocity_min = forca
+	p.initial_velocity_max = forca * 2.0
+	p.gravity = Vector3(0, -2.5, 0)
+
+
+static func faisca(pai: Node, pos: Vector3, cor: Color, n: int) -> void:
+	var p := _particulas(pai, pos, n, 0.055, Mundo.luz(cor, 1.8), 0.4)
+	p.spread = 180.0
+	p.initial_velocity_min = 2.5
+	p.initial_velocity_max = 6.0
+	p.gravity = Vector3(0, -9, 0)
+
+
+static func _some(n: MeshInstance3D, m: StandardMaterial3D, espera: float, dur: float) -> void:
+	var t: Tween = n.create_tween()
+	t.tween_interval(espera)
+	t.tween_property(m, "albedo_color:a", 0.0, dur)
+	t.tween_callback(n.queue_free)
+
+
+## Rastro do corte: meia-lua que aparece e some.
+static func arco(pai: Node3D, pos: Vector3, giro: float, tipo: int) -> void:
+	if not _guardado.has("arco"):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 16:
+			var q: Array[Vector3] = []
+			for k in 2:
+				var t: float = (i + k) / 16.0
+				var a: float = lerpf(-1.25, 1.25, t)
+				var g: float = 0.55 * sin(t * PI)
+				q.append(Vector3(sin(a), 0, -cos(a)) * (1.75 - g))
+				q.append(Vector3(sin(a), 0, -cos(a)) * 1.85)
+			for v: int in [0, 1, 3, 0, 3, 2]:
+				st.add_vertex(q[v])
+		_guardado["arco"] = st.commit()
+	var n := MeshInstance3D.new()
+	n.mesh = _guardado["arco"] as ArrayMesh
+	var m: StandardMaterial3D = Mundo.luz(Color(0.8, 0.65, 1.0), 1.1, 0.75)
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pai.add_child(n)
+	n.global_position = pos
+	n.rotation = Vector3(0, giro, [0.0, 0.22, -0.22, 1.5][tipo])
+	n.scale = Vector3.ONE * 0.85
+	n.create_tween().tween_property(n, "scale", Vector3.ONE * 1.2, 0.2)
+	_some(n, m, 0.04, 0.17)
+
+
+## Rachadura luminosa que acompanha o relevo.
+static func rachadura(pai: Node3D, pos: Vector3) -> void:
+	for camada: Array in [[0.34, Boneco.VIOLETA, 1.0, 0.55, 0.05], [0.13, Color(0.95, 0.88, 1.0), 1.7, 0.99, 0.08]]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var r := RandomNumberGenerator.new()
+		r.seed = 4
+		for braco in 7:
+			var a: float = TAU * braco / 7.0 + r.randf_range(-0.25, 0.25)
+			var ant := Vector2(pos.x, pos.z)
+			var alc: float = r.randf_range(3.0, 4.6)
+			for i in 6:
+				var t: float = (i + 1) / 6.0
+				var na: float = a + r.randf_range(-0.42, 0.42)
+				var p := ant + Vector2(cos(na), sin(na)) * alc / 6.0
+				var lado: Vector2 = (p - ant).orthogonal().normalized() * float(camada[0])
+				var l0: Vector2 = lado * (1.05 - i / 6.0)
+				var l1: Vector2 = lado * (1.05 - t)
+				var v: Array[Vector2] = [ant - l0, p - l1, p + l1, ant - l0, p + l1, ant + l0]
+				for q in v:
+					st.add_vertex(Mundo.no_chao(q.x, q.y) + Vector3(0, float(camada[4]), 0))
+				ant = p
+		var n := MeshInstance3D.new()
+		n.mesh = st.commit()
+		var m: StandardMaterial3D = Mundo.luz(camada[1], camada[2], camada[3])
+		n.material_override = m
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pai.add_child(n)
+		_some(n, m, 0.7, 0.9)
+	# onda no chão
+	var o := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.86
+	t.outer_radius = 1.0
+	t.rings = 32
+	t.ring_segments = 4
+	o.mesh = t
+	var mo: StandardMaterial3D = Mundo.luz(Boneco.VIOLETA, 1.0, 0.8)
+	o.material_override = mo
+	pai.add_child(o)
+	o.global_position = pos + Vector3(0, 0.25, 0)
+	o.scale = Vector3(0.4, 0.4, 0.4)
+	o.create_tween().tween_property(o, "scale", Vector3(4.6, 0.8, 4.6), 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_some(o, mo, 0.1, 0.3)

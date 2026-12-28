@@ -1,0 +1,98 @@
+extends Node3D
+## Fotos dos personagens e das poses. Uso: godot res://testes/Estudio.tscn -- <rostos|poses|elenco> saida.png
+
+func _ready() -> void:
+	RenderingServer.render_loop_enabled = false # sem placa de vídeo aqui: só desenha os últimos quadros
+	var a: PackedStringArray = OS.get_cmdline_user_args()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.42, 0.4, 0.55)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.8, 0.78, 0.85)
+	env.ambient_light_energy = 0.7
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_white = 6.0
+	var cam := Camera3D.new()
+	cam.environment = env
+	add_child(cam)
+	var sol := DirectionalLight3D.new()
+	sol.rotation_degrees = Vector3(-38, 205, 0)
+	sol.light_color = Color(1, 0.92, 0.82)
+	sol.light_energy = 0.9
+	sol.shadow_enabled = true
+	add_child(sol)
+	var f := Forma.new()
+	f.caixa(Vector3(60, 0.1, 60), Vector3(0, -0.05, 0), Color(0.36, 0.36, 0.44), Vector3.ZERO, 0.0)
+	f.no(self)
+	match a[0]:
+		"rostos":
+			for i in 2:
+				var b := Boneco.new()
+				add_child(b)
+				b.monta(["nara", "teo"][i])
+				b.position.x = 0.5 - i * 1.0
+				b.rotation_degrees.y = 14.0 - i * 28.0
+				for k in 30:
+					b.anima(0.03, 0.0, true, 0.0)
+			cam.fov = 24
+			cam.look_at_from_position(Vector3(0, 1.62, -4.2), Vector3(0, 1.42, 0))
+		"elenco":
+			var ids: Array = ["nara", "teo", "odila", "bento", "cora"]
+			for i in 5:
+				var b := Boneco.new()
+				add_child(b)
+				b.monta(ids[i])
+				b.position.x = 2.6 - i * 1.3
+				for k in 30:
+					b.anima(0.03, 0.0, true, 0.0, ["", "", "conversa", "", "acena"][i])
+			cam.fov = 26
+			cam.look_at_from_position(Vector3(0, 1.5, -8.6), Vector3(0, 0.95, 0))
+		"poses":
+			var l: Array = []
+			for q in 6:
+				l.append(["corre", q / 6.0])
+			for q: float in [0.1, 0.3, 0.45, 0.6, 0.75, 0.95]:
+				l.append(["rolar", q])
+			for q: float in [0.25, 0.4, 0.55]:
+				l.append(["corte1", q])
+			for q: float in [0.22, 0.38, 0.55]:
+				l.append(["corte2", q])
+			for q: float in [0.3, 0.45, 0.6]:
+				l.append(["corte3", q])
+			l.append_array([["sobe", 0.0], ["desce", 0.0], ["queda", 0.5]])
+			l.append_array([["impacto", 0.4], ["lancar", 0.35], ["lancar", 0.6], ["escudo", 0.0], ["vitoria", 0.5], ["dano", 0.2]])
+			l = l.slice(12, 27) if a[2] == "a" else l.slice(6, 12) + l.slice(18, 27) # duas folhas
+			for i in l.size():
+				var b := Boneco.new()
+				add_child(b)
+				b.monta("nara" if i % 2 == 0 else "teo")
+				b.position = Vector3(3.9 - (i % 5) * 1.95, 0, (i / 5) * 2.6)
+				b.rotation_degrees.y = -40
+				var n: String = l[i][0]
+				var t: float = l[i][1]
+				for k in 40:
+					match n:
+						"corre":
+							b._fase = t * TAU
+							b.anima(0.0001 if k < 39 else 0.4, 5.2, true, 0.0)
+							b._fase = t * TAU
+						"sobe":
+							b.anima(0.05, 4, false, 6.0)
+						"desce":
+							b.anima(0.05, 4, false, -7.0)
+						"escudo":
+							b.anima(0.05, 0, true, 0, "", 0, true)
+						"queda":
+							b.anima(0.05, 0, false, -9, n, t)
+						_:
+							b.anima(0.05, 0, true, 0, n, t * (k + 1) / 40.0)
+			cam.fov = 30
+			cam.look_at_from_position(Vector3(0, 7.5, -13), Vector3(0, 0.5, 2.4))
+	for i in 3:
+		await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
+	for i in 3:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(a[1])
+	get_tree().quit()
