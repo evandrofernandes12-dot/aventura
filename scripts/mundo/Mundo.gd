@@ -33,6 +33,9 @@ var _ceu: ShaderMaterial
 var fenda_chao: Node3D
 var corpo := StaticBody3D.new()
 var ambiente := Environment.new()
+var _sol: DirectionalLight3D
+var _claro: Array = [] # luz normal do lugar
+var _apaga: Tween
 
 
 static func prepara(r: int) -> void:
@@ -227,6 +230,26 @@ func _luz() -> void:
 	sol.directional_shadow_max_distance = 42.0
 	sol.shadow_blur = 1.4
 	add_child(sol)
+	_sol = sol
+	_claro = [sol.light_energy, env.ambient_light_energy, env.background_energy_multiplier, env.fog_light_energy]
+
+
+## Escurece o lugar durante um especial (1 = luz normal).
+func penumbra(k: float, dur: float = 0.35) -> void:
+	if _apaga != null:
+		_apaga.kill()
+	if dur <= 0.0 or not is_inside_tree():
+		_poe_luz(k)
+		return
+	_apaga = create_tween()
+	_apaga.tween_method(_poe_luz, _sol.light_energy / float(_claro[0]), k, dur)
+
+
+func _poe_luz(k: float) -> void:
+	_sol.light_energy = float(_claro[0]) * k
+	ambiente.ambient_light_energy = float(_claro[1]) * lerpf(1.0, k, 0.75)
+	ambiente.background_energy_multiplier = float(_claro[2]) * k
+	ambiente.fog_light_energy = float(_claro[3]) * k
 
 
 func _relevo() -> void:

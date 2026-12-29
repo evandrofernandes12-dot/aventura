@@ -4,7 +4,7 @@ extends RefCounted
 
 const FALAS: Dictionary = {
 	"aurora": ["Odila fez bolo. Oitenta anos atrasado, ela disse. E riu. Eu tinha esquecido desse riso.", "Hoje o sol se pôs. Eu fiquei olhando até o fim. Doeu. E foi a coisa mais linda que eu já vi."],
-	"odila": ["Minha irmã voltou para casa... Todo esse tempo eu deixei um prato a mais na mesa. Hoje ele serviu.", "Você ouviu o relógio? Ele bate a hora de novo. Cada uma só vem uma vez, criança. Aproveite todas."],
+	"odila": ["Minha irmã voltou para casa... Todo esse tempo eu deixei um prato a mais na mesa. Hoje ele serviu.", "Você ouviu o relógio? Ele bate a hora de novo. Cada uma só vem uma vez. Aproveite todas."],
 	"bento": ["Peixe fresco de HOJE! Que saudade eu tinha dessa palavra. Prove, é por conta da casa."],
 	"cora": ["A rainha má era a irmã da vovó? E virou boazinha? Isso é melhor que qualquer livro!", "Vou crescer, sabia? O tempo está andando! Já cresci desde ontem. Olha!"],
 	"astrid": ["Vim pelo portal! Trouxe o frio e a fome. Uma viking nunca perde uma festa.", "O verão voltou às montanhas. Minha avó estaria orgulhosa das suas asas."],

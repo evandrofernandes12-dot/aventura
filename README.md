@@ -7,10 +7,10 @@ Aventura 3D original para jogar no navegador do celular, do tablet ou do computa
 **Jogar:** https://evandrofernandes12-dot.github.io/aventura/ (celular deitado)
 
 ## História
-O tempo rachou. A Rainha Sem Hora abriu fendas que misturam todas as épocas do mundo. Nara ou Téo, com uma espada
-quebrada pelo próprio tempo e o besouro Tico, precisa fechá-las uma a uma.
+O tempo rachou. A Rainha Sem Hora abriu fendas que misturam todas as épocas do mundo. Uma delas puxou um herói de outro
+universo, que precisa fechá-las uma a uma com a ajuda do besouro Tico.
 
-## Versão 0.11.0
+## Versão 0.12.0
 1. **Vila do Presente:** ponte, campo com três Sombras e o Círculo de Pedra.
 2. **Montanhas do Norte:** aldeia viking, Asas do Vento, três runas nas ilhas do céu, abismo e o Gigante de Gelo.
 3. **Vale dos Dentes:** acampamento na selva, ninhos de raptores, Trovoada (tricerátops de montar), rio de lava e o Rei Dentada.
@@ -22,27 +22,29 @@ quebrada pelo próprio tempo e o besouro Tico, precisa fechá-las uma a uma.
 aldeia pede ajuda e manda juntar cinco coisas → o chefe entrega o poder → a missão da época → o Capitão da Rainha → o chefão.
 
 **Forja do Tico** (botão FORJA, embaixo do mapa, longe de inimigos): gasta Lascas do Tempo (inimigos e vasos) e Engrenagens Douradas (baús, capitães e chefões).
-Armadura (+1 coração por nível), Arma (+15% de força por nível) e Golpes (Giro do Tempo, Fenda Profunda, Mestre do Especial, Onda do Tempo, Escudo Trovão), cinco níveis cada.
+Armadura (+1 coração por nível), Arma (+15% de força por nível) e Golpes (Giro do Tempo, Fenda Profunda, Mestre do Poder, Eco do Tempo, Escudo Trovão), cinco níveis cada.
 
-**Classes** (Nara ou Téo; dá para trocar no menu sem perder o progresso):
-- **Guerreiro:** espada, sequência de 3 golpes e a espada que vai e volta.
-- **Arqueiro:** flechas com mira automática e a flecha tripla, que atravessa os inimigos.
-- **Mago:** magia que explode em volta e o raio, que pula entre até 5 inimigos.
+**Heróis multiversais** (escolhe um no menu; não troca no meio da luta e o progresso vale para todos):
 
-**Companheiros** (um para cada classe; seguem o herói, descansam quando ele para e atacam sozinhos de tempos em tempos; chefão, só quando está tonto):
-- **Brasa, o leão** (guerreiro): corre e salta em cima do inimigo.
-- **Lua, a coruja** (mago): solta uma magia que deixa tontos os inimigos em volta.
-- **Rajada, a águia** (arqueiro): sobe e mergulha no inimigo de longe.
+| Herói | Ataque | Poder (recarrega sozinho) | Especial (enche acertando golpes) |
+|---|---|---|---|
+| **Valete Neon** | bastão de neon | cartas, uma por vez: ♠ corta, ♥ cura, ♦ explode, ♣ prende | Chuva do Baralho |
+| **Mago das Runas** | runas de luz | pedras que giram em volta, ferem e seguram dois golpes | Runa Gigante |
+| **Trovão** | raio que pula para outro inimigo | tornado que puxa todos | Tempestade |
+| **Flamejante** | bola de fogo que explode | ergue e arremessa com a mente | Fênix de Fogo |
+
+Os companheiros (leão, coruja e águia) estão fora do jogo por enquanto; o código e os modelos continuam em `Pet.gd` e `assets/pets`.
 
 | Ação | Toque | Teclado |
 |---|---|---|
 | Andar | dedo no lado esquerdo | WASD |
 | Girar a câmera | arrastar no lado direito | botão direito do mouse |
-| Atacar (arqueiro e mago: segurar atira sem parar) | ATACAR | J ou clique |
+| Atacar (quem ataca de longe: segurar atira sem parar) | ATACAR | J ou clique |
 | Pular / Rolar | PULAR / ROLAR | Espaço / Shift |
 | Escudo (segurar) | ESCUDO | K |
 | Clarão do sol (depois de falar com Zahra) | ESCUDO dourado, perto de inimigos | K |
-| Especial da classe | LANÇAR / TRIPLA / RAIO | L |
+| Poder do herói | CARTAS / PEDRAS / TORNADO / ERGUER | L |
+| Especial (com a barra cheia) | ESPECIAL | R |
 | Golpe da Fenda | PULAR e, no ar, ATACAR | Espaço e, no ar, J |
 | Voar (depois de falar com Astrid) | PULAR, soltar e segurar VOAR | Espaço, soltar e segurar Espaço |
 | Impulso Cometa (depois de falar com Íris) | PULAR e, no ar, IMPULSO | Espaço e, no ar, Shift |
@@ -54,11 +56,12 @@ Armadura (+1 coração por nível), Arma (+15% de força por nível) e Golpes (G
 ## Para quem programa
 - Godot 4.3, GDScript. Casas, inimigos e cenário são feitos por código (`scripts/nucleo/Forma.gd`, `scripts/mundo/Mundo.gd`).
 - Pessoas: `ferramentas/pessoas/receitas.py` (aparência e roupa) → `pessoa.py` → `empacota.py` → `assets/pessoas`. `scripts/heroi/Boneco.gd` dá os movimentos.
+- Golpes de longe: `scripts/heroi/Tiro.gd`. Poderes e especiais: `scripts/heroi/Poder.gd`. Efeitos e armas: `scripts/heroi/Multi.gd`. Nomes e números: `Classe.gd`.
 - Companheiros: `ferramentas/pets/pets.py` esculpe e pinta → `assets/pets` (`.glb`). `scripts/heroi/Pet.gd` dá os movimentos e a ajuda na luta.
 - Trilha de chegada: `scripts/mundo/Chegada.gd`. Etapas da missão, vasos e baús: `scripts/mundo/Jornada.gd`. Melhorias: `scripts/heroi/Melhoria.gd` e `scripts/ui/Forja.gd`.
 - `testes/roda.sh`: mede cada movimento e faz um robô jogar do começo ao fim. Se falhar, nada é publicado.
 - Todo envio ao ramo `main` testa e publica (`.github/workflows/publicar.yml`).
-- Atalhos: `?ir=vila|campo|circulo|norte|runas|gigante|vale|ovos|muro|rex|deserto|espelhos|templo|futuro|ilhas|guardiao` no link, ou `godot -- ir=campo heroi=teo classe=mago foto=/tmp/a.png`.
+- Atalhos: `?ir=vila|campo|circulo|norte|runas|gigante|vale|ovos|muro|rex|deserto|espelhos|templo|futuro|ilhas|guardiao` no link, ou `godot -- ir=campo heroi=trovao foto=/tmp/a.png`.
 - Cenas de cinema: `scripts/nucleo/Cena.gd` (planos de câmera e momentos). Para rever: `?ir=muro&cena=rex` ou `?ir=espelhos&cena=naja`.
 - Capa do link e tela de carregamento: `ferramentas/capa.jpg`, `ferramentas/fundo.jpg` e `versionar_web.sh`.
 - Não mudar `config/custom_user_dir_name` nem o arquivo de `Save.gd`: o progresso dos jogadores fica ali.

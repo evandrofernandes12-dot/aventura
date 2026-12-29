@@ -9,12 +9,10 @@ const ACO := Color(0.74, 0.78, 0.85)
 const VIOLETA := Color(0.62, 0.32, 1.0)
 
 const VISUAIS: Dictionary = {
-	"nara": {"pele": Color(0.5, 0.33, 0.235), "cabelo": Color(0.14, 0.075, 0.06), "penteado": "coque", "roupa": Color(0.16, 0.25, 0.5),
-		"manga": Color(0.16, 0.25, 0.5), "calca": Color(0.82, 0.74, 0.6), "bota": Color(0.42, 0.22, 0.13), "olho": Color(0.5, 0.27, 0.1),
-		"cilios": true, "detalhe": Color(0.75, 0.1, 0.17), "heroi": true},
-	"teo": {"pele": Color(0.8, 0.6, 0.47), "cabelo": Color(0.08, 0.075, 0.11), "penteado": "espetado", "roupa": Color(0.8, 0.36, 0.14),
-		"manga": Color(0.8, 0.36, 0.14), "calca": Color(0.24, 0.3, 0.43), "bota": Color(0.36, 0.2, 0.13), "olho": Color(0.14, 0.44, 0.54),
-		"detalhe": Color(0.95, 0.68, 0.14), "heroi": true},
+	"valete": {"penteado": "", "heroi": true, "asa": Color(0.12, 0.8, 1.0)},
+	"mago": {"penteado": "", "heroi": true, "asa": Color(0.2, 0.95, 0.55)},
+	"trovao": {"penteado": "", "heroi": true, "asa": Color(1.0, 0.99, 0.96)},
+	"flamejante": {"penteado": "", "heroi": true, "asa": Color(1.0, 0.45, 0.06)},
 	"odila": {"pele": Color(0.72, 0.5, 0.36), "cabelo": Color(0.86, 0.86, 0.9), "penteado": "idosa", "roupa": Color(0.36, 0.2, 0.46),
 		"manga": Color(0.36, 0.2, 0.46), "calca": Color(0.3, 0.2, 0.3), "bota": Color(0.25, 0.16, 0.14), "olho": Color(0.3, 0.35, 0.5),
 		"cilios": true, "saia": Color(0.42, 0.25, 0.52), "avental": Color(0.88, 0.8, 0.62), "oculos": true, "tamanho": 0.92},
@@ -89,12 +87,10 @@ var _olha_quer := Vector2.ZERO
 static var _tecido: StandardMaterial3D
 static var _dados: Dictionary = {} # medidas dos esqueletos
 static var _mov: Dictionary = {}   # clipes: nome -> {junta: Array[Quaternion]}
-var classe: String = "guerreiro"
-var espada: Node3D # a arma: espada, arco ou cajado
-var _corda: Array[Node3D] = []
-var _flecha: Node3D
-var _puxa: float = 0.0
-var _pedra: Node3D # cristal do cajado
+var espada: Node3D # o que carrega na mão: bastão do Valete ou cetro da Rainha
+var cetro: bool = false # segura sempre em pé
+var lado: float = 1.0 # mão que ataca: 1 = direita, -1 = esquerda
+var _pedra: Node3D # cristal do cetro
 var escudo_luz: MeshInstance3D
 var _asas: Array[Node3D] = []
 var _pontas: Array[Node3D] = []
@@ -112,15 +108,12 @@ var _malhas: Array[MeshInstance3D] = []
 signal pisou
 
 
-func monta(id: String, qual: String = "guerreiro") -> void:
+func monta(id: String) -> void:
 	quem = id
-	classe = qual
-	visual = Classe.veste(VISUAIS[id], id, qual)
+	visual = VISUAIS[id]
 	scale = Vector3.ONE * float(visual.get("tamanho", 1.0))
 	_carrega()
-	var arq: String = id + "_" + qual if visual.has("heroi") else id
-	var corpo_de: String = _dados[arq] if _dados[arq] is String else arq
-	var o: Dictionary = _dados[corpo_de]
+	var o: Dictionary = _dados[id]
 	alto = o["quadril"].y
 	giro.position.y = alto
 	add_child(giro)
@@ -145,7 +138,7 @@ func monta(id: String, qual: String = "guerreiro") -> void:
 	_topo.position = CABECA
 	_topo.scale = Vector3.ONE * 0.385
 	(j["cabeca"] as Node3D).add_child(_topo)
-	_veste_corpo(arq, corpo_de, o)
+	_veste_corpo(id, o)
 	_enfeites()
 	if visual.has("heroi"):
 		_equipa()
@@ -177,9 +170,6 @@ static func _carrega() -> void:
 		return
 	var d: Dictionary = (load(PASTA + "ossos.json") as JSON).data
 	for nome: String in d:
-		if d[nome] is String:
-			_dados[nome] = d[nome]
-			continue
 		var o: Dictionary = {}
 		for osso: String in d[nome]:
 			var v: Array = d[nome][osso]
@@ -208,8 +198,8 @@ static func _clipe(c: Dictionary, junta: String, x: float) -> Quaternion:
 	return (qs[posmod(i, qs.size())] as Quaternion).slerp(qs[posmod(i + 1, qs.size())], x - i)
 
 
-func _veste_corpo(arq: String, corpo_de: String, o: Dictionary) -> void:
-	var cena: Node3D = (load(PASTA + corpo_de + ".glb") as PackedScene).instantiate()
+func _veste_corpo(arq: String, o: Dictionary) -> void:
+	var cena: Node3D = (load(PASTA + arq + ".glb") as PackedScene).instantiate()
 	cena.position.y = -alto
 	giro.add_child(cena)
 	_esq = cena.find_children("*", "Skeleton3D", true, false)[0]
@@ -224,6 +214,10 @@ func _veste_corpo(arq: String, corpo_de: String, o: Dictionary) -> void:
 	pano.albedo_color = Color(0.88, 0.88, 0.88) # a luz do jogo é forte: pele clara não estoura
 	pano.roughness = 0.82
 	pano.metallic_specular = 0.35
+	if visual.has("heroi"): # neon, raio, brasa e runas do traje acendem
+		pano.emission_enabled = true
+		pano.emission_texture = load(PASTA + arq + "_luz.webp")
+		pano.emission_energy_multiplier = 0.75
 	var fio := StandardMaterial3D.new()
 	fio.albedo_texture = load(PASTA + arq + "_cabelo.webp")
 	fio.roughness = 0.6
@@ -282,132 +276,24 @@ func _enfeites() -> void:
 
 
 func _equipa() -> void:
-	match classe:
-		"arqueiro":
-			_faz_arco()
-		"mago":
-			_faz_cajado()
-			_chapeu()
-		_:
-			espada = faz_espada()
-			espada.rotation_degrees.x = -90.0 # com o braço para baixo, a lâmina aponta para a frente
-			(_punho["D"] as Node3D).add_child(espada)
-	var det: Color = visual["detalhe"]
-	for sx: float in [-1.0, 1.0]: # Asas do Vento: asas de anjo em duas partes, só aparecem voando
+	Multi.equipa(self)
+	for sx: float in [-1.0, 1.0]: # Asas do Vento: cada herói com a sua cor, só aparecem voando
 		_faz_asa(sx)
-	if classe == "guerreiro":
-		_pano(Vector3(0, 0.45, 0.125), 0.34, 0.6, 0.82, det)
-	elif classe == "arqueiro":
-		_pano(Vector3(0, 0.45, 0.125), 0.32, 0.44, 0.5, det)
-	if quem == "nara" or classe != "guerreiro":
-		var f := Forma.new() # escudo de luz do bracelete
-		f.cil(0.42, 0.42, 0.02, Vector3.ZERO, Color(0.25, 0.75, 1.0), Vector3(90, 0, 0), Forma.BRILHO, 6)
-		f.anel(0.36, 0.44, Vector3.ZERO, Color(0.8, 0.97, 1.0), Vector3(90, 0, 0), Forma.BRILHO)
-		escudo_luz = f.no(j["anteE"], false)
-		escudo_luz.position = Vector3(-0.02, -0.2, -0.16)
-		escudo_luz.transparency = 0.45
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.albedo_color = Color(0.25, 0.7, 1.0, 0.45)
-		escudo_luz.material_override = m
-		escudo_luz.scale = Vector3.ONE * 0.01
-	else:
-		var f := Forma.new() # escudo de madeira do Téo
-		f.cil(0.3, 0.3, 0.05, Vector3.ZERO, Color(0.52, 0.33, 0.19), Vector3(90, 0, 0), Forma.FOSCO, 24)
-		for i in 4:
-			f.caixa(Vector3(0.012, 0.54, 0.01), Vector3(-0.18 + i * 0.12, 0, -0.026), Color(0.28, 0.16, 0.09), Vector3.ZERO, 0.0)
-		f.anel(0.275, 0.335, Vector3.ZERO, ACO.darkened(0.25), Vector3(90, 0, 0), Forma.METAL)
-		f.anel(0.075, 0.13, Vector3(0, 0, -0.045), LATAO, Vector3(90, 0, 0), Forma.METAL)
-		for i in 8:
-			var a: float = TAU * i / 8.0
-			f.caixa(Vector3(0.045, 0.045, 0.04), Vector3(cos(a) * 0.14, sin(a) * 0.14, -0.045), LATAO, Vector3(0, 0, rad_to_deg(a)), 0.008, Forma.METAL)
-		f.bola(0.055, Vector3(0, 0, -0.05), Color(0.2, 0.75, 0.9), Vector3(1, 1, 0.6), Vector3.ZERO, Forma.BRILHO)
-		var e: MeshInstance3D = f.no(j["anteE"])
-		e.position = Vector3(-0.09, -0.15, 0)
-		e.rotation_degrees = Vector3(0, 90, 0)
-
-
-## Arco na mão esquerda: com o braço esticado para a frente, ele fica em pé.
-func _faz_arco() -> void:
-	espada = Node3D.new()
-	(_punho["E"] as Node3D).add_child(espada)
-	var f := Forma.new()
-	var madeira := Color(0.5, 0.29, 0.14)
-	f.osso(Vector3(0, 0, -0.1), Vector3(0, 0, 0.1), 0.034, 0.034, Color(0.28, 0.15, 0.1))
-	for s: float in [-1.0, 1.0]:
-		var pts: Array[Vector3] = [Vector3(0, 0, s * 0.1), Vector3(0, -0.02, s * 0.24), Vector3(0, 0.03, s * 0.4), Vector3(0, 0.13, s * 0.53), Vector3(0, 0.13, s * 0.62)]
-		for i in 4:
-			f.osso(pts[i], pts[i + 1], [0.034, 0.032, 0.026, 0.018][i], [0.032, 0.026, 0.018, 0.012][i], madeira.lightened(0.06 * i))
-		f.anel(0.02, 0.045, Vector3(0, -0.005, s * 0.17), LATAO, Vector3(90, 0, 0), Forma.METAL)
-		f.osso(Vector3(0.028, 0, s * 0.2), Vector3(0.018, 0.02, s * 0.34), 0.012, 0.012, VIOLETA, Forma.BRILHO)
-		f.osso(Vector3(0.018, 0.02, s * 0.34), Vector3(0.024, 0.09, s * 0.47), 0.012, 0.006, VIOLETA, Forma.BRILHO)
-	f.no(espada)
-	for s: float in [-1.0, 1.0]: # corda em duas metades, que dobram quando puxa
-		var n := Node3D.new()
-		n.position = Vector3(0, 0.13, s * 0.6)
-		espada.add_child(n)
-		f = Forma.new()
-		f.osso(Vector3.ZERO, Vector3(0, 0, -1), 0.006, 0.006, Color(0.95, 0.92, 1.0), Forma.BRILHO)
-		f.no(n, false)
-		_corda.append(n)
-	_flecha = Node3D.new()
-	espada.add_child(_flecha)
-	f = Forma.new()
-	flecha(f, Vector3.ZERO, Vector3(0, -0.78, 0))
-	f.no(_flecha)
-	_flecha.visible = false
-	f = Forma.new() # aljava nas costas
-	var a := Vector3(-0.13, 0.02, 0.23)
-	var b := Vector3(0.12, 0.47, 0.25)
-	f.osso(a, b, 0.07, 0.088, Color(0.4, 0.22, 0.13))
-	f.osso(b - (b - a) * 0.12, b, 0.094, 0.094, LATAO, Forma.METAL)
-	for i in 4:
-		var d := Vector3(0.035 * cos(i * 1.7), 0, 0.035 * sin(i * 1.7))
-		flecha(f, b + d + (b - a).normalized() * (0.17 + 0.03 * (i % 2)), a + d)
-	f.osso(Vector3(0.2, 0.42, -0.135), Vector3(-0.21, 0.08, -0.165), 0.021, 0.021, Color(0.4, 0.22, 0.13))
-	f.no(_costas)
-
-
-## Flecha de `rabo` até `ponta`.
-static func flecha(f: Forma, rabo: Vector3, ponta: Vector3) -> void:
-	var d: Vector3 = (ponta - rabo).normalized()
-	var lado: Vector3 = d.cross(Vector3(0.3, 0.2, 1.0) if absf(d.z) < 0.8 else Vector3.UP).normalized()
-	f.osso(rabo, ponta, 0.012, 0.012, Color(0.85, 0.7, 0.45))
-	f.osso(ponta - d * 0.05, ponta + d * 0.09, 0.034, 0.002, Color(0.75, 0.6, 1.0), Forma.BRILHO)
-	for k in 3:
-		var l: Vector3 = lado.rotated(d, TAU * k / 3.0)
-		f.osso(rabo + d * 0.02 + l * 0.032, rabo + d * 0.15 + l * 0.012, 0.022, 0.004, Color(0.95, 0.95, 1.0) if k > 0 else Color(0.95, 0.3, 0.35))
-
-
-func _faz_cajado() -> void:
-	espada = Node3D.new()
-	espada.rotation_degrees.x = -90.0
-	(_punho["D"] as Node3D).add_child(espada)
-	var f := Forma.new()
-	var pau := Color(0.42, 0.25, 0.16)
-	var pts: Array[Vector3] = [Vector3(0, -0.52, 0), Vector3(0.012, -0.1, 0.01), Vector3(-0.008, 0.35, -0.01), Vector3(0.0, 0.72, 0.0)]
-	for i in 3:
-		f.osso(pts[i], pts[i + 1], [0.024, 0.028, 0.03][i], [0.028, 0.03, 0.036][i], pau.lightened(0.05 * i))
-	f.cil(0.03, 0.034, 0.07, Vector3(0, -0.5, 0), LATAO, Vector3.ZERO, Forma.METAL)
-	f.anel(0.025, 0.052, Vector3(0, 0.62, 0), LATAO, Vector3.ZERO, Forma.METAL)
-	for i in 3: # garras que seguram o cristal
-		var a: float = TAU * i / 3.0 + 0.5
-		var fora := Vector3(cos(a), 0, sin(a))
-		f.osso(Vector3(0, 0.7, 0), Vector3(0, 0.82, 0) + fora * 0.13, 0.032, 0.026, pau.lightened(0.12))
-		f.osso(Vector3(0, 0.82, 0) + fora * 0.13, Vector3(0, 1.02, 0) + fora * 0.09, 0.026, 0.008, pau.lightened(0.16))
-	for i in 3:
-		f.osso(Vector3(0.03, 0.12 + i * 0.14, -0.012 + 0.024 * (i % 2)), Vector3(0.03, 0.26 + i * 0.14, 0.012 - 0.024 * (i % 2)), 0.01, 0.01, VIOLETA, Forma.BRILHO)
-	f.no(espada)
-	_pedra = Node3D.new()
-	_pedra.position = Vector3(0, 0.93, 0)
-	espada.add_child(_pedra)
-	f = Forma.new()
-	f.cil(0.082, 0.0, 0.15, Vector3(0, 0.075, 0), Color(0.8, 0.45, 1.0), Vector3.ZERO, Forma.BRILHO, 6)
-	f.cil(0.0, 0.082, 0.12, Vector3(0, -0.06, 0), Color(0.62, 0.3, 1.0), Vector3.ZERO, Forma.BRILHO, 6)
-	f.no(_pedra, false)
+	var cor: Color = Classe.cor(quem)
+	var f := Forma.new() # escudo de luz do bracelete
+	f.cil(0.42, 0.42, 0.02, Vector3.ZERO, cor, Vector3(90, 0, 0), Forma.BRILHO, 6)
+	f.anel(0.36, 0.44, Vector3.ZERO, Color(0.8, 0.97, 1.0), Vector3(90, 0, 0), Forma.BRILHO)
+	escudo_luz = f.no(j["anteE"], false)
+	escudo_luz.position = Vector3(-0.02, -0.2, -0.16)
+	escudo_luz.transparency = 0.45
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(cor, 0.45)
+	escudo_luz.material_override = m
+	escudo_luz.scale = Vector3.ONE * 0.01
 
 
 ## Cetro da Rainha: o ponteiro grande que ela arrancou do relógio. Atrás dela flutua o mostrador, vazio.
@@ -443,24 +329,7 @@ func _faz_cetro() -> void:
 		f.cil(0.035, 0.0, 0.2 if i % 3 == 0 else 0.11, Vector3(sin(a), cos(a), 0) * 0.87, LATAO, Vector3(0, 0, -rad_to_deg(a)), Forma.METAL, 5)
 	f.no(mostrador, false)
 	_pano(Vector3(0, 0.43, 0.1), 0.36, 0.95, 1.25, visual["detalhe"])
-	classe = "mago" # segura o cetro sempre em pé
-
-
-## Chapéu de pano com aba larga e a ponta caída.
-func _chapeu() -> void:
-	var cor: Color = (visual["roupa"] as Color).darkened(0.12)
-	var f := Forma.new()
-	var alto: float = 0.05 if quem == "nara" else 0.0
-	f.cil(0.47, 0.43, 0.035, Vector3(0, 0.17, 0.03), cor, Vector3(-7, 0, 0), Forma.FOSCO, 28)
-	f.anel(0.41, 0.48, Vector3(0, 0.172, 0.03), cor.lightened(0.18), Vector3(-7, 0, 0))
-	f.cil(0.325, 0.22, 0.26 + alto, Vector3(0, 0.3 + alto * 0.5, 0.05), cor, Vector3(5, 0, 0), Forma.FOSCO, 22)
-	f.cil(0.334, 0.312, 0.07, Vector3(0, 0.205, 0.04), visual["detalhe"], Vector3(-4, 0, 0), Forma.FOSCO, 22)
-	var pts: Array[Vector3] = [Vector3(0, 0.42 + alto, 0.06), Vector3(0.01, 0.62 + alto, 0.1), Vector3(0.05, 0.76 + alto, 0.2), Vector3(0.11, 0.78 + alto, 0.33)]
-	for i in 3:
-		f.osso(pts[i], pts[i + 1], [0.222, 0.14, 0.08][i], [0.14, 0.08, 0.035][i], cor.lightened(0.02 * i))
-	f.bola(0.055, pts[3], LATAO, Vector3.ONE, Vector3.ZERO, Forma.METAL)
-	f.bola(0.055, Vector3(0, 0.215, -0.29), Color(0.75, 0.4, 1.0), Vector3(1, 1.2, 0.6), Vector3.ZERO, Forma.BRILHO)
-	f.no(_topo)
+	cetro = true
 
 
 ## Asa de anjo: braço com penas curtas em camadas e a ponta com as penas compridas em leque.
@@ -471,25 +340,27 @@ func _faz_asa(sx: float) -> void:
 	var ponta := Node3D.new()
 	ponta.position = Vector3(sx * 0.62, 0.3, 0.05)
 	asa.add_child(ponta)
-	var branco := Color(1.0, 0.99, 0.96)
+	var branco: Color = visual["asa"]
+	var g: int = Forma.FOSCO if quem == "trovao" else Forma.NEON
+	var sombra: Color = Color(0.74, 0.84, 1.0) if quem == "trovao" else branco.darkened(0.75) if quem != "flamejante" else Color(0.55, 0.02, 0.02)
 	var f := Forma.new()
-	f.osso(Vector3.ZERO, Vector3(sx * 0.3, 0.2, 0.02), 0.06, 0.07, branco)
-	f.osso(Vector3(sx * 0.3, 0.2, 0.02), Vector3(sx * 0.62, 0.3, 0.05), 0.07, 0.06, branco)
+	f.osso(Vector3.ZERO, Vector3(sx * 0.3, 0.2, 0.02), 0.06, 0.07, branco, g)
+	f.osso(Vector3(sx * 0.3, 0.2, 0.02), Vector3(sx * 0.62, 0.3, 0.05), 0.07, 0.06, branco, g)
 	for camada in 3: # de trás para a frente: compridas, médias e penugem
 		var n: int = [7, 7, 8][camada]
 		for i in n:
 			var u: float = (i + 0.4) / n
 			var p := Vector3(sx * 0.62 * u, 0.06 + 0.25 * sin(u * 1.7), 0.07 - camada * 0.022)
-			_pena(f, p, sx * lerpf(4.0, 24.0, u), [lerpf(0.5, 0.74, u), lerpf(0.3, 0.46, u), 0.2][camada], [0.075, 0.07, 0.06][camada], branco.lerp(Color(0.74, 0.84, 1.0), [0.4, 0.16, 0.0][camada]))
+			_pena(f, p, sx * lerpf(4.0, 24.0, u), [lerpf(0.5, 0.74, u), lerpf(0.3, 0.46, u), 0.2][camada], [0.075, 0.07, 0.06][camada], branco.lerp(sombra, [0.4, 0.16, 0.0][camada]).lerp(Color(1, 1, 0.8), 0.0 if quem == "trovao" else 0.22 * camada), g)
 	f.no(asa)
 	f = Forma.new()
-	f.osso(Vector3.ZERO, Vector3(sx * 0.3, 0.02, 0.02), 0.06, 0.035, branco)
+	f.osso(Vector3.ZERO, Vector3(sx * 0.3, 0.02, 0.02), 0.06, 0.035, branco, g)
 	for camada in 3:
 		var n: int = [8, 7, 6][camada]
 		for i in n:
 			var u: float = i / float(n - 1)
 			var p := Vector3(sx * 0.32 * u, 0.02 - 0.02 * u, 0.02 - camada * 0.022)
-			_pena(f, p, sx * lerpf(26.0, 82.0, u), [lerpf(0.78, 1.0, sin(u * 2.4)), lerpf(0.46, 0.55, u), 0.22][camada], [0.075, 0.068, 0.055][camada], branco.lerp(Color(0.72, 0.83, 1.0), [0.45, 0.18, 0.0][camada]))
+			_pena(f, p, sx * lerpf(26.0, 82.0, u), [lerpf(0.78, 1.0, sin(u * 2.4)), lerpf(0.46, 0.55, u), 0.22][camada], [0.075, 0.068, 0.055][camada], branco.lerp(sombra, [0.45, 0.18, 0.0][camada]).lerp(Color(1, 1, 0.8), 0.0 if quem == "trovao" else 0.22 * camada), g)
 	f.no(ponta)
 	for m in asa.find_children("*", "MeshInstance3D", true, false):
 		_malhas.erase(m as MeshInstance3D)
@@ -499,9 +370,9 @@ func _faz_asa(sx: float) -> void:
 
 
 ## Pena achatada que nasce em `p` e aponta para baixo, aberta `giro` graus para fora.
-static func _pena(f: Forma, p: Vector3, giro: float, comp: float, larg: float, cor: Color) -> void:
+static func _pena(f: Forma, p: Vector3, giro: float, comp: float, larg: float, cor: Color, grupo: int = Forma.FOSCO) -> void:
 	var d := Vector3(sin(deg_to_rad(giro)), -cos(deg_to_rad(giro)), 0.0)
-	f.bola(0.5, p + d * comp * 0.5, cor, Vector3(larg * 2.0, comp, 0.028), Vector3(0, 0, giro))
+	f.bola(0.5, p + d * comp * 0.5, cor, Vector3(larg * 2.0, comp, 0.028), Vector3(0, 0, giro), grupo)
 
 
 var _extras: Array[Node3D] = []
@@ -538,41 +409,21 @@ func melhora(arma: int, armadura: int) -> void:
 			for sx: float in [-1.0, 1.0]:
 				f.osso(Vector3(sx * 0.05, 0.3, -0.152), Vector3(sx * 0.15, 0.4, -0.1), 0.018, 0.014, tom, g)
 			_extras.append(f.no(_costas))
-	if arma > 0 and espada != null:
+	if arma > 0: # anéis de luz no bastão ou nos pulsos
 		var tom: Color = Melhoria.TOM[arma - 1]
 		var f := Forma.new()
-		if classe == "guerreiro":
-			f.caixa(Vector3(0.012, 0.7, 0.15), Vector3(0, 0.48, 0), tom, Vector3.ZERO, 0.0, Forma.BRILHO)
-			f.bola(0.045, Vector3(0, 0.12, 0), tom, Vector3.ONE, Vector3.ZERO, Forma.BRILHO)
-			if arma >= 3:
-				for sz: float in [-1.0, 1.0]:
-					f.osso(Vector3(0, 0.12, sz * 0.12), Vector3(0, 0.24, sz * 0.19), 0.024, 0.006, LATAO, Forma.METAL)
-		else:
-			var arco: bool = classe == "arqueiro"
+		if espada != null:
 			for k in 1 + int(arma / 2.0):
 				for sy: float in [-1.0, 1.0]:
-					var y: float = sy * (0.12 + k * 0.035 if arco else 0.07 + k * 0.1)
-					f.anel(0.03, 0.048, Vector3(0, -0.005, y) if arco else Vector3(0, y, 0), tom, Vector3(90, 0, 0) if arco else Vector3.ZERO, Forma.BRILHO)
-			if arco: # pontas de luz
-				for sz: float in [-1.0, 1.0]:
-					f.bola(0.03 + 0.004 * arma, Vector3(0, 0.13, sz * 0.63), tom, Vector3.ONE, Vector3.ZERO, Forma.BRILHO)
-		_extras.append(f.no(espada, false))
-		espada.scale = Vector3.ONE * (1.0 + 0.045 * arma)
-
-
-static func faz_espada() -> Node3D:
-	var n := Node3D.new()
-	var f := Forma.new()
-	f.cil(0.026, 0.026, 0.2, Vector3.ZERO, Color(0.32, 0.17, 0.13))
-	f.bola(0.042, Vector3(0, -0.12, 0), LATAO, Vector3.ONE, Vector3.ZERO, Forma.METAL)
-	f.caixa(Vector3(0.055, 0.05, 0.27), Vector3(0, 0.12, 0), LATAO, Vector3.ZERO, 0.02, Forma.METAL)
-	f.caixa(Vector3(0.026, 0.66, 0.115), Vector3(0, 0.46, 0), ACO, Vector3.ZERO, 0.011, Forma.METAL)
-	f.prisma(Vector3(0.115, 0.16, 0.026), Vector3(0, 0.865, 0), ACO, Vector3(0, 90, 0), Forma.METAL)
-	var pts: Array[Vector3] = [Vector3(0, 0.17, 0.015), Vector3(0, 0.3, -0.026), Vector3(0, 0.42, 0.026), Vector3(0, 0.56, -0.022), Vector3(0, 0.68, 0.022), Vector3(0, 0.88, 0)]
-	for i in 5:
-		f.osso(pts[i], pts[i + 1], 0.017, 0.017, VIOLETA, Forma.BRILHO)
-	f.no(n)
-	return n
+					f.anel(0.03, 0.05, Vector3(0, sy * (0.1 + k * 0.045), 0), tom, Vector3.ZERO, Forma.BRILHO)
+			_extras.append(f.no(espada, false))
+			espada.scale = Vector3.ONE * (1.0 + 0.045 * arma)
+		else:
+			for lado_m: String in ["E", "D"]:
+				f = Forma.new()
+				for k in 1 + int(arma / 2.0):
+					f.anel(0.056, 0.074, Vector3(0, -0.235 + k * 0.026, 0), tom, Vector3.ZERO, Forma.BRILHO)
+				_extras.append(f.no(j["ante" + lado_m], false))
 
 
 ## Capa de tecido: uma malha só, com dobras, presa num esqueletinho que balança com atraso.
@@ -687,13 +538,10 @@ func anima(dt: float, vel: float, no_chao: bool, vy: float, acao: String = "", t
 			var q: Quaternion = _clipe(c1, nome, x * c1["n"]).slerp(_clipe(c2, nome, x * c2["n"]), corre)
 			p[nome] = (p[nome] as Quaternion).slerp(q, andar)
 		p["cabeca"] = (p["cabeca"] as Quaternion).slerp(_graus(Vector3(4, 0, 0)), 0.45 * andar)
-	if classe == "arqueiro":
-		_soma(p, "bracoE", Vector3(4, 0, -4))
-		p["maoE"] = Quaternion.IDENTITY
-	elif classe == "mago" and espada != null: # segura o cajado na frente do corpo
+	if cetro: # segura o cetro na frente do corpo
 		p["bracoD"] = _graus(Vector3(8, 6, 20)).slerp(p["bracoD"], 0.3 * andar)
 		p["anteD"] = _graus(Vector3(76, 0, 0)).slerp(p["anteD"], 0.15 * andar)
-	elif espada != null: # quem carrega espada balança menos o braço dela
+	elif espada != null: # quem carrega o bastão balança menos o braço dela
 		p["bracoD"] = (p["bracoD"] as Quaternion).slerp(_graus(Vector3(-6, 0, 16)), 0.4)
 		p["anteD"] = (p["anteD"] as Quaternion).slerp(_graus(Vector3(26, 0, 0)), 0.4)
 		p["maoD"] = _graus(Vector3(-42.0 + 34.0 * k, 0, 0))
@@ -787,36 +635,48 @@ func anima(dt: float, vel: float, no_chao: bool, vy: float, acao: String = "", t
 					["anteD", Vector3(4, 0, 0)], ["anteE", Vector3(12, 0, 0)], ["maoD", Vector3(-72, 0, 0)],
 					["coxaE", Vector3(86, 0, -8)], ["canelaE", Vector3(-92, 0, 0)], ["coxaD", Vector3(6, 0, 8)], ["canelaD", Vector3(-82, 0, 0)], ["peD", Vector3(-30, 0, 0)]]:
 				_mistura(p, n[0], n[1], a)
-		"lancar":
-			rigidez = 34.0
-			_passo(p, t, -1.0)
-			p["tronco"] = _q(t, [[0, Vector3(4, -20, 0)], [0.35, Vector3(12, -48, 0)], [0.6, Vector3(-22, 34, 0)], [1, Vector3.ZERO]])
-			p["bracoD"] = _q(t, [[0, Vector3(60, -40, 30)], [0.35, Vector3(110, -95, 10)], [0.6, Vector3(88, 20, 0)], [1, Vector3(10, 0, 12)]])
-			p["anteD"] = _q(t, [[0, Vector3(50, 0, 0)], [0.35, Vector3(80, 0, 0)], [0.6, Vector3(4, 0, 0)], [1, Vector3(20, 0, 0)]])
-			p["bracoE"] = _q(t, [[0, Vector3(40, 0, -30)], [0.35, Vector3(80, 0, -20)], [0.6, Vector3(-20, 0, -40)], [1, Vector3(3, 0, -11)]])
-		"flecha", "tripla": # de lado: braço do arco esticado, o outro puxa a corda até o rosto
-			rigidez = 30.0
-			var mira: float = smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.78, 1.0, t))
-			var solto: float = smoothstep(0.5, 0.58, t)
-			for n: Array in [["tronco", Vector3(0, -52, 0)], ["cabeca", Vector3(0, 48, 0)], ["bracoE", Vector3(92, 52, 0)], ["anteE", Vector3(2, 0, 0)], ["maoE", Vector3.ZERO],
-					["bracoD", Vector3(88, lerpf(-34.0, -62.0, solto), 0)], ["anteD", Vector3(lerpf(128.0, 84.0, solto), 92, 0)]]:
-				_mistura(p, n[0], n[1], mira)
-		"magia": # cajado recua e empurra a bola para a frente
-			rigidez = 30.0
-			p["tronco"] = _q(t, [[0, Vector3(4, -14, 0)], [0.32, Vector3(10, -34, 0)], [0.54, Vector3(-16, 26, 0)], [0.75, Vector3(-10, 20, 0)], [1, Vector3.ZERO]])
-			p["cabeca"] = _q(t, [[0, Vector3(0, 10, 0)], [0.32, Vector3(0, 28, 0)], [0.54, Vector3(8, -20, 0)], [1, Vector3.ZERO]])
-			p["bracoD"] = _q(t, [[0, Vector3(40, 0, 20)], [0.32, Vector3(46, -20, 34)], [0.54, Vector3(88, -14, 0)], [0.75, Vector3(80, -10, 0)], [1, Vector3(10, 0, 12)]])
-			p["anteD"] = _q(t, [[0, Vector3(50, 0, 0)], [0.32, Vector3(88, 0, 0)], [0.54, Vector3(8, 0, 0)], [1, Vector3(20, 0, 0)]])
-			p["bracoE"] = _q(t, [[0, Vector3(20, 0, -20)], [0.32, Vector3(64, 0, -10)], [0.54, Vector3(-28, 0, -36)], [1, Vector3(3, 0, -11)]])
-		"raio": # cajado para o alto chamando o raio
+		"magia": # recua e empurra a luz para a frente; troca de mão a cada tiro
+			rigidez = 32.0
+			var m: String = "D" if lado > 0.0 or cetro else "E"
+			var o: String = "E" if m == "D" else "D"
+			var e: float = 1.0 if m == "D" else -1.0
+			p["tronco"] = _vira(_q(t, [[0, Vector3(4, -14, 0)], [0.32, Vector3(10, -34, 0)], [0.54, Vector3(-16, 26, 0)], [0.75, Vector3(-10, 20, 0)], [1, Vector3.ZERO]]), e)
+			p["cabeca"] = _vira(_q(t, [[0, Vector3(0, 10, 0)], [0.32, Vector3(0, 28, 0)], [0.54, Vector3(8, -20, 0)], [1, Vector3.ZERO]]), e)
+			p["braco" + m] = _vira(_q(t, [[0, Vector3(40, 0, 20)], [0.32, Vector3(46, -20, 34)], [0.54, Vector3(88, -14, 0)], [0.75, Vector3(80, -10, 0)], [1, Vector3(10, 0, 12)]]), e)
+			p["ante" + m] = _q(t, [[0, Vector3(50, 0, 0)], [0.32, Vector3(88, 0, 0)], [0.54, Vector3(8, 0, 0)], [1, Vector3(20, 0, 0)]])
+			if not cetro:
+				p["mao" + m] = _q(t, [[0, Vector3(4, 0, 0)], [0.32, Vector3(20, 0, 0)], [0.54, Vector3(58, 0, 0)], [0.75, Vector3(50, 0, 0)], [1, Vector3(4, 0, 0)]])
+			p["braco" + o] = _vira(_q(t, [[0, Vector3(20, 0, -20)], [0.32, Vector3(64, 0, -10)], [0.54, Vector3(-28, 0, -36)], [1, Vector3(3, 0, -11)]]), e)
+		"raio": # cetro para o alto
 			rigidez = 26.0
 			var sobe: float = smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(0.75, 1.0, t))
 			for n: Array in [["tronco", Vector3(12, 0, 0)], ["cabeca", Vector3(18, 0, 0)], ["bracoD", Vector3(168, 0, 8)], ["anteD", Vector3(6, 0, 0)],
 					["bracoE", Vector3(62, 0, -58)], ["anteE", Vector3(30, 0, 0)]]:
 				_mistura(p, n[0], n[1], sobe)
-		"espera": # mão estendida esperando a espada voltar
-			p["bracoD"] = Vector3(96, -12, 6)
-			p["anteD"] = Vector3(8, 0, 0)
+		"poder":
+			rigidez = 28.0
+			var sobe: float = smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(0.78, 1.0, t))
+			if quem == "valete": # a mão livre arremessa a carta de lado
+				_passo(p, t, 1.0)
+				p["tronco"] = _q(t, [[0, Vector3(4, 14, 0)], [0.35, Vector3(8, 40, 0)], [0.56, Vector3(-14, -34, 0)], [1, Vector3.ZERO]])
+				p["bracoE"] = _q(t, [[0, Vector3(60, 40, -20)], [0.35, Vector3(80, -60, 0)], [0.56, Vector3(86, 46, -20)], [0.78, Vector3(78, 40, -20)], [1, Vector3(3, 0, -11)]])
+				p["anteE"] = _q(t, [[0, Vector3(60, 0, 0)], [0.35, Vector3(104, 0, 0)], [0.56, Vector3(4, 0, 0)], [1, Vector3(20, 0, 0)]])
+			elif quem == "flamejante": # mão na testa e a outra ergue
+				var ergue: float = lerpf(48.0, 128.0, smoothstep(0.2, 0.5, t)) - 70.0 * smoothstep(0.62, 0.72, t)
+				for n: Array in [["tronco", Vector3(-6, 14, 0)], ["cabeca", Vector3(-6, -12, 0)], ["bracoE", Vector3(74, -30, -20)], ["anteE", Vector3(128, 0, 0)], ["bracoD", Vector3(ergue, 0, 14)], ["anteD", Vector3(14, 0, 0)], ["maoD", Vector3(50, 0, 0)]]:
+					_mistura(p, n[0], n[1], sobe)
+			else: # as duas mãos se abrem para a frente
+				for n: Array in [["tronco", Vector3(-10, 0, 0)], ["cabeca", Vector3(8, 0, 0)], ["bracoD", Vector3(80, 0, 26)], ["bracoE", Vector3(80, 0, -26)], ["anteD", Vector3(26, 0, 0)], ["anteE", Vector3(26, 0, 0)],
+						["maoD", Vector3(56, 0, 0)], ["maoE", Vector3(56, 0, 0)]]:
+					_mistura(p, n[0], n[1], sobe)
+		"especial": # flutua de braços abertos
+			rigidez = 16.0
+			planta = 0.0
+			y = 1.15 * smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(0.82, 1.0, t))
+			var bra: float = lerpf(60.0, 138.0, smoothstep(0.1, 0.4, t))
+			for n: Array in [["quadril", Vector3(-4, 0, 0)], ["tronco", Vector3(12, 0, 0)], ["cabeca", Vector3(14, 0, 0)], ["bracoD", Vector3(30, 0, bra)], ["bracoE", Vector3(30, 0, -bra)], ["anteD", Vector3(22, 0, 0)], ["anteE", Vector3(22, 0, 0)],
+					["coxaE", Vector3(42, 0, -5)], ["canelaE", Vector3(-76, 0, 0)], ["peE", Vector3(-30, 0, 0)], ["coxaD", Vector3(-6, 0, 4)], ["canelaD", Vector3(-16, 0, 0)], ["peD", Vector3(-40, 0, 0)]]:
+				p[n[0]] = n[1]
 		"impulso": # cometa: corpo esticado, punho na frente
 			planta = 0.0
 			rigidez = 34.0
@@ -901,12 +761,7 @@ func anima(dt: float, vel: float, no_chao: bool, vy: float, acao: String = "", t
 		_soma(p, "coxaD", Vector3(-6, 0, 5))
 		_soma(p, "canelaD", Vector3(-22, 0, 0))
 		_soma(p, "peD", Vector3(20, 0, 0))
-	if classe == "arqueiro" and acao == "vitoria": # levanta o arco
-		p["bracoE"] = Vector3(-10, 0, -160)
-		p["anteE"] = Vector3(8, 0, 0)
-		p["bracoD"] = Vector3(-14, 0, 38)
-		p["anteD"] = Vector3(88, 0, 0)
-	if classe == "mago": # o cajado fica sempre em pé, menos quando empurra a magia
+	if cetro: # o cetro fica sempre em pé, menos quando empurra a magia
 		var inc: float = -8.0
 		if acao == "magia":
 			inc = _q(t, [[0, Vector3(-8, 0, 0)], [0.32, Vector3(16, 0, 0)], [0.54, Vector3(-52, 0, 0)], [0.75, Vector3(-44, 0, 0)], [1, Vector3(-8, 0, 0)]]).x
@@ -923,10 +778,6 @@ func anima(dt: float, vel: float, no_chao: bool, vy: float, acao: String = "", t
 	_planta = move_toward(_planta, planta, dt * 7.0)
 	_quadril_y = lerpf(_quadril_y, y, a_k)
 	_poe_ossos(corre * andar if acao == "" else 0.0)
-	if classe == "arqueiro":
-		var atira: bool = acao in ["flecha", "tripla"]
-		_puxa = smoothstep(0.12, 0.46, t) if atira and t < 0.5 else move_toward(_puxa, 0.0, dt * 14.0)
-		_flecha.visible = atira and t > 0.06 and t < 0.5
 	giro.rotation.x = rolando
 	giro.position.y = alto - (0.24 * sin(clampf(t, 0.0, 1.0) * PI) if acao == "rolar" else 0.0)
 	_expressao(dt, acao)
@@ -939,6 +790,11 @@ static func _quat(p: Dictionary, nome: String) -> Quaternion:
 
 static func _mistura(p: Dictionary, nome: String, alvo: Vector3, peso: float) -> void:
 	p[nome] = _quat(p, nome).slerp(_graus(alvo), peso)
+
+
+## Espelha a pose para a outra mão.
+static func _vira(v: Vector3, e: float) -> Vector3:
+	return Vector3(v.x, v.y * e, v.z * e)
 
 
 static func _soma(p: Dictionary, nome: String, mais: Vector3) -> void:
@@ -1011,10 +867,10 @@ func _expressao(dt: float, acao: String) -> void:
 	for m in _rosto:
 		m.set_blend_shape_value(0, olho)
 		m.set_blend_shape_value(1, _boca)
-	var arma: String = "" if espada == null or not espada.visible else "E" if classe == "arqueiro" else "D"
+	var arma: String = "" if espada == null else "D"
 	for l: String in ["E", "D"]:
 		var fecha: float = 1.0 if l == arma else 0.0
-		if l != arma and (acao in ["corte3", "impacto", "queda", "rolar", "monta", "impulso"] or (classe == "arqueiro" and _puxa > 0.05)):
+		if l != arma and acao in ["corte3", "impacto", "queda", "rolar", "monta", "impulso"]:
 			fecha = 0.9
 		_garra[l] = lerpf(_garra[l], fecha, 1.0 - exp(-14.0 * dt))
 
@@ -1029,12 +885,6 @@ func _passo(p: Dictionary, t: float, lado: float) -> void:
 
 
 func _detalhes(dt: float, vel: float, vy: float, defende: bool) -> void:
-	if classe == "arqueiro" and not _corda.is_empty():
-		var meio := Vector3(0, 0.13 + 0.42 * _puxa, 0)
-		for n in _corda:
-			var d: Vector3 = meio - n.position
-			n.basis = Basis.looking_at(d.normalized(), Vector3.RIGHT) * Basis.from_scale(Vector3(1, 1, d.length()))
-		_flecha.position = meio
 	if _pedra != null:
 		_pedra.rotation.y += dt * 2.2
 		_pedra.position.y = 0.93 + 0.012 * sin(_tempo * 2.6)

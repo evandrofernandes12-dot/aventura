@@ -74,7 +74,7 @@ class Peca:
         s.nome, s.v, s.vt, s.f, s.ft, s.w, s.im, s.tam = nome, v, vt, f, ft, w, im, tam
         s.ref, s.rw = ref, rw  # de onde vem no corpo (para o rosto mexer junto)
 
-def veste(v, d, cor=None, forca=1.0, tex=None, tam=512, incha=0.0, contraste=1.0, cores=None, acima=None, abaixo=None):
+def veste(v, d, cor=None, forca=1.0, tex=None, tam=512, incha=0.0, contraste=1.0, cores=None, acima=None, abaixo=None, desenho=None, corta=None, forro=None):
     r = le_mhclo(d); esc = []
     for k, i in (("x_scale", 0), ("y_scale", 1), ("z_scale", 2)):
         a, b, den = r.get(k, (0, 0, 0)); esc.append(abs(v[a][i] - v[b][i]) / den if den else .1)
@@ -88,6 +88,14 @@ def veste(v, d, cor=None, forca=1.0, tex=None, tam=512, incha=0.0, contraste=1.0
     if acima is not None or abaixo is not None:  # calça para dentro da bota, luva sem cano...
         h = C.junta(v, "l-knee")[1]; k = [i for i, q in enumerate(f) if (acima is None or max(p[x][1] for x in q) > h * acima) and (abaixo is None or min(p[x][1] for x in q) < h * abaixo)]
         f, ft = [f[i] for i in k], [ft[i] for i in k]
+    if corta or desenho:
+        import trajes
+        jt = {o: a for o, (a, b) in C.juntas(v).items()}
+        if corta: p, w, vt, f, ft = trajes.recorta(p, w, vt, f, ft, getattr(trajes, corta), jt)
+        if desenho: im = trajes.pinta(im, p, w, vt, f, ft, getattr(trajes, desenho), jt, tam)
+        if forro: p, w, vt, f, ft, im = trajes.forra(p, w, vt, f, ft, im, forro)
+        q = Peca(os.path.basename(d), p, vt, f, ft, w, im, None, None, tam)
+        return q, set() if corta else r["apaga"]
     return Peca(os.path.basename(d), p, vt, f, ft, w, im, r["ref"], r["w"], tam), r["apaga"]
 
 def barba(v, cor, comp=.03, larga=1.0):
@@ -100,6 +108,9 @@ def barba(v, cor, comp=.03, larga=1.0):
     m *= np.interp(d[:, 1] + .35 * np.maximum(0, .05 - abs(d[:, 0])) * (abs(d[:, 0]) > .03), [-1, .012, .03], [1, 1, 0]); n = normais(v, f)
     baixo = np.clip(-d[:, 1] / .05, 0, 1.2) * np.clip(1 - abs(d[:, 0]) / .07, 0, 1); p = v + n * (.0025 + .008 * m)[:, None] * esc + np.array([0, -1, .25]) * (baixo * comp * m)[:, None] * esc
     bi = grupos.index("body"); F_, T_ = [], []; uv = []
+    global SOMBRA_BARBA  # barba por fazer, pintada na pele, para a borda dos fios sumir
+    ms = np.interp(d[:, 1] + .5 * np.maximum(0, abs(d[:, 0]) - .04) * -1, [-.09, -.07, .002, .02], [0, 1, 1, 0]) * np.interp(v[:, 2], [orelha - .01, orelha + .02], [0, 1]) * (cab > .3) * np.interp(np.hypot(d[:, 0] / .03, (d[:, 1] + .002) / .0125), [1.15, 1.7], [0, 1])
+    SOMBRA_BARBA = (cor, [([vt[k] for k in qt], float(np.mean(ms[q]))) for q, qt, gg in zip(f, ft, g) if gg == bi and max(ms[q]) > .02])
     for q, qt, gg in zip(f, ft, g):
         if gg == bi and all(m[x] > .04 for x in q): F_.append(q)
     u = np.unique([x for q in F_ for x in q]); mp = {x: i for i, x in enumerate(u)}
@@ -126,10 +137,10 @@ def coberto(v, n, pecas, fora=.045, dentro=0.0):
             if t.ray_cast(a, b, fora)[0] is not None or (dentro and t.ray_cast(a, -b, dentro)[0] is not None): r[i] = True
     return r
 
-def reduz(p, alvo_tris, proteje=None):
+def reduz(p, alvo_tris, proteje=None, suave=False):
     """diminui triângulos no Blender guardando UV e pesos"""
     n = sum(len(q) - 2 for q in p.f)
-    if n <= alvo_tris: return p
+    if n <= alvo_tris and not suave: return p
     import bpy
     me = bpy.data.meshes.new(p.nome); me.from_pydata(p.v.tolist(), [], p.f); 
     uv = me.uv_layers.new(name="u"); uv.data.foreach_set("uv", np.array([p.vt[i] for q in p.ft for i in q]).ravel())
@@ -140,7 +151,9 @@ def reduz(p, alvo_tris, proteje=None):
         if len(c):
             g = ob.vertex_groups.new(name=str(k))
             for i in c: g.add([int(i)], float(p.w[i, k]), "REPLACE")
-    m = ob.modifiers.new("d", "DECIMATE"); m.ratio = alvo_tris / n; m.use_collapse_triangulate = True
+    if suave:  # solda as pontas soltas e arredonda
+        m = ob.modifiers.new("w", "WELD"); m.merge_threshold = 1e-4; m = ob.modifiers.new("s", "SUBSURF"); m.levels = m.render_levels = 1; alvo_tris = n
+    if not suave: m = ob.modifiers.new("d", "DECIMATE"); m.ratio = alvo_tris / n; m.use_collapse_triangulate = True
     if proteje is not None:
         g = ob.vertex_groups.new(name="prot")
         for i, x in enumerate(proteje):
@@ -274,7 +287,7 @@ def faz(nome, r, pasta):
         it = dict(it); d = acha(it.pop("n")); tris = it.pop("tris", 2200); some = it.pop("apaga", True); so_alfa = it.pop("alfa", False); sob_ = it.pop("sob", False)
         p, a = veste(v, d, **it); p.alvo = tris; p.sob = sob_; (alfa if so_alfa else opacas).append(p)
         if some: apaga |= a
-    c = dict(r["cabelo"]); ct = c.pop("tris", 2600); cab, _ = veste(v, acha(c.pop("n")), **({"tam": 1024} | c)); cab.alvo = ct
+    c = dict(r["cabelo"]); ct = c.pop("tris", 2600); sv = c.pop("suave", False); cab, _ = veste(v, acha(c.pop("n")), **({"tam": 1024} | c)); cab.alvo = ct; cab.suave = sv
     if r.get("sem_cabelo"): cab = None
     sob, _ = veste(v, acha(r.get("sobrancelha", "eyebrow001")), cor=r.get("cor_sob", r["cabelo"].get("cor")), tam=256); sob.alvo = 300
     cil, _ = veste(v, acha(r.get("cilios", "eyelashes02")), tam=256); cil.alvo = 200
@@ -283,6 +296,12 @@ def faz(nome, r, pasta):
     if "barba" in r: alfa.append(barba(v, *r["barba"]))
     # pele: rosto separado do corpo, sem o que a roupa esconde
     pele = textura(acha(r["pele"]))
+    if r.get("sombra"):
+        from PIL import ImageDraw as _D
+        cb, fs_ = SOMBRA_BARBA; W0, H0 = pele.size; mk = Image.new("L", pele.size); dd = _D.Draw(mk)
+        for q, x in fs_: dd.polygon([(a * W0, (1 - b) * H0) for a, b in q], fill=int(255 * min(1, x)))
+        k = np.asarray(mk.filter(ImageFilter.GaussianBlur(W0 / 260))).astype(float)[..., None] / 255 * .62; a = np.asarray(pele).astype(float); rr = np.random.default_rng(5).random((H0, W0, 1)) * .5 + .75
+        a[..., :3] = a[..., :3] * (1 - k) + np.array(cb) * 255 * rr * k; pele = Image.fromarray(np.clip(a, 0, 255).astype("uint8"), "RGBA")
     if "tom" in r:
         a = np.asarray(pele).astype(float); a[..., :3] = np.clip(a[..., :3] * np.array(r["tom"]), 0, 255); pele = Image.fromarray(a.astype("uint8"), "RGBA")
     bi = grupos.index("body"); cabeca = C.pesos()[:, C.OSSOS.index("cabeca")] > .35
@@ -308,7 +327,7 @@ def faz(nome, r, pasta):
     pecas_c = ([cor] if cor else []) + opacas; q = r.get("qualidade", 1.0)
     if cor: cor.alvo = 2600
     ros.alvo = 4200
-    red = lambda p: reduz(p, int(p.alvo * q))
+    red = lambda p: reduz(p, int(p.alvo * q), None, getattr(p, 'suave', False))
     pecas_c = [red(p) for p in pecas_c]; ros = red(ros); olho = red(olho); alfa = [red(p) for p in alfa]
     ims = [ros] + pecas_c + [olho]
     for p in pecas_c:
@@ -345,5 +364,7 @@ def sangra(im):
 
 if __name__ == "__main__":
     from receitas import RECEITAS
+    from herois import HEROIS
+    RECEITAS = RECEITAS | HEROIS
     pasta = sys.argv[1]; os.makedirs(pasta, exist_ok=True)
     for n in sys.argv[2:]: json.dump(faz(n, RECEITAS[n], pasta), open(f"{pasta}/{n}.json", "w"))

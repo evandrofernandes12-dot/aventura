@@ -107,7 +107,7 @@ static func _some(n: MeshInstance3D, m: StandardMaterial3D, espera: float, dur: 
 
 
 ## Rastro do corte: meia-lua que aparece e some.
-static func arco(pai: Node3D, pos: Vector3, giro: float, tipo: int) -> void:
+static func arco(pai: Node3D, pos: Vector3, giro: float, tipo: int, cor: Color = Color(0.8, 0.65, 1.0)) -> void:
 	if not _guardado.has("arco"):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -124,7 +124,7 @@ static func arco(pai: Node3D, pos: Vector3, giro: float, tipo: int) -> void:
 		_guardado["arco"] = st.commit()
 	var n := MeshInstance3D.new()
 	n.mesh = _guardado["arco"] as ArrayMesh
-	var m: StandardMaterial3D = Mundo.luz(Color(0.8, 0.65, 1.0), 1.1, 0.75)
+	var m: StandardMaterial3D = Mundo.luz(cor, 1.1, 0.75)
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pai.add_child(n)
@@ -136,8 +136,8 @@ static func arco(pai: Node3D, pos: Vector3, giro: float, tipo: int) -> void:
 
 
 ## Rachadura luminosa que acompanha o relevo.
-static func rachadura(pai: Node3D, pos: Vector3) -> void:
-	for camada: Array in [[0.34, Boneco.VIOLETA, 1.0, 0.55, 0.05], [0.13, Color(0.95, 0.88, 1.0), 1.7, 0.99, 0.08]]:
+static func rachadura(pai: Node3D, pos: Vector3, cor: Color = Boneco.VIOLETA) -> void:
+	for camada: Array in [[0.34, cor, 1.0, 0.55, 0.05], [0.13, Color(0.95, 0.88, 1.0), 1.7, 0.99, 0.08]]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var r := RandomNumberGenerator.new()
@@ -172,7 +172,7 @@ static func rachadura(pai: Node3D, pos: Vector3) -> void:
 	t.rings = 32
 	t.ring_segments = 4
 	o.mesh = t
-	var mo: StandardMaterial3D = Mundo.luz(Boneco.VIOLETA, 1.0, 0.8)
+	var mo: StandardMaterial3D = Mundo.luz(cor, 1.0, 0.8)
 	o.material_override = mo
 	pai.add_child(o)
 	o.global_position = pos + Vector3(0, 0.25, 0)
@@ -182,7 +182,7 @@ static func rachadura(pai: Node3D, pos: Vector3) -> void:
 
 
 ## Bolha de magia que cresce e some.
-static func estouro(pai: Node3D, pos: Vector3, raio: float) -> void:
+static func estouro(pai: Node3D, pos: Vector3, raio: float, cor: Color = Color(0.8, 0.4, 1.0)) -> void:
 	var n := MeshInstance3D.new()
 	if not _guardado.has("bolha"):
 		var e := SphereMesh.new()
@@ -192,7 +192,7 @@ static func estouro(pai: Node3D, pos: Vector3, raio: float) -> void:
 		e.height = 2.0
 		_guardado["bolha"] = e
 	n.mesh = _guardado["bolha"] as Mesh
-	var m: StandardMaterial3D = Mundo.luz(Color(0.8, 0.4, 1.0), 0.9, 0.42)
+	var m: StandardMaterial3D = Mundo.luz(cor, 0.9, 0.42)
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pai.add_child(n)
@@ -203,8 +203,8 @@ static func estouro(pai: Node3D, pos: Vector3, raio: float) -> void:
 
 
 ## Raio torto de um ponto a outro.
-static func raio(pai: Node3D, de: Vector3, ate: Vector3) -> void:
-	for camada: Array in [[0.085, Color(0.5, 0.2, 1.0), 0.8, 0.5], [0.026, Color(1.0, 0.9, 1.0), 1.3, 1.0]]:
+static func raio(pai: Node3D, de: Vector3, ate: Vector3, grosso: float = 1.0) -> void:
+	for camada: Array in [[0.085 * grosso, Color(1.0, 0.66, 0.08), 0.9, 0.6], [0.026 * grosso, Color(1.0, 0.97, 0.75), 1.3, 1.0]]:
 		var f := Forma.new()
 		var r := RandomNumberGenerator.new()
 		r.seed = int(de.x * 91.0 + ate.z * 37.0)
@@ -213,7 +213,7 @@ static func raio(pai: Node3D, de: Vector3, ate: Vector3) -> void:
 		for i in range(1, n + 1):
 			var p: Vector3 = (ate - de) * i / float(n)
 			if i < n:
-				p += Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)) * 0.38
+				p += Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)) * minf(0.55, de.distance_to(ate) * 0.06)
 			f.osso(ant, p, float(camada[0]), float(camada[0]), Color.WHITE, Forma.BRILHO)
 			ant = p
 		var no := Node3D.new()

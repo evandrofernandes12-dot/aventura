@@ -699,7 +699,7 @@ func anima(dt: float) -> void:
 				_chama_capitao()
 				jogo._grava()
 				jogo._atualiza_objetivo()
-				jogo._fala([["Rainha Sem Hora", ["", "Asas e runas? Que gracinha. Capitão Geada, não deixe ninguém passar.", "Fizeram amizade com o lagarto de chifres? Capitão Garra, acabe com a festa.", "Acharam que era só abrir a porta? Capitão das Areias, enterre essa criança.", "Três núcleos ligados? Capitão Cromo, desligue o herói."][Mundo.regiao]],
+				jogo._fala([["Rainha Sem Hora", ["", "Asas e runas? Que gracinha. Capitão Geada, não deixe ninguém passar.", "Fizeram amizade com o lagarto de chifres? Capitão Garra, acabe com a festa.", "Acharam que era só abrir a porta? Capitão das Areias, enterre quem passar.", "Três núcleos ligados? Capitão Cromo, desligue o herói."][Mundo.regiao]],
 					["Tico", "Um CAPITÃO! Quando ele saltar, PULE a onda. Ele cansa depois do salto: é a hora de atacar!"]])
 
 

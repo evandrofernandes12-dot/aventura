@@ -17,17 +17,7 @@ def CAB(n, c, f=.97, **k): return dict(n=n, cor=c, forca=f, contraste=.65) | k
 def BAIXA(c): return P("toigo_ankle_boots_male", c, .8, 900)
 COURO, ESCURO = (.36, .2, .11), (.2, .12, .08)
 
-NARA = F(raca={"african": .55, "caucasian": .45}, pele="young_african_female", tom=(1.22, 1.16, 1.12), sobrancelha="eyebrow002", metros=1.74, detalhes=OLHAO,
-         cabelo=CAB("rehmanpolanski_hair_bun_brown", (.15, .085, .055), incha=.012), cor_sob=(.08, .05, .04))
-TEO = M(idade=.41, raca={"caucasian": .75, "asian": .25}, pele="young_caucasian_male", olho="bluegreen", metros=1.78, detalhes=OLHAO,
-        cabelo=CAB("culturalibre_hair_05", (.12, .085, .075)), cor_sob=(.09, .07, .07))
 R = {
-    "nara_guerreiro": NARA | dict(roupas=[CALCA((.6, .5, .38)), TUNICA((.05, .07, .2), (.16, .27, .56)), BOTA_M(COURO), LUVA((.3, .17, .1))]),
-    "nara_arqueiro": NARA | dict(roupas=[CALCA((.42, .32, .22)), TUNICA((.06, .13, .07), (.17, .42, .22), (.88, .76, .48)), BOTA_M(COURO), LUVA((.36, .22, .12))]),
-    "nara_mago": NARA | dict(roupas=[MANTO((.14, .05, .24), (.4, .18, .6), (.95, .6, .8)), BAIXA((.3, .16, .2)), LUVA((.25, .12, .3))]),
-    "teo_guerreiro": TEO | dict(roupas=[CALCA((.2, .25, .36)), TUNICA((.16, .07, .03), (.74, .31, .1)), BOTA_M((.3, .17, .1)), LUVA((.22, .14, .1))]),
-    "teo_arqueiro": TEO | dict(roupas=[CALCA((.3, .25, .2)), TUNICA((.1, .13, .04), (.38, .47, .15), (.92, .7, .35)), BOTA_M((.3, .17, .1)), LUVA((.3, .18, .1))]),
-    "teo_mago": TEO | dict(roupas=[MANTO((.03, .06, .2), (.12, .24, .58)), BAIXA((.2, .15, .14)), LUVA((.12, .14, .3))]),
     # Vila do Presente
     "odila": F(idade=.93, pele="old_caucasian_female", olho="grey", sobrancelha="eyebrow003", roupas=[SAIA((.36, .2, .46)), SUETER((.55, .42, .66)), P("shoes03", None)],
                cabelo=CAB("rehmanpolanski_hair_bun_brown", (.82, .82, .86)), cor_sob=(.6, .6, .62)),

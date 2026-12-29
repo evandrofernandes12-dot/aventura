@@ -264,6 +264,9 @@ func _jogando() -> void:
 		draw_circle(o, 38, Color(0.95, 0.62, 0.15, 0.95) if Melhoria.pode_algo() else Color(0.35, 0.28, 0.5, 0.85))
 		draw_arc(o, 36, 0, TAU, 40, Color(1, 1, 1, 0.8), 3.0, true)
 		escreve(self, o, "FORJA", 16, Color.WHITE, 0.5)
+	if not jogo.toque.ativo and jogo.heroi.montaria == null: # no toque, quem mostra são os botões
+		_golpe("poder", Vector2(size.x - 196, size.y - 92), 46.0, "L", 20)
+		_golpe("especial", Vector2(size.x - 86, size.y - 104), 56.0, "R", 24)
 	_barras()
 	if _aviso_t > 0.0:
 		var a: float = minf(1.0, _aviso_t * 2.0)
@@ -271,7 +274,48 @@ func _jogando() -> void:
 	if jogo.perto_de != null and not jogo.toque.ativo:
 		escreve(self, Vector2(size.x * 0.5, size.y - 90), ({"MONTAR": "E  ·  Montar em ", "GIRAR": "E  ·  Girar o ", "ABRIR": "E  ·  Abrir o "}.get(jogo.perto_de.get_meta("acao", ""), "E  ·  Falar com ") as String) + (jogo.perto_de.get_meta("nome") as String), 32, OURO, 0.5, 10)
 	if not jogo.toque.ativo and jogo.tempo_jogo < 40.0:
-		escreve(self, Vector2(size.x * 0.5, size.y - 34), "WASD andar · Espaço pular · " + str(Classe.DADOS[jogo.heroi.classe]["tecla"]) + " · Shift rolar · E falar · F forja · Botão direito: câmera", 22, Color(1, 1, 1, 0.8), 0.5, 6)
+		escreve(self, Vector2(size.x * 0.5, size.y - 34), "WASD andar · Espaço pular · " + str(Classe.DADOS[jogo.heroi.quem]["tecla"]) + " · Shift rolar · E falar · F forja · Botão direito: câmera", 20, Color(1, 1, 1, 0.8), 0.5, 6)
+
+
+func _golpe(qual: String, p: Vector2, r: float, tecla: String, tam: int) -> void:
+	var cor: Color = Color(0.52, 0.3, 0.86) if qual == "poder" else Classe.cor(jogo.heroi.quem)
+	draw_circle(p, r, Color(TINTA, 0.75))
+	draw_circle(p, r, Color(cor, 0.8 if (jogo.heroi.tem_poder() if qual == "poder" else jogo.heroi.tem_especial()) else 0.25))
+	enche(self, p, r, jogo.heroi, qual)
+	escreve(self, p, tecla, tam + 8, Color.WHITE, 0.5)
+
+
+## Anel que vai fechando: tempo do poder ou carga do especial.
+static func enche(c: Control, p: Vector2, r: float, h: Heroi, qual: String) -> void:
+	var k: float = Heroi.carga if qual == "especial" else 1.0 - h.recarga / float(Classe.DADOS[h.quem]["recarga"])
+	c.draw_arc(p, r - 3, 0, TAU, 48, Color(1, 1, 1, 0.3), 5.0, true)
+	if k > 0.01:
+		c.draw_arc(p, r - 3, -PI / 2, -PI / 2 + TAU * clampf(k, 0.0, 1.0), 48, OURO if qual == "especial" else Color.WHITE, 6.0 if qual == "especial" else 4.0, true)
+	if qual == "especial" and k >= 1.0: # pronto: pulsa devagar
+		var b: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006)
+		c.draw_arc(p, r + 5.0 + 5.0 * b, 0, TAU, 48, Color(OURO, 0.75 - 0.55 * b), 4.0, true)
+	if qual == "poder" and h.quem == "valete": # a carta que vem agora
+		naipe(c, p + Vector2(0, -r * 0.92), r * 0.3, h.naipe())
+
+
+## Naipe desenhado: 0 ouros, 1 copas, 2 espadas, 3 paus.
+static func naipe(c: Control, p: Vector2, r: float, qual: int) -> void:
+	c.draw_circle(p, r * 1.5, TINTA)
+	var cor: Color = Color(1.0, 0.35, 0.65) if qual < 2 else Color(0.35, 0.95, 1.0)
+	match qual:
+		0:
+			c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r * 0.75, 0), p + Vector2(0, r), p + Vector2(-r * 0.75, 0)]), cor)
+		1, 2:
+			var s: float = 1.0 if qual == 1 else -1.0
+			for sx: float in [-1.0, 1.0]:
+				c.draw_circle(p + Vector2(sx * r * 0.42, -s * r * 0.25), r * 0.48, cor)
+			c.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.84, -s * r * 0.02), p + Vector2(r * 0.84, -s * r * 0.02), p + Vector2(0, s * r * 0.95)]), cor)
+			if qual == 2:
+				c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, r * 0.2), p + Vector2(r * 0.35, r), p + Vector2(-r * 0.35, r)]), cor)
+		3:
+			for q: Vector2 in [Vector2(0, -0.5), Vector2(-0.48, 0.15), Vector2(0.48, 0.15)]:
+				c.draw_circle(p + q * r, r * 0.44, cor)
+			c.draw_colored_polygon(PackedVector2Array([p, p + Vector2(r * 0.35, r), p + Vector2(-r * 0.35, r)]), cor)
 
 
 func _barras() -> void: # vida das Sombras que estão brigando

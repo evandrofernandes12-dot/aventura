@@ -3,7 +3,7 @@ extends RefCounted
 ## Junta muitas peças coloridas numa malha só (poucas chamadas de desenho = jogo leve no celular).
 ## Uso: var f := Forma.new(); f.bola(...); f.caixa(...); f.no(pai)
 
-enum { FOSCO, METAL, BRILHO, CENA }
+enum { FOSCO, METAL, BRILHO, CENA, NEON }
 
 class Grupo:
 	var v := PackedVector3Array()
@@ -31,6 +31,10 @@ static func material(grupo: int) -> StandardMaterial3D:
 		elif grupo == BRILHO:
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			m.albedo_color = Color(1.9, 1.9, 1.9)
+			m.disable_fog = true
+		elif grupo == NEON: # luz que guarda a cor
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.albedo_color = Color(0.92, 0.92, 0.92)
 			m.disable_fog = true
 		elif grupo == CENA:
 			m.roughness = 0.95

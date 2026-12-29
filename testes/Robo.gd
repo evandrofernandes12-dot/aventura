@@ -472,7 +472,8 @@ func _viaja_ilha(alvo: int) -> bool:
 	var sai: bool = true
 	if aqui >= 0:
 		var a: Vector4 = Mundo.ilhas()[aqui]
-		sai = Vector2(p.x - a.x, p.z - a.y).length() > a.z - 1.6 and h.folego > 3.0
+		var certo: bool = Vector2(p.x - a.x, p.z - a.y).normalized().dot(Vector2(m.x - p.x, m.z - p.z).normalized()) > 0.3 # beirada do lado do destino
+		sai = Vector2(p.x - a.x, p.z - a.y).length() > a.z - 1.6 and h.folego > 3.0 and certo
 		if h.is_on_floor() and not sai:
 			var d := Vector2(p.x - a.x, p.z - a.y)
 			if d.length() < 4.5 and aqui != 1: # contorna o núcleo
@@ -481,7 +482,7 @@ func _viaja_ilha(alvo: int) -> bool:
 				if d.normalized().dot(rumo) < 0.5:
 					_anda(p + Vector3(lado.x, 0, lado.y) + Vector3(d.x, 0, d.y).normalized() * 0.6)
 					return false
-			if Vector2(p.x - a.x, p.z - a.y).length() > a.z - 1.7: # espera o fôlego na beirada
+			if Vector2(p.x - a.x, p.z - a.y).length() > a.z - 1.7 and certo: # espera o fôlego na beirada
 				return false
 			_anda(m)
 			return false
@@ -878,15 +879,19 @@ func _luta(_dt: float) -> void:
 			_pausa = 2.0
 			_clica("rolar")
 		return
+	if h.tem_especial() and d < 6.0 and h.acao == "" and h.is_on_floor():
+		_clica("especial")
+		_fez["especial"] = 1
+		return
 	if h.de_longe() and d < 8.5 and _fez.has("espada%d" % s.indice) and s.estado not in ["arma", "bote", "tonta"] and h.global_position.y - s.global_position.y < 3.0:
 		if h.acao == "" and _pausa <= 0.0:
-			_clica("lancar" if h.recarga <= 0.0 else "atacar")
+			_clica("poder" if h.recarga <= 0.0 else "atacar")
 			_pausa = 0.1
 		return
-	if h.tem_espada() and not _fez.has("espada%d" % s.indice): # começa cada luta lançando a espada
+	if h.recarga <= 0.0 and not _fez.has("espada%d" % s.indice): # começa cada luta com o poder
 		if h.acao == "" and h.is_on_floor():
 			_fez["espada%d" % s.indice] = 1
-			_clica("lancar")
+			_clica("poder")
 		return
 	if s.estado == "arma": # defende uma vez, rola na outra
 		if int(s.t * 1000.0) >= 0 and s.indice % 2 == 0:
@@ -900,12 +905,12 @@ func _luta(_dt: float) -> void:
 		if s.indice % 2 == 0:
 			_clica("escudo")
 		return
-	if d > 5.0 and h.tem_espada() and _pausa <= 0.0:
-		_clica("lancar")
+	if d > 5.0 and h.recarga <= 0.0 and _pausa <= 0.0:
+		_clica("poder")
 		_pausa = 1.0
 	elif d > 2.4:
 		_anda(s.global_position)
-	elif _pausa <= 0.0 and h.tem_espada():
+	elif _pausa <= 0.0:
 		if s.estado == "tonta" and h.is_on_floor():
 			_clica("pular")
 			_pausa = 0.3
@@ -916,12 +921,12 @@ func _luta(_dt: float) -> void:
 
 func _fim() -> void:
 	set_physics_process(false)
-	for a: String in (["atacar", "pular", "rolar", "escudo", "lancar", "falar", "voar", "montar", "girar", "ligar", "impulso", "trilha", "sino", "coleta", "capitao", "forja"] if j.arg("ir") == "vila" else (["continuar"] if j.arg("ir") == "menu" else (["aurora", "espelho"] if j.arg("ir") == "torre" else ["aurora"] if j.arg("ir") == "rainha" else ["girar", "ligar", "impulso"] if j.arg("ir") == "deserto" else (["ligar", "impulso"] if j.arg("ir") == "futuro" else ["voar", "montar", "girar", "ligar"])))):
+	for a: String in (["atacar", "pular", "rolar", "escudo", "poder", "especial", "falar", "voar", "montar", "girar", "ligar", "impulso", "trilha", "sino", "coleta", "capitao", "forja"] if j.arg("ir") == "vila" else (["continuar"] if j.arg("ir") == "menu" else (["aurora", "espelho"] if j.arg("ir") == "torre" else ["aurora"] if j.arg("ir") == "rainha" else ["girar", "ligar", "impulso"] if j.arg("ir") == "deserto" else (["ligar", "impulso"] if j.arg("ir") == "futuro" else ["voar", "montar", "girar", "ligar"])))):
 		if not _fez.has(a):
 			return _erro("nunca usou " + a)
 	var c := ConfigFile.new()
 	c.load(Save.ARQUIVO)
 	if int(c.get_value("jogo", "fase", -1)) != Jogo.FIM_JOGO or (int(c.get_value("jogo", "ovos", 0)) != 7 and j.arg("ir") not in ["deserto", "futuro", "torre", "rainha"]) or int(c.get_value("jogo", "regiao", 0)) != 0 or not bool(c.get_value("jogo", "epilogo", false)) or int(c.get_value("jogo", "selos", 0)) != 15 or int(c.get_value("jogo", "nucleos", 0)) != 7 and j.arg("ir") not in ["torre", "rainha"]:
 		return _erro("progresso não foi salvo")
-	print("ROBO TERMINOU ", j.heroi.quem, " ", j.heroi.classe, " em ", snappedf(t, 0.1), " s de jogo (", Time.get_ticks_msec() - _tempo_real, " ms), vida ", j.heroi.vida, ", quedas ", _mortes, ", usou ", _fez)
+	print("ROBO TERMINOU ", j.heroi.quem, " em ", snappedf(t, 0.1), " s de jogo (", Time.get_ticks_msec() - _tempo_real, " ms), vida ", j.heroi.vida, ", quedas ", _mortes, ", usou ", _fez)
 	get_tree().quit(0)

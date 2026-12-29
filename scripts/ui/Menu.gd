@@ -1,25 +1,23 @@
 class_name Menu
 extends Control
-## Tela inicial: escolher Nara ou Téo, a classe e jogar.
+## Tela inicial: escolher um dos quatro heróis e jogar.
 
 const LOGO: Texture2D = preload("res://assets/icone/logo.webp")
 signal escolheu(id: String)
 signal jogar(continua: bool)
 var jogo: Jogo
-var escolhido: String = "nara"
-var classe: String = "guerreiro"
+var escolhido: String = "valete"
 var _botoes: Dictionary = {}
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	escolhido = Save.le("heroi", "nara")
-	for id: String in ["nara", "teo"]:
-		_botoes[id] = _botao({"nara": "Nara", "teo": "Téo"}[id], func() -> void: _pega(id))
-	classe = Classe.valida(jogo.arg("classe") if jogo.arg("classe") != "" else str(Save.le("classe", "guerreiro")))
-	for c in Classe.TODAS:
-		_botoes[c] = _botao("", func() -> void: _pega_classe(c))
+	escolhido = Save.le("heroi", "valete")
+	if escolhido not in Classe.TODAS: # progresso de antes dos heróis multiversais
+		escolhido = Classe.valida(Save.le("classe", "valete"))
+	for id in Classe.TODAS:
+		_botoes[id] = _botao(Classe.DADOS[id]["nome"], func() -> void: _pega(id))
 	var tem: bool = int(Save.le("fase", 0)) > 0
 	_botoes["jogar"] = _botao("Continuar" if tem else "Jogar", func() -> void: jogar.emit(tem))
 	if tem:
@@ -54,37 +52,33 @@ func _estilo(b: Button, cor: Color, borda: Color, texto: Color, tam: int) -> voi
 
 
 func _pega(id: String, avisa: bool = true) -> void:
-	escolhido = id
-	for k: String in ["nara", "teo"]:
-		var sim: bool = k == id
-		_estilo(_botoes[k], HUD.OURO if sim else Color(HUD.TINTA, 0.8), Color.WHITE if sim else HUD.OURO, HUD.TINTA if sim else Color.WHITE, 36)
+	escolhido = Classe.valida(id)
+	for k in Classe.TODAS:
+		var sim: bool = k == escolhido
+		_estilo(_botoes[k], Classe.cor(k).lerp(Color.WHITE, 0.15) if sim else Color(HUD.TINTA, 0.8), Color.WHITE if sim else Classe.cor(k), HUD.TINTA if sim else Color.WHITE, 23)
 	_estilo(_botoes["jogar"], Color(0.8, 0.2, 0.3), Color.WHITE, Color.WHITE, 40)
 	if _botoes.has("novo"):
 		_estilo(_botoes["novo"], Color(HUD.TINTA, 0.8), Color(1, 1, 1, 0.5), Color.WHITE, 26)
-	for c in Classe.TODAS:
-		var sim: bool = c == classe
-		(_botoes[c] as Button).text = Classe.nome(c, id)
-		_estilo(_botoes[c], Color(0.52, 0.3, 0.86) if sim else Color(HUD.TINTA, 0.8), Color.WHITE if sim else Color(0.75, 0.6, 1.0), Color.WHITE, 30)
 	queue_redraw()
 	if avisa:
-		escolheu.emit(id)
+		escolheu.emit(escolhido)
 
 
-func _pega_classe(c: String) -> void:
-	classe = c
-	_pega(escolhido)
+## Quanto o grupo de heróis fica para a direita do meio da tela.
+func lado() -> float:
+	return 0.0 if alta() else minf(size.x * 0.5 - 440.0, size.x * 0.19)
 
 
 func _arruma() -> void:
 	var w: float = size.x
 	var h: float = size.y
-	_poe("nara", Vector2(w * 0.5 - 400, h - 104), Vector2(210, 76))
-	_poe("teo", Vector2(w * 0.5 + 190, h - 104), Vector2(210, 76))
-	_poe("jogar", Vector2(w * 0.5 - 155, h - 112), Vector2(310, 92))
-	for i in 3:
-		_poe(Classe.TODAS[i], Vector2(w - 300, h * 0.5 - 116 + i * 78), Vector2(236, 66))
+	var passo: float = 1.25 * h / 4.33 # distância entre os heróis na tela
+	for i in 4:
+		var larg: float = minf(passo - 12.0, 224.0)
+		_poe(Classe.TODAS[i], Vector2(w * 0.5 + lado() + (i - 1.5) * passo - larg * 0.5, h - 204), Vector2(larg, 56))
+	_poe("jogar", Vector2(w - 338, h - 122), Vector2(290, 88))
 	if _botoes.has("novo"):
-		_poe("novo", Vector2(w - 320, 46), Vector2(268, 62))
+		_poe("novo", Vector2(w - 320, 30), Vector2(268, 58))
 	queue_redraw()
 
 
@@ -99,18 +93,18 @@ func alta() -> bool:
 
 
 func _draw() -> void:
-	var alto: float = minf(size.y * 0.74, (size.x * 0.5 - size.y * 0.16 - 24.0) * LOGO.get_height() / LOGO.get_width())
-	var onde := Vector2(24, (size.y - 110.0 - alto) * 0.5)
+	var prop: float = LOGO.get_width() / float(LOGO.get_height())
+	var alto: float = minf(size.y * 0.62, (size.x * 0.5 + lado() - size.y * 0.62 - 20.0) / prop)
+	var onde := Vector2(18, (size.y - 150.0 - alto) * 0.5)
 	if alta():
-		alto = size.y * 0.41
-		onde = Vector2((size.x - alto * LOGO.get_width() / LOGO.get_height()) * 0.5, 10)
-	draw_texture_rect(LOGO, Rect2(onde, Vector2(alto * LOGO.get_width() / LOGO.get_height(), alto)), false)
-	HUD.escreve(self, Vector2(size.x * 0.5, size.y - 134), "Escolha seu herói", 27, Color.WHITE, 0.5, 9)
-	HUD.escreve(self, Vector2(size.x - 182, size.y * 0.5 - 142), "Escolha a classe", 27, Color.WHITE, 0.5, 9)
-	var linhas: PackedStringArray = (Classe.DADOS[classe]["desc"] as String).split("\n")
-	for i in linhas.size():
-		HUD.escreve(self, Vector2(size.x - 182, size.y * 0.5 + 146 + i * 30), linhas[i], 22, HUD.OURO if i == 0 else Color.WHITE, 0.5, 8)
-	var pet: Dictionary = Pet.DADOS[classe]
-	HUD.escreve(self, Vector2(size.x - 182, size.y * 0.5 + 214), "%s, %s" % [pet["nome"], pet["desc"]], 24, HUD.OURO, 0.5, 8)
-	HUD.escreve(self, Vector2(size.x - 182, size.y * 0.5 + 242), pet["faz"], 20, Color.WHITE, 0.5, 8)
-	HUD.escreve(self, Vector2(52, size.y - 30), "versão " + (ProjectSettings.get_setting("application/config/version") as String), 22, Color(1, 1, 1, 0.8), 0.0, 6)
+		alto = size.y * 0.35
+		onde = Vector2((size.x - alto * prop) * 0.5, 8)
+	draw_texture_rect(LOGO, Rect2(onde, Vector2(alto * prop, alto)), false)
+	draw_rect(Rect2(0, size.y - 138, size.x, 138), Color(HUD.TINTA, 0.55))
+	var d: Dictionary = Classe.DADOS[escolhido]
+	var x: float = 52.0
+	for i in 3:
+		var y: float = size.y - 112 + i * 32
+		HUD.escreve(self, Vector2(x, y), ["Ataque", "Poder", "Especial"][i], 24, Classe.cor(escolhido).lerp(Color.WHITE, 0.25), 0.0, 8)
+		HUD.escreve(self, Vector2(x + 118, y), d["desc"][i], 24, Color.WHITE, 0.0, 8)
+	HUD.escreve(self, Vector2(size.x - 48, size.y - 16), "versão " + (ProjectSettings.get_setting("application/config/version") as String), 18, Color(1, 1, 1, 0.7), 1.0, 6)

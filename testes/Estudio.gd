@@ -58,33 +58,20 @@ func _ready() -> void:
 				p._posa(0.0)
 			cam.fov = 26
 			cam.look_at_from_position(Vector3(0, 1.1, -(a.size() - 3) * 1.55 - 1.0), Vector3(0, 0.75, 0))
-		"elenco": # Estudio.tscn -- elenco saida.png nara odila:conversa rainha... (id[/classe][:acao])
+		"elenco": # Estudio.tscn -- elenco saida.png valete odila:conversa rainha... (id[/nível][:acao[:giro[:tempo]]])
 			for i in a.size() - 2:
 				var q: PackedStringArray = a[i + 2].split(":")
 				var b := Boneco.new()
 				add_child(b)
-				b.monta(q[0].get_slice("/", 0), q[0].get_slice("/", 1) if "/" in q[0] else "guerreiro")
-				if q[0].count("/") > 1: # nível do equipamento
-					b.melhora(int(q[0].get_slice("/", 2)), int(q[0].get_slice("/", 2)))
+				b.monta(q[0].get_slice("/", 0))
+				if "/" in q[0]: # nível do equipamento
+					b.melhora(int(q[0].get_slice("/", 1)), int(q[0].get_slice("/", 1)))
 				b.position.x = (a.size() - 3) * 0.65 - i * 1.3
 				b.rotation_degrees.y = float(q[2]) if q.size() > 2 else 0.0
 				for k in 30:
-					b.anima(0.03, 0.0, true, 0.0, q[1] if q.size() > 1 else "")
+					b.anima(0.03, 0.0, true, 0.0, q[1] if q.size() > 1 else "", float(q[3]) * (k + 1) / 30.0 if q.size() > 3 else 0.0)
 			cam.fov = 26
 			cam.look_at_from_position(Vector3(0, 1.5, -(a.size() - 2) * 1.72 - 0.4), Vector3(0, 0.95, 0))
-		"classes": # classes de frente, de costas e nas poses de tiro
-			var l: Array = [["arqueiro", "", 0.0, 0], ["arqueiro", "", 0.0, 180], ["arqueiro", "flecha", 0.44, 70], ["arqueiro", "flecha", 0.6, 20], ["arqueiro", "queda", 0.5, 40],
-				["mago", "", 0.0, 0], ["mago", "", 0.0, 180], ["mago", "magia", 0.32, 70], ["mago", "magia", 0.58, 60], ["mago", "raio", 0.5, 20]]
-			for i in 10:
-				var b := Boneco.new()
-				add_child(b)
-				b.monta("nara" if i % 2 == 0 else "teo", l[i][0])
-				b.position = Vector3(3.6 - (i % 5) * 1.8, 0, (i / 5) * 3.2)
-				b.rotation_degrees.y = l[i][3]
-				for k in 40:
-					b.anima(0.05, 0, true, 0, l[i][1], float(l[i][2]) * (k + 1) / 40.0)
-			cam.fov = 26
-			cam.look_at_from_position(Vector3(0, 5.5, -13), Vector3(0, 0.9, 1.6))
 		"poses":
 			var l: Array = []
 			for q in 6:
@@ -101,12 +88,12 @@ func _ready() -> void:
 			for q: float in [0.3, 0.45, 0.6]:
 				l.append(["corte3", q])
 			l.append_array([["sobe", 0.0], ["desce", 0.0], ["queda", 0.5]])
-			l.append_array([["impacto", 0.4], ["lancar", 0.35], ["lancar", 0.6], ["escudo", 0.0], ["vitoria", 0.5], ["dano", 0.2]])
+			l.append_array([["impacto", 0.4], ["magia", 0.32], ["magia", 0.58], ["escudo", 0.0], ["vitoria", 0.5], ["dano", 0.2]])
 			l = l.slice(0, 12) if a[2] == "c" else l.slice(12, 27) if a[2] == "a" else l.slice(6, 12) + l.slice(18, 27) # duas folhas
 			for i in l.size():
 				var b := Boneco.new()
 				add_child(b)
-				b.monta("nara" if i % 2 == 0 else "teo")
+				b.monta(Classe.TODAS[i % 4])
 				b.position = Vector3(3.9 - (i % 5) * 1.95, 0, (i / 5) * 2.6)
 				b.rotation_degrees.y = -60 if l[i][0] in ["corre", "anda"] else -40
 				var n: String = l[i][0]

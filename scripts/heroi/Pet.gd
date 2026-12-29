@@ -42,7 +42,7 @@ var _sumido: bool = false
 static func cria(j: Jogo, c: String) -> Pet:
 	var p := Pet.new()
 	p.jogo = j
-	p.classe = Classe.valida(c)
+	p.classe = c
 	p.bicho = DADOS[p.classe]["bicho"]
 	return p
 

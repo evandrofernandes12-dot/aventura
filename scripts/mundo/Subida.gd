@@ -231,7 +231,7 @@ func _avisa(texto: String) -> void:
 
 ## Golpe da Fenda perto da pedra do Vale.
 func bateu(p: Vector3) -> void:
-	if jogo.fase == Jogo.SELOS and not pego(1) and not guardas(1) and p.distance_to(Torre.selo(1)) < 5.0:
+	if jogo.fase == Jogo.SELOS and not pego(1) and not guardas(1) and Vector2(p.x - Torre.selo(1).x, p.z - Torre.selo(1).z).length() < 5.0: # vale também de cima da pedra
 		Som.toca("quebra", 1.0, 0.9)
 		Efeito.poeira(jogo, Torre.selo(1) + Vector3(0, 1, 0), 24, 3.0)
 		pega(1)
@@ -379,7 +379,7 @@ func _entrada() -> void:
 			["Rainha Sem Hora", "Sabe por que o relógio da sua vila não tem ponteiros? Porque EU arranquei."],
 			["Rainha Sem Hora", "Se a hora não passa, ninguém vai embora. Ninguém envelhece. Ninguém... diz adeus."],
 			["Tico", "Bzzt... Ela parece triste. Mas o mundo inteiro está preso nessa tristeza!"],
-			["Rainha Sem Hora", "Pois fique também, criança. PARA SEMPRE."]],
+			["Rainha Sem Hora", "Pois fique também, viajante. PARA SEMPRE."]],
 			func() -> void: _comeca_luta(r)), r)
 
 
@@ -440,7 +440,7 @@ func despedida() -> void:
 			["Tico", "Bzzt... Parar o tempo não guardou ninguém. Só parou."],
 			["Aurora", "Eu tinha uma irmãzinha, sabia? Ela fazia bolo de fubá. Odila. Deve ter me esquecido."],
 			["Tico", "ODILA?! A VOVÓ ODILA?! Ela está ESPERANDO você!"],
-			["Aurora", "...Então tome. São os ponteiros. Deixe a hora passar, criança. Eu estou pronta."]],
+			["Aurora", "...Então tome. São os ponteiros. Deixe a hora passar, viajante. Eu estou pronta."]],
 			_ceu_abre), r)
 
 

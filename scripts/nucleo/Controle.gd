@@ -1,9 +1,9 @@
 extends Node
 ## Comandos do jogador num lugar só. Teclado, toque (Toque.gd) e robô de teste escrevem aqui; o herói só lê.
-## Teclado: WASD andar · Espaço pular · J/clique atacar · K escudo · L lançar espada · Shift rolar · E falar.
+## Teclado: WASD andar · Espaço pular · J/clique atacar · K escudo · L poder · R especial · Shift rolar · E falar.
 
 const TECLAS: Dictionary = {
-	"atacar": [KEY_J], "pular": [KEY_SPACE], "rolar": [KEY_SHIFT], "escudo": [KEY_K], "lancar": [KEY_L], "falar": [KEY_E, KEY_ENTER], "forja": [KEY_F],
+	"atacar": [KEY_J], "pular": [KEY_SPACE], "rolar": [KEY_SHIFT], "escudo": [KEY_K], "poder": [KEY_L], "especial": [KEY_R], "falar": [KEY_E, KEY_ENTER], "forja": [KEY_F],
 }
 const GUARDA: float = 0.18 # segundos em que um toque adiantado ainda vale
 

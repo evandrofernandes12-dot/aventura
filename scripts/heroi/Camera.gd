@@ -56,6 +56,10 @@ func _physics_process(dt: float) -> void:
 	elif is_instance_valid(alvo.jogo.chefe) and alvo.jogo.chefe is Guardiao and alvo.jogo.chefe.alerta():
 		centro.y += 0.7
 		quer = 7.6
+	if alvo.acao == "especial": # abre o quadro e olha mais para o alto
+		centro.y += 1.3
+		quer = 8.2
+		inclina = lerpf(inclina, -0.12, 1.0 - exp(-3.0 * dt))
 	if foco != null: # conversa: enquadra os dois de lado
 		var para: Vector3 = foco.global_position - alvo.global_position
 		centro = alvo.global_position + para * 0.5 + Vector3(0, 1.0, 0)

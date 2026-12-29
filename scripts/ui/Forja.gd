@@ -47,7 +47,7 @@ class Carta extends Control:
 			HUD.escreve(self, Vector2(m, 232), "NÍVEL MÁXIMO!", 26, Color.WHITE, 0.5, 0)
 			draw_multiline_string(HUD.fonte(), Vector2(20, 276), "Tico está orgulhoso de você. Bzzt!", HORIZONTAL_ALIGNMENT_CENTER, size.x - 40, 21, 3, Color(1, 1, 1, 0.8))
 			return
-		var tx: Array = Melhoria.texto(tipo, n + 1, forja.jogo.heroi.classe)
+		var tx: Array = Melhoria.texto(tipo, n + 1, forja.jogo.heroi.quem)
 		HUD.escreve(self, Vector2(m, 218), tx[0], 24, Color.WHITE, 0.5, 0)
 		draw_multiline_string(HUD.fonte(), Vector2(20, 256), tx[1], HORIZONTAL_ALIGNMENT_CENTER, size.x - 40, 20, 3, Color(1, 1, 1, 0.8))
 		var l: int = Melhoria.LASCAS[n]
@@ -69,8 +69,13 @@ class Carta extends Control:
 				draw_colored_polygon(p, tom)
 				draw_colored_polygon(PackedVector2Array([p[1], p[2], p[3], p[4]]), tom.darkened(0.22))
 			"arma":
-				for k: Array in [[Vector2(0, -36), Vector2(0, 14), 11.0, tom], [Vector2(-18, 14), Vector2(18, 14), 7.0, HUD.OURO], [Vector2(0, 14), Vector2(0, 34), 7.0, Color(0.55, 0.32, 0.22)]]:
-					draw_line(c + (k[0] as Vector2).rotated(0.6), c + (k[1] as Vector2).rotated(0.6), k[3], k[2], true)
+				if forja.jogo.heroi.quem == "valete": # bastão
+					for k: Array in [[-36, 36, 11.0, tom], [-36, -22, 13.0, Color(0.35, 0.95, 1.0)], [22, 36, 13.0, Color(1.0, 0.35, 0.65)]]:
+						draw_line(c + Vector2(0, k[0]).rotated(0.6), c + Vector2(0, k[1]).rotated(0.6), k[3], k[2], true)
+				else: # energia que sai das mãos
+					for i in 8:
+						draw_line(c + Vector2(20, 0).rotated(TAU * i / 8.0), c + Vector2(34, 0).rotated(TAU * i / 8.0), Classe.cor(forja.jogo.heroi.quem), 5.0, true)
+					draw_circle(c, 15, tom)
 			_:
 				var p := PackedVector2Array()
 				for i in 10:

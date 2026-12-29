@@ -11,8 +11,8 @@ const METAL: Array[String] = ["Bronze", "Prata", "Ouro", "Cristal", "Tempo"]
 const GOLPES: Array = [
 	["Giro do Tempo", "Role e aperte ATACAR: acerta todo mundo em volta."],
 	["Fenda Profunda", "O golpe no chão fica bem maior e mais forte."],
-	["Mestre do Especial", "O botão roxo fica mais forte e volta mais rápido."],
-	["Onda do Tempo", "O último golpe da sequência solta uma onda que atravessa."],
+	["Mestre do Poder", "O botão roxo fica mais forte e volta mais rápido."],
+	["Eco do Tempo", "Depois de três ataques sai um golpe extra."],
 	["Escudo Trovão", "Defender na hora certa derruba quem está em volta."],
 ]
 
@@ -64,10 +64,10 @@ static func zera() -> void:
 
 
 ## Nome e explicação do nível `n` (1 a 5).
-static func texto(tipo: String, n: int, classe: String) -> Array:
+static func texto(tipo: String, n: int, heroi: String) -> Array:
 	match tipo:
 		"armadura":
 			return ["Armadura de " + METAL[n - 1], "Mais um coração de vida."]
 		"arma":
-			return [str({"guerreiro": "Espada", "arqueiro": "Arco", "mago": "Cajado"}[classe]) + " de " + METAL[n - 1], "Todos os golpes ficam 15% mais fortes."]
+			return [str(Classe.DADOS[heroi]["melhora"]) + " de " + METAL[n - 1], "Todos os golpes ficam 15% mais fortes."]
 	return GOLPES[n - 1]

@@ -1,53 +1,53 @@
 class_name Classe
 extends RefCounted
-## As três classes. Nara e Téo podem ser qualquer uma; dá para trocar no menu sem perder o progresso.
+## Os quatro heróis multiversais. Cada um tem ataque, poder (botão roxo) e especial (botão dourado).
 
-const TODAS: Array[String] = ["guerreiro", "arqueiro", "mago"]
+const TODAS: Array[String] = ["valete", "mago", "trovao", "flamejante"]
+const ANTIGAS: Dictionary = {"guerreiro": "valete", "arqueiro": "trovao"} # progresso salvo até a versão 0.11
 const DADOS: Dictionary = {
-	"guerreiro": {
-		"nome": "Guerreiro", "nome_f": "Guerreira", "desc": "Espada e escudo\nForte de perto",
-		"botao": "LANÇAR", "tecla": "J atacar · K escudo · L lançar espada", "alcance": 4.6, "recarga": 0.0,
-		"arma": "Essa espada nas suas mãos foi quebrada pelo próprio tempo. Só ela pode vencer as Sombras.",
-		"dica": "Se estiver difícil, lance a espada de longe. Ela sempre volta para você.",
-		"golpe": "O golpe da espada no chão", "bater": "bater a espada no chão", "minha": "a minha espada",
-	},
-	"arqueiro": {
-		"nome": "Arqueiro", "nome_f": "Arqueira", "desc": "Mira automática\nRápido de longe",
-		"botao": "TRIPLA", "tecla": "J flecha (segure) · K escudo · L tripla", "alcance": 14.0, "recarga": 2.6,
-		"arma": "Esse arco nas suas mãos foi quebrado pelo próprio tempo. Só ele pode vencer as Sombras.",
-		"dica": "Segure ATACAR para não parar de atirar. A FLECHA TRIPLA atravessa todo mundo na frente!",
-		"golpe": "O golpe do arco no chão", "bater": "bater o arco no chão", "minha": "o meu arco",
+	"valete": {
+		"nome": "Valete Neon", "curto": "Valete", "ela": false, "cor": Color(0.1, 0.85, 1.0),
+		"desc": ["Bastão de neon", "Cartas dos quatro naipes", "Chuva do Baralho"],
+		"botao": "CARTAS", "tecla": "J atacar · K escudo · L cartas · R especial", "alcance": 14.0, "recarga": 1.5,
+		"arma": "Esse bastão de neon não é deste mundo. Só ele pode vencer as Sombras.",
+		"dica": "Cada carta faz uma coisa: espadas corta, copas cura, ouros explode e paus prende!",
+		"golpe": "O golpe do bastão no chão", "bater": "bater o bastão no chão", "minha": "um bastão de neon", "melhora": "Bastão",
+		"grito": "CHUVA DO BARALHO!",
 	},
 	"mago": {
-		"nome": "Mago", "nome_f": "Maga", "desc": "Magia que explode\nAcerta vários",
-		"botao": "RAIO", "tecla": "J magia (segure) · K escudo · L raio", "alcance": 11.5, "recarga": 4.0,
-		"arma": "Esse cajado nas suas mãos foi quebrado pelo próprio tempo. Só ele pode vencer as Sombras.",
-		"dica": "Segure ATACAR para soltar magia sem parar. O RAIO pula de um inimigo para o outro!",
-		"golpe": "O golpe do cajado no chão", "bater": "bater o cajado no chão", "minha": "o meu cajado",
+		"nome": "Mago das Runas", "curto": "Mago", "ela": false, "cor": Color(0.16, 0.85, 0.5),
+		"desc": ["Runas de luz com as mãos", "Pedras que protegem", "Runa Gigante"],
+		"botao": "PEDRAS", "tecla": "J runas (segure) · K escudo · L pedras · R especial", "alcance": 14.0, "recarga": 11.0,
+		"arma": "Essas runas nas suas mãos não são deste mundo. Só elas podem vencer as Sombras.",
+		"dica": "Segure ATACAR para não parar. As PEDRAS giram em volta de você e seguram dois golpes!",
+		"golpe": "O golpe das runas no chão", "bater": "bater as runas no chão", "minha": "runas nas mãos", "melhora": "Runas",
+		"grito": "RUNA GIGANTE!",
+	},
+	"trovao": {
+		"nome": "Trovão", "curto": "Trovão", "ela": true, "cor": Color(1.0, 0.8, 0.16),
+		"desc": ["Raios que saem das mãos", "Tornado que puxa todos", "Tempestade"],
+		"botao": "TORNADO", "tecla": "J raio (segure) · K escudo · L tornado · R especial", "alcance": 11.0, "recarga": 7.0,
+		"arma": "Esses raios nas suas mãos não são deste mundo. Só eles podem vencer as Sombras.",
+		"dica": "Segure ATACAR para não parar. O TORNADO puxa todo mundo para o mesmo lugar!",
+		"golpe": "O golpe do trovão no chão", "bater": "bater o trovão no chão", "minha": "raios nas mãos", "melhora": "Raios",
+		"grito": "TEMPESTADE!",
+	},
+	"flamejante": {
+		"nome": "Flamejante", "curto": "Flamejante", "ela": true, "cor": Color(1.0, 0.42, 0.1),
+		"desc": ["Bolas de fogo que explodem", "Ergue e arremessa com a mente", "Fênix de Fogo"],
+		"botao": "ERGUER", "tecla": "J fogo (segure) · K escudo · L erguer · R especial", "alcance": 11.5, "recarga": 6.0,
+		"arma": "Esse fogo nas suas mãos não é deste mundo. Só ele pode vencer as Sombras.",
+		"dica": "Segure ATACAR para não parar. ERGUER levanta até três inimigos e joga no chão!",
+		"golpe": "O golpe de fogo no chão", "bater": "bater o fogo no chão", "minha": "fogo nas mãos", "melhora": "Chamas",
+		"grito": "FÊNIX DE FOGO!",
 	},
 }
 
 
 static func valida(c: String) -> String:
-	return c if c in TODAS else "guerreiro"
+	c = ANTIGAS.get(c, c)
+	return c if c in TODAS else "valete"
 
 
-static func nome(c: String, quem: String) -> String:
-	return DADOS[c]["nome_f" if quem == "nara" else "nome"]
-
-
-## Troca de roupa: a mesma pessoa, com as cores da classe.
-static func veste(v: Dictionary, quem: String, c: String) -> Dictionary:
-	if c == "guerreiro":
-		return v
-	var n: Dictionary = v.duplicate()
-	if c == "arqueiro":
-		n["roupa"] = Color(0.16, 0.42, 0.22) if quem == "nara" else Color(0.42, 0.52, 0.16)
-		n["manga"] = Color(0.88, 0.8, 0.62)
-		n["detalhe"] = Color(0.12, 0.5, 0.3) if quem == "nara" else Color(0.9, 0.55, 0.14)
-	else:
-		n["roupa"] = Color(0.42, 0.2, 0.62) if quem == "nara" else Color(0.12, 0.2, 0.5)
-		n["manga"] = n["roupa"]
-		n["saia"] = (n["roupa"] as Color).darkened(0.08)
-		n["detalhe"] = Color(0.95, 0.45, 0.65) if quem == "nara" else Color(0.95, 0.72, 0.2)
-	return n
+static func cor(c: String) -> Color:
+	return DADOS[c]["cor"]

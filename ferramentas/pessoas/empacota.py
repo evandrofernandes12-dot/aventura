@@ -6,6 +6,7 @@ from PIL import Image
 ORIG, DEST = sys.argv[1:3]; os.makedirs(DEST, exist_ok=True)
 T = {5126: np.float32, 5123: np.uint16, 5125: np.uint32, 5121: np.uint8}; N = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 ossos, total, iguais = {}, 0, {}
+LUZ = {"valete": .75, "mago": .85, "trovao": .8, "flamejante": .82}
 ALVOS = (0, 1)  # pisca e fala; as outras expressões já vêm prontas no rosto
 for arq in sorted(glob.glob(ORIG + "/*.glb")):
     nome = os.path.basename(arq)[:-4]; b = open(arq, "rb").read(); n = struct.unpack("<I", b[12:16])[0]; j = json.loads(b[20:20 + n]); bi = b[28 + n:]
@@ -14,6 +15,9 @@ for arq in sorted(glob.glob(ORIG + "/*.glb")):
     for i, (im, lado) in enumerate(zip(j["images"], (1024, 512))):
         p = Image.open(io.BytesIO(vista(im["bufferView"]))); p = p if p.width <= lado else p.resize((lado, lado), Image.LANCZOS)
         d = f"{DEST}/{nome}_{('corpo', 'cabelo')[i]}.webp"; p.convert("RGB" if i == 0 else "RGBA").save(d, quality=84 if i == 0 else 80, method=6); total += os.path.getsize(d)
+    if nome in LUZ:  # o que é claro e colorido no traje dos heróis brilha no escuro
+        p = np.asarray(Image.open(f"{DEST}/{nome}_corpo.webp").convert("RGB")).astype(float) / 255; mx, mn = p.max(2), p.min(2); sat = (mx - mn) / np.maximum(mx, .01)
+        m = np.clip((mx - LUZ[nome]) / .12, 0, 1) * np.clip((sat - .5) / .2, 0, 1); Image.fromarray((p * m[..., None] * 255).astype("uint8")).save(f"{DEST}/{nome}_luz.webp", quality=80)
     novo, vis, acc = bytearray(), [], []
     def poe(x, tipo, alvo=None, minmax=False):
         while len(novo) % 4: novo.append(0)
@@ -42,5 +46,6 @@ for arq in sorted(glob.glob(ORIG + "/*.glb")):
     if chave in iguais: ossos[nome] = iguais[chave]; print(nome, "usa o corpo de", iguais[chave]); continue
     iguais[chave] = nome; d = f"{DEST}/{nome}.glb"; open(d, "wb").write(struct.pack("<III", 0x46546C67, 2, 28 + len(t) + len(novo)) + struct.pack("<II", len(t), 0x4E4F534A) + t + struct.pack("<II", len(novo), 0x004E4942) + novo)
     total += os.path.getsize(d); print(nome, tris, "tri", verts, "vert", os.path.getsize(d) // 1024, "KB")
-json.dump({n: o if isinstance(o, str) else {k: [round(x, 4) for x in v] for k, v in o.items()} for n, o in ossos.items()}, open(DEST + "/ossos.json", "w"), separators=(",", ":"))
+velho = json.load(open(DEST + "/ossos.json")) if os.path.exists(DEST + "/ossos.json") else {}  # dá para trocar um personagem só
+json.dump(velho | {n: o if isinstance(o, str) else {k: [round(x, 4) for x in v] for k, v in o.items()} for n, o in ossos.items()}, open(DEST + "/ossos.json", "w"), separators=(",", ":"))
 print("total MB", round(total / 1e6, 1))

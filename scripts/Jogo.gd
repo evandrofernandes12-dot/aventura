@@ -2,7 +2,7 @@ class_name Jogo
 extends Node3D
 ## Cena principal: menu, Vila do Presente (parte 1), Montanhas do Norte (parte 2), Vale dos Dentes (parte 3) Império do Sol Parado (parte 4) Ilhas do Amanhã (parte 5) e Torre da Rainha (parte 6), ligados por portais.
 ## Atalhos de teste (não aparecem para o jogador): no computador `-- ir=campo`, no navegador `?ir=campo`.
-##   ir = menu | vila | campo | circulo | norte | runas | gigante | vale | ovos | muro | rex | deserto | espelhos | templo | futuro | ilhas | guardiao | torre | rainha | festa · heroi = nara | teo · classe = guerreiro | arqueiro | mago · toque = 1 · robo = 1 · foto = arquivo.png
+##   ir = menu | vila | campo | circulo | norte | runas | gigante | vale | ovos | muro | rex | deserto | espelhos | templo | futuro | ilhas | guardiao | torre | rainha | festa · heroi = valete | mago | trovao | flamejante · toque = 1 · robo = 1 · foto = arquivo.png
 
 const SOMBRAS: Array[Vector3] = [Vector3(-14, 0, -24), Vector3(17, 0, -34), Vector3(-7, 0, -50)]
 const INICIO := Vector3(0, 0.2, 47)
@@ -81,8 +81,6 @@ var hud := HUD.new()
 var toque := Toque.new()
 var menu: Menu
 var tico := Tico.new()
-var pet: Pet # leão, coruja ou águia, conforme a classe
-var _pet_menu: Pet
 var sombras: Array[Sombra] = []
 var aldeoes: Array[Boneco] = []
 var perto_de: Node3D
@@ -148,7 +146,7 @@ func _ready() -> void:
 	if arg("heroi") != "":
 		menu._pega(arg("heroi"), false)
 	if not destino.is_empty():
-		menu.escolhido = destino["heroi"]
+		menu.escolhido = Classe.valida(destino["heroi"])
 		var continua: bool = destino["continua"]
 		destino = {}
 		_comeca(continua, ir)
@@ -173,18 +171,16 @@ func _abre_menu(tela: CanvasLayer) -> void:
 	menu.jogo = self
 	tela.add_child(menu)
 	_monta_vitrine()
-	menu.escolheu.connect(func(_id: String) -> void:
-		if _vitrine[0].classe != menu.classe:
-			_monta_vitrine())
+	menu.escolheu.connect(func(id: String) -> void:
+		var b: Boneco = _vitrine[Classe.TODAS.find(id)]
+		Efeito.faisca(self, b.position + Vector3(0, 1.0, 0), Classe.cor(id), 24))
 	menu.jogar.connect(func(continua: bool) -> void:
 		Som.comeca_musica()
 		if continua and int(Save.le("regiao", 0)) > 0:
 			Save.grava("heroi", menu.escolhido)
-			Save.grava("classe", menu.classe)
 			menu.visible = false
 			viaja(["vila", "norte", "vale", "deserto", "futuro", "torre"][int(Save.le("regiao", 0))], true)
 		elif not continua and Mundo.salvo: # começar de novo: o céu volta a ter a Fenda
-			Save.grava("classe", menu.classe)
 			menu.visible = false
 			viaja("vila", false)
 		else:
@@ -192,49 +188,24 @@ func _abre_menu(tela: CanvasLayer) -> void:
 	camera.solta = true
 
 
-## Na primeira aventura com cada classe, conta quem é o companheiro (sem parar o jogo).
-func _apresenta_pet() -> void:
-	if Save.le("pet_" + pet.classe, false):
-		return
-	while estado != "jogo" or tempo_jogo < 7.0:
-		await get_tree().create_timer(1.0).timeout
-	Save.grava("pet_" + pet.classe, true)
-	hud.avisa("%s, luta ao seu lado!" % pet.nome(), 4.0)
-	Som.toca(pet.bicho, -7.0)
-
-
-## Nara e Téo do menu, vestidos com a classe escolhida.
+## Os quatro heróis do menu, lado a lado.
 func _monta_vitrine() -> void:
-	var novos: Array[Boneco] = []
-	for i in 2:
+	for i in 4:
 		var b := Boneco.new()
 		add_child(b)
-		b.monta(["nara", "teo"][i], menu.classe)
-		b.position = Mundo.no_chao(-1.25 + i * 2.5, -4.0)
-		b.rotation_degrees.y = 172.0 + i * 16.0
-		novos.append(b)
-	for b in _vitrine:
-		Efeito.faisca(self, b.position + Vector3(0, 1.0, 0), Color(0.8, 0.6, 1.0), 16)
-		b.queue_free()
-	_vitrine = novos
-	if _pet_menu != null:
-		_pet_menu.queue_free()
-	_pet_menu = Pet.cria(self, menu.classe)
-	add_child(_pet_menu)
-	_pet_menu.position = Mundo.no_chao(0.0, -4.3) + Vector3(0, 1.0 if _pet_menu.ave() else 0.0, 0)
-	_pet_menu.rotation_degrees.y = 180.0
+		b.monta(Classe.TODAS[i])
+		b.position = Mundo.no_chao((i - 1.5) * 1.25, -4.0)
+		b.rotation_degrees.y = 190.0 - i * 7.0
+		_vitrine.append(b)
 
 
 func _comeca(continua: bool, lugar: String) -> void:
 	camera.h_offset = 0.0
 	var quem: String = menu.escolhido
 	Save.grava("heroi", quem)
-	var classe: String = menu.classe
-	Save.grava("classe", classe)
 	for b in _vitrine:
 		b.queue_free()
 	_vitrine.clear()
-	_pet_menu.queue_free()
 	menu.queue_free()
 	var mortas: int = 0
 	fase = CONHECER
@@ -274,6 +245,7 @@ func _comeca(continua: bool, lugar: String) -> void:
 		fase = maxi(fase, CHEGAR_TORRE)
 	if not continua and lugar == "vila":
 		Melhoria.zera()
+		Heroi.carga = 0.0
 	if lugar in ["circulo", "festa"]:
 		mortas = 7
 	elif lugar == "guardiao":
@@ -287,7 +259,6 @@ func _comeca(continua: bool, lugar: String) -> void:
 	heroi = Heroi.new()
 	heroi.jogo = self
 	heroi.quem = quem
-	heroi.classe = classe
 	add_child(heroi)
 	heroi.tem_voo = fase >= RUNAS
 	heroi.tem_sol = fase >= ESPELHOS
@@ -329,11 +300,6 @@ func _comeca(continua: bool, lugar: String) -> void:
 	tico.alvo = heroi
 	tico.visible = true
 	tico.global_position = heroi.global_position + Vector3(2, 3, 0)
-	pet = Pet.cria(self, classe)
-	pet.alvo = heroi
-	add_child(pet)
-	pet.chega()
-	_apresenta_pet()
 	toque.visible = true
 	if fase >= LIVRE and Mundo.regiao == 0:
 		mundo.fenda_chao.queue_free()
@@ -354,7 +320,7 @@ func _comeca(continua: bool, lugar: String) -> void:
 	if fase == CHEGAR_TORRE and Mundo.regiao == 5:
 		_fala([["Tico", "Bzzt... Aqui os meus ponteiros não sabem para onde ir. É o lugar onde o tempo parou."],
 			["Rainha Sem Hora", "Então você veio mesmo. Olhe em volta. Guardei um pedacinho de cada época. Só os bonitos."],
-			["Rainha Sem Hora", "A escada até mim está trancada por quatro Selos. Um em cada pedaço. Boa sorte, criança."],
+			["Rainha Sem Hora", "A escada até mim está trancada por quatro Selos. Um em cada pedaço. Boa sorte, viajante."],
 			["Tico", "Cada selo parece pedir uma coisa que a gente JÁ sabe fazer: voar, quebrar, brilhar e atravessar!"]],
 			func() -> void:
 				fase = SELOS
@@ -377,7 +343,7 @@ func _comeca(continua: bool, lugar: String) -> void:
 	if arg("cena") != "" and arg("foto") == "" and not continua: # atalho para rever: ?ir=muro&cena=rex ou ?ir=espelhos&cena=naja
 		_mostra_cena()
 	if lugar == "vila" and not continua:
-		_fala([["Tico", "Bzzt! Acordou! O relógio da praça parou, e o céu... o céu rachou!"],
+		_fala([["Tico", "Bzzt! Acordou! A Fenda puxou você do seu universo e jogou aqui! O relógio da praça parou, e o céu... o céu rachou!"],
 			["Tico", "A Vovó Odila está ao lado da torre do relógio. Vamos falar com ela?"]])
 
 
@@ -815,7 +781,7 @@ func _venceu_rex() -> void:
 	await get_tree().create_timer(3.2).timeout
 	_fala([["Tico", "Os olhos dele mudaram de cor... Ele não era mau! Era a coleira da Rainha."],
 		["Rainha Sem Hora", "Até o meu bichinho virou seu amigo? Que coisa mais... irritante."],
-		["Rainha Sem Hora", "Vou esperar você onde o sol nunca se põe. Traga água, criança. MUITA água."],
+		["Rainha Sem Hora", "Vou esperar você onde o sol nunca se põe. Traga água, viajante. MUITA água."],
 		["Tico", "Sol que nunca se põe? Bzzt... Isso me parece um deserto. Odeio areia nas engrenagens!"]],
 		func() -> void: 
 			_abre_portal_deserto()
@@ -916,7 +882,7 @@ func _venceu_guardiao() -> void:
 	await get_tree().create_timer(3.2).timeout
 	_fala([["Rainha Sem Hora", "Não. NÃO! Este era o futuro em que eu vencia! Eu escolhi ele com tanto cuidado..."],
 		["Tico", "Então o futuro mudou! Bzzt! Dá para mudar o futuro!"],
-		["Rainha Sem Hora", "Chega de épocas. Você sabe onde eu moro, criança. A torre no meio de todos os tempos."],
+		["Rainha Sem Hora", "Chega de épocas. Você sabe onde eu moro, viajante. A torre no meio de todos os tempos."],
 		["Rainha Sem Hora", "Suba, se tiver coragem. Lá em cima não existe ontem nem amanhã. Só EU."],
 		["Tico", "A torre dela... a gente viu essa torre no horizonte desde o começo. É a última parada."]],
 		func() -> void:
@@ -938,7 +904,7 @@ func _venceu_gigante() -> void:
 	heroi.boneco.rotation.y = camera.giro + PI
 	hud.avisa("O Gigante de Gelo caiu!", 3.4)
 	await get_tree().create_timer(3.2).timeout
-	_fala([["Rainha Sem Hora", "Meu gigante... derretido por uma criança com asas?"],
+	_fala([["Rainha Sem Hora", "Meu gigante... derretido por alguém com asas?"],
 		["Rainha Sem Hora", "Aproveite o voo. Na próxima época, tudo tem dentes. MUITOS dentes."],
 		["Tico", "Bzzt... Dentes? Ela está falando de DINOSSAUROS?!"]],
 		func() -> void:
@@ -1137,8 +1103,8 @@ func _conversa_com(b: Boneco) -> void:
 	camera.foco = b
 	heroi.olha(b.global_position - heroi.global_position)
 	var n: String = b.get_meta("nome")
-	var nome: String = "Nara" if heroi.quem == "nara" else "Téo"
-	var arma: Dictionary = Classe.DADOS[heroi.classe]
+	var arma: Dictionary = Classe.DADOS[heroi.quem]
+	var nome: String = arma["nome"]
 	if fase >= FIM_JOGO and Finais.FALAS.has(b.quem):
 		var l: Array = []
 		for x: String in Finais.FALAS[b.quem]:
@@ -1151,10 +1117,10 @@ func _conversa_com(b: Boneco) -> void:
 	match b.quem:
 		"odila":
 			if fase == CONHECER:
-				_fala([[n, "%s, minha criança! Você viu o céu? A Rainha Sem Hora voltou." % nome],
+				_fala([[n, "Então você é %s! O relógio me avisou que viria ajuda de outro universo. Você viu o céu? A Rainha Sem Hora voltou." % (("a " if arma["ela"] else "o ") + nome)],
 					[n, "Ela rasgou o tempo. Todas as épocas do mundo estão se misturando!"],
 					[n, "Três Sombras saíram da fenda e tomaram o campo, depois da ponte. Cada uma guarda um Caco do Tempo."],
-					[n, str(arma["arma"]) + (" Vá, e volte inteiro!" if heroi.quem == "teo" else " Vá, e volte inteira!")],
+					[n, str(arma["arma"]) + (" Vá, e volte inteira!" if arma["ela"] else " Vá, e volte inteiro!")],
 					["Tico", "Dica: quando os olhos da Sombra brilharem forte, ela vai atacar. Role para o lado ou levante o escudo!"]],
 					func() -> void:
 						fase = CACAR
@@ -1338,6 +1304,7 @@ func golpe(de: Vector3, dir: Vector3, alcance: float, cos_min: float, dano: int,
 		p.y = 0.0
 		if p.length() < alcance + 0.35 * s.tamanho and (cos_min <= -1.0 or p.length() < 0.9 or dir.dot(p.normalized()) > cos_min):
 			s.apanha(dano, (p.normalized() if p.length() > 0.01 else dir) * forca)
+			heroi.carrega()
 
 
 func sombra_sumiu(s: Sombra) -> void:
@@ -1466,7 +1433,7 @@ func _fecha_fenda() -> void:
 		Som.toca("portal"))
 	t.tween_callback(func() -> void:
 		_fala([["???", "Que barulhinho irritante... Quem ousa mexer no MEU tempo?"],
-			["Rainha Sem Hora", "Uma criança com %s? Venha, então. Tenho todo o tempo do mundo." % Classe.DADOS[heroi.classe]["minha"]],
+			["Rainha Sem Hora", "Alguém de outro universo, com %s? Venha, então. Tenho todo o tempo do mundo." % Classe.DADOS[heroi.quem]["minha"]],
 			["Tico", "Bzzt... Ela viu a gente! E olha: a Fenda virou um portal! Vamos entrar?"]],
 			func() -> void:
 				_atualiza_objetivo()
@@ -1578,8 +1545,10 @@ func _quadro(dt: float) -> void:
 		b.anima(dt, 0.0, true, 0.0, a)
 	if estado == "menu":
 		var t: float = Time.get_ticks_msec() * 0.001
-		camera.h_offset = 0.0 if menu.alta() else -0.65 # heróis um pouco à direita: a logo fica do lado esquerdo
-		camera.look_at_from_position(Vector3(sin(t * 0.25) * 0.35, 2.0, 1.1), Vector3(0, 1.75, -6.0))
+		var pe: Vector3 = Mundo.no_chao(0, -4.0)
+		var olho: float = pe.y + (1.17 if menu.alta() else 0.9)
+		camera.h_offset = 0.0 if menu.alta() else -menu.lado() * 4.33 / menu.size.y # a logo fica do lado esquerdo
+		camera.look_at_from_position(Vector3(sin(t * 0.25) * 0.1, olho + 0.12, -0.4), Vector3(0, olho, -4.0))
 		for b in _vitrine:
 			b.anima(dt, 0.0, true, 0.0, "vitoria" if b.quem == menu.escolhido else "")
 		return
@@ -1702,9 +1671,8 @@ func _foto() -> void:
 			abre_forja()
 		if arg("capitao") != "" and i == quando - int(arg("ha")):
 			jornada.capitao._muda(arg("capitao"))
-		if arg("pet") != "" and i == quando - int(arg("pet")): # foto do companheiro atacando
-			mais_perto(heroi.global_position, 30.0).estado = "persegue"
-			pet.espera = 0.0
+		if arg("carga") != "": # foto de especial
+			Heroi.carga = 1.0
 		if arg("faz") != "" and i == quando - (int(arg("antes")) if arg("antes") != "" else 14):
 			for a: String in arg("faz").split("+"):
 				Controle.aperta(a)
