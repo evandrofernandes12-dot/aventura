@@ -15,6 +15,7 @@ func _ready() -> void:
 	tamanho = 2.6
 	vida = 24
 	vida_max = vida
+	nome_chefe = "GIGANTE DE GELO"
 	casa = global_position
 	estado = "dorme"
 	add_child(_corpo)

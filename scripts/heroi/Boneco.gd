@@ -32,6 +32,15 @@ const VISUAIS: Dictionary = {
 	"liv": {"pele": Color(0.9, 0.7, 0.58), "cabelo": Color(0.95, 0.85, 0.6), "penteado": "marias", "roupa": Color(0.62, 0.3, 0.55),
 		"manga": Color(0.93, 0.9, 0.84), "calca": Color(0.4, 0.32, 0.36), "bota": Color(0.5, 0.34, 0.24), "olho": Color(0.35, 0.55, 0.8),
 		"cilios": true, "saia": Color(0.62, 0.3, 0.55), "tamanho": 0.74, "sardas": true, "pele_animal": true},
+	"kira": {"pele": Color(0.55, 0.35, 0.23), "cabelo": Color(0.72, 0.2, 0.1), "penteado": "selvagem", "roupa": Color(0.88, 0.55, 0.2),
+		"manga": Color(0.55, 0.35, 0.23), "calca": Color(0.48, 0.3, 0.2), "bota": Color(0.75, 0.6, 0.42), "olho": Color(0.2, 0.55, 0.3),
+		"cilios": true, "pele_animal": true, "saia": Color(0.88, 0.55, 0.2), "tamanho": 1.05},
+	"grum": {"pele": Color(0.72, 0.5, 0.36), "cabelo": Color(0.2, 0.13, 0.1), "penteado": "selvagem", "roupa": Color(0.35, 0.5, 0.3),
+		"manga": Color(0.72, 0.5, 0.36), "calca": Color(0.42, 0.28, 0.2), "bota": Color(0.6, 0.45, 0.3), "olho": Color(0.3, 0.18, 0.1),
+		"barba": true, "avental": Color(0.82, 0.66, 0.42), "tamanho": 1.18},
+	"pipo": {"pele": Color(0.42, 0.26, 0.17), "cabelo": Color(0.1, 0.08, 0.09), "penteado": "selvagem", "roupa": Color(0.3, 0.68, 0.7),
+		"manga": Color(0.42, 0.26, 0.17), "calca": Color(0.8, 0.62, 0.32), "bota": Color(0.42, 0.26, 0.17), "olho": Color(0.35, 0.2, 0.08),
+		"tamanho": 0.72, "sardas": true},
 }
 
 var visual: Dictionary
@@ -281,6 +290,20 @@ func _cabelo(f: Forma, estilo: String, cor: Color) -> void:
 				var ponta: Vector3 = d + Vector3(d.x * 0.45, 0.1, 0.07 if d.z > 0.0 else -0.05)
 				var mecha: Color = Color(0.92, 0.92, 0.97) if i == 13 or i == 5 else cor.lightened(rng.randf() * 0.05)
 				f.osso(d, ponta, 0.075, 0.008, mecha)
+		"selvagem": # cabeleira solta com um osso amarrado
+			for i in 19:
+				var a: float = i * 2.399
+				var y: float = -0.05 + 0.3 * i / 18.0
+				var r: float = sqrt(maxf(0.0, 0.09 - y * y))
+				var d := Vector3(cos(a) * r, y, sin(a) * r + 0.04)
+				if d.z < -0.06:
+					d.y = maxf(d.y, 0.19)
+				var cai: float = -0.14 if d.z > 0.05 else 0.05
+				f.osso(d, d + Vector3(d.x * 0.45, cai + rng.randf() * 0.08, 0.09 if d.z > 0.0 else -0.03), 0.095, 0.015, cor.lightened(rng.randf() * 0.1))
+			f.osso(Vector3(-0.24, 0.33, 0.02), Vector3(0.24, 0.35, 0.02), 0.03, 0.03, Vale.OSSO)
+			for sx: float in [-1.0, 1.0]:
+				for k: float in [-1.0, 1.0]:
+					f.bola(0.045, Vector3(sx * 0.26, 0.34 + k * 0.03, 0.02), Vale.OSSO)
 		"idosa":
 			for i in 12:
 				var a: float = PI * i / 11.0
@@ -568,6 +591,14 @@ func anima(dt: float, vel: float, no_chao: bool, vy: float, acao: String = "", t
 			p["bracoE"] = Vector3(-14, 0, -38)
 			p["anteE"] = Vector3(88, 0, 0)
 			p["cabeca"] = Vector3(16, 0, 0)
+		"monta":
+			for l: String in ["E", "D"]:
+				var lado: float = -1.0 if l == "E" else 1.0
+				p["coxa" + l] = Vector3(64, 0, lado * 42.0)
+				p["canela" + l] = Vector3(-62, 0, 0)
+				p["braco" + l] = Vector3(44, 0, lado * 12.0)
+				p["ante" + l] = Vector3(30, 0, 0)
+			p["tronco"] = Vector3(-8, 0, 0)
 		"acena":
 			p["bracoD"] = Vector3(20, 0, 152 + sin(_tempo * 9.0) * 18.0)
 			p["anteD"] = Vector3(0, 0, 0)

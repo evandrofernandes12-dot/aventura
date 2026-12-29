@@ -10,16 +10,18 @@ const MADEIRA := Color(0.42, 0.26, 0.16)
 const PEDRA := Color(0.56, 0.54, 0.62)
 
 # medidas do lugar atual; `prepara` troca tudo antes de montar
-static var regiao: int = 0 # 0 = Vila do Presente, 1 = Montanhas do Norte
+static var regiao: int = 0 # 0 = Vila do Presente, 1 = Montanhas do Norte, 2 = Vale dos Dentes
 static var CAMINHO: Array[Vector2] = CAMINHO_VILA
 static var CASAS: Array = CASAS_VILA
 static var PRACA := Vector2(0, 34)
 static var CIRCULO := Vector2(0, -70)
 static var RAIO_CIRCULO: float = 8.4
 static var LIMITE := Rect2(-42, -82, 90, 141)
+static var PERIGO_Y: float = -99.0 # abaixo disto é abismo ou lava
+static var MARGEM: float = 0.0 # distância segura do abismo
 static var _r1: FastNoiseLite
 static var _r2: FastNoiseLite
-var portal: Node3D
+var _portais: Dictionary = {} # destino -> anel
 var obstaculos: Array[Vector3] = [] # x, z, raio
 var fenda_ceu: Node3D
 var fenda_chao: Node3D
@@ -29,12 +31,14 @@ var ambiente := Environment.new()
 
 static func prepara(r: int) -> void:
 	regiao = r
-	CAMINHO = Neve.CAMINHO if r == 1 else CAMINHO_VILA
-	CASAS = Neve.CASAS if r == 1 else CASAS_VILA
-	PRACA = Neve.PRACA if r == 1 else Vector2(0, 34)
-	CIRCULO = Neve.ARENA if r == 1 else Vector2(0, -70)
-	RAIO_CIRCULO = 15.0 if r == 1 else 8.4
-	LIMITE = Rect2(-44, -84, 88, 143) if r == 1 else Rect2(-42, -82, 90, 141)
+	CAMINHO = [CAMINHO_VILA, Neve.CAMINHO, Vale.CAMINHO][r]
+	CASAS = [CASAS_VILA, Neve.CASAS, Vale.CASAS][r]
+	PRACA = [Vector2(0, 34), Neve.PRACA, Vale.PRACA][r]
+	CIRCULO = [Vector2(0, -70), Neve.ARENA, Vale.ARENA][r]
+	RAIO_CIRCULO = [8.4, 15.0, 15.0][r]
+	LIMITE = [Rect2(-42, -82, 90, 141), Rect2(-44, -84, 88, 143), Rect2(-44, -84, 88, 143)][r]
+	PERIGO_Y = [-99.0, -5.0, -0.5][r]
+	MARGEM = [0.0, 9.6, 6.0][r]
 
 
 static func altura(x: float, z: float) -> float:
@@ -49,6 +53,8 @@ static func altura(x: float, z: float) -> float:
 	var b: float = _r2.get_noise_2d(x, z)
 	if regiao == 1:
 		return Neve.altura(x, z, a, b)
+	if regiao == 2:
+		return Vale.altura(x, z, a, b)
 	var h: float = maxf(a * 5.5 + b * 1.4 + 0.9, 0.05)
 	var plano: float = minf(smoothstep(23.0, 34.0, Vector2(x, z - 38).length()), smoothstep(8.0, 16.0, Vector2(x, z - 5).length()))
 	h *= plano
@@ -59,9 +65,11 @@ static func altura(x: float, z: float) -> float:
 	return lerpf(h, -1.9, 1.0 - smoothstep(1.7, 4.8, absf(z - riacho(x))))
 
 
-static func riacho(x: float) -> float: # no Norte, é o meio do abismo
+static func riacho(x: float) -> float: # no Norte é o meio do abismo; no Vale, da lava
 	if regiao == 1:
 		return Neve.abismo(x)
+	if regiao == 2:
+		return Vale.lava(x)
 	return 5.0 + sin(x * 0.07) * 3.5
 
 
@@ -82,10 +90,13 @@ func _ready() -> void:
 	add_child(corpo)
 	_luz()
 	_relevo()
-	if regiao == 1:
+	if regiao > 0:
 		_circulo()
 		_longe()
-		Neve.monta(self)
+		if regiao == 1:
+			Neve.monta(self)
+		else:
+			Vale.monta(self)
 		return
 	_agua()
 	_vila()
@@ -110,6 +121,9 @@ func _luz() -> void:
 		m.set_shader_parameter("alto", Color(0.07, 0.12, 0.38))
 		m.set_shader_parameter("baixo", Color(0.62, 0.78, 0.98))
 		m.set_shader_parameter("aurora", 1.0)
+	elif regiao == 2:
+		m.set_shader_parameter("alto", Color(0.05, 0.32, 0.5))
+		m.set_shader_parameter("baixo", Color(1.0, 0.72, 0.42))
 	var ceu := Sky.new()
 	ceu.sky_material = m
 	ceu.radiance_size = Sky.RADIANCE_SIZE_32
@@ -126,13 +140,16 @@ func _luz() -> void:
 		env.fog_light_color = Color(0.62, 0.74, 0.94)
 		env.ambient_light_color = Color(0.6, 0.7, 1.0)
 		env.ambient_light_energy = 0.55
+	elif regiao == 2:
+		env.fog_light_color = Color(0.86, 0.72, 0.5)
+		env.ambient_light_color = Color(0.7, 0.78, 0.78)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	var sol := DirectionalLight3D.new()
 	sol.rotation_degrees = Vector3(-37, -42, 0)
 	sol.light_color = Color(1.0, 0.86, 0.66)
-	sol.light_energy = 1.05 if regiao == 0 else 0.8
+	sol.light_energy = 0.8 if regiao == 1 else 1.05
 	sol.shadow_enabled = true
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sol.directional_shadow_max_distance = 42.0
@@ -190,6 +207,10 @@ func _relevo() -> void:
 		m.set_shader_parameter("areia", load("res://assets/texturas/pedra.jpg"))
 		m.set_shader_parameter("tom1", Vector3(0.78, 0.9, 1.12))
 		m.set_shader_parameter("tom2", Vector3(1.0, 1.02, 1.08))
+	elif regiao == 2:
+		m.set_shader_parameter("areia", load("res://assets/texturas/pedra.jpg"))
+		m.set_shader_parameter("tom1", Vector3(0.7, 1.35, 0.5))
+		m.set_shader_parameter("tom2", Vector3(1.12, 1.5, 0.6))
 	malha.surface_set_material(0, m)
 	var mi := MeshInstance3D.new()
 	mi.mesh = malha
@@ -445,8 +466,9 @@ func _circulo() -> void:
 
 
 ## Portal entre as épocas: um anel de luz que gira.
-func abre_portal(pos: Vector3) -> void:
-	portal = Node3D.new()
+func abre_portal(pos: Vector3, ir: String, nome: String) -> void:
+	var portal := Node3D.new()
+	_portais[ir] = portal
 	portal.position = pos + Vector3(0, 1.9, 0)
 	add_child(portal)
 	for k: Array in [[1.35, 1.75, Color(0.3, 0.85, 1.0), 1.5, 0.99], [0.95, 1.3, Boneco.VIOLETA, 1.1, 0.6], [0.4, 0.85, Color(0.5, 0.9, 1.0), 0.9, 0.35]]:
@@ -462,6 +484,29 @@ func abre_portal(pos: Vector3) -> void:
 		mi.material_override = luz(k[2], k[3], k[4])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		portal.add_child(mi)
+	var l := Label3D.new()
+	l.text = nome
+	l.font = HUD.fonte()
+	l.font_size = 72
+	l.pixel_size = 0.005
+	l.outline_size = 20
+	l.outline_modulate = HUD.TINTA
+	l.position.y = 2.25
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	portal.add_child(l)
+
+
+func portal(ir: String) -> Node3D:
+	return _portais.get(ir)
+
+
+## Portal que o herói está atravessando ("" se nenhum).
+func portal_em(p: Vector3) -> String:
+	for ir: String in _portais:
+		var d: Vector3 = p - (_portais[ir] as Node3D).position
+		if Vector2(d.x, d.z).length() < 1.1 and absf(d.y) < 2.4:
+			return ir
+	return ""
 
 
 func _fenda(pos: Vector3, h: float, larg: float, semente: int) -> Node3D:
@@ -571,18 +616,7 @@ func _natureza() -> void:
 		if jogavel:
 			dentro += 1
 			_cilindro(p.x, p.y, h * 0.075)
-	var tronco := CylinderMesh.new()
-	tronco.bottom_radius = 1.25
-	tronco.top_radius = 0.6
-	tronco.height = 1.45
-	tronco.radial_segments = 8
-	tronco.rings = 1
-	var casca := StandardMaterial3D.new()
-	casca.albedo_texture = load("res://assets/texturas/detalhe.jpg") as Texture2D
-	casca.albedo_color = Color(0.5, 0.33, 0.23)
-	casca.uv1_scale = Vector3(2, 3, 1)
-	casca.roughness = 1.0
-	_copias(tronco, casca, troncos, [], 0.0, true)
+	_copias(_tronco(), _casca(), troncos, [], 0.0, true)
 	_copias(_copa(), _folha("galho", 0.03, 2.1), copas, cores_copa, 0.0, true)
 
 	# capim e flores em blocos, para o celular só desenhar os de perto
@@ -632,6 +666,25 @@ func _natureza() -> void:
 			f.caixa(Vector3(1.15, 0.26, 1.15), no_chao(p.x, p.y) + Vector3(0, 0.05, 0), PEDRA, Vector3.ZERO, 0.05)
 			_cilindro(p.x, p.y, 0.55, 2.6)
 	f.no(self)
+
+
+static func _tronco() -> CylinderMesh:
+	var tronco := CylinderMesh.new()
+	tronco.bottom_radius = 1.25
+	tronco.top_radius = 0.6
+	tronco.height = 1.45
+	tronco.radial_segments = 8
+	tronco.rings = 1
+	return tronco
+
+
+static func _casca() -> StandardMaterial3D:
+	var casca := StandardMaterial3D.new()
+	casca.albedo_texture = load("res://assets/texturas/detalhe.jpg") as Texture2D
+	casca.albedo_color = Color(0.5, 0.33, 0.23)
+	casca.uv1_scale = Vector3(2, 3, 1)
+	casca.roughness = 1.0
+	return casca
 
 
 static func _solta(pos: Vector3, s: float, rng: RandomNumberGenerator) -> Transform3D:
@@ -722,7 +775,7 @@ static func _flor() -> ArrayMesh:
 func _process(_dt: float) -> void:
 	var t: float = Time.get_ticks_msec() * 0.001
 	fenda_ceu.scale.x = 1.0 + 0.1 * sin(t * 1.3)
-	if portal != null:
+	for portal: Node3D in _portais.values():
 		for i in 3:
 			(portal.get_child(i) as Node3D).rotation = Vector3(PI * 0.5, 0, t * (0.7 + i * 0.6) * (1.0 if i % 2 == 0 else -1.0))
 	if fenda_chao != null:

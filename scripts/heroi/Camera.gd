@@ -41,6 +41,9 @@ func _physics_process(dt: float) -> void:
 		inclina = clampf(inclina - g.y * 0.0042, -1.1, 0.25)
 	var quer: float = 5.6
 	var centro: Vector3 = alvo.global_position + Vector3(0, 1.35, 0)
+	if alvo.montaria != null:
+		centro.y += 1.2
+		quer = 7.6
 	if foco != null: # conversa: enquadra os dois de lado
 		var para: Vector3 = foco.global_position - alvo.global_position
 		centro = alvo.global_position + para * 0.5 + Vector3(0, 1.0, 0)

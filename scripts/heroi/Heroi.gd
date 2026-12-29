@@ -20,6 +20,10 @@ var tempo: float = 0.0
 var defende: bool = false
 var livre: bool = true # falso em conversa e cenas
 var gesto: String = ""  # pose de cena (vitoria, conversa)
+var montaria: Trovoada # quando está cavalgando
+var investida: float = 0.0 # segundos que faltam da corrida com chifres
+var _forma := CapsuleShape3D.new()
+var _folga: float = 0.0
 var tem_voo: bool = false # magia das Asas do Vento
 var folego: float = VOO_TEMPO
 var _seguro := Vector3.ZERO # último chão firme, para voltar de um abismo
@@ -46,7 +50,7 @@ func _ready() -> void:
 	collision_mask = 1
 	floor_max_angle = deg_to_rad(52)
 	floor_snap_length = 0.45
-	var c := CapsuleShape3D.new()
+	var c: CapsuleShape3D = _forma
 	c.radius = 0.34
 	c.height = 1.6
 	var cs := CollisionShape3D.new()
@@ -89,6 +93,9 @@ func _comeca(a: String) -> void:
 func _physics_process(dt: float) -> void:
 	_protegido = maxf(0.0, _protegido - dt)
 	_janela = maxf(0.0, _janela - dt)
+	if montaria != null:
+		_cavalga(dt)
+		return
 	_coiote = 0.12 if is_on_floor() else maxf(0.0, _coiote - dt)
 	var m: Vector2 = Controle.mover() if livre and acao != "caiu" else Vector2.ZERO
 	var d := Vector3(m.x, 0, m.y).rotated(Vector3.UP, jogo.camera.giro)
@@ -151,12 +158,12 @@ func _physics_process(dt: float) -> void:
 	if global_position.y < chao - 1.5: # nunca deixa cair para baixo do mundo
 		global_position.y = chao + 0.3
 		velocity.y = 0.0
-	if Mundo.regiao == 1 and global_position.y < -5.0 and acao != "caiu":
+	if global_position.y < Mundo.PERIGO_Y and acao != "caiu":
 		jogo.caiu_no_abismo(_seguro)
 	_seguro_t += dt
 	if _seguro_t > 0.25 and is_on_floor() and chao > -0.5:
 		_seguro_t = 0.0
-		if Mundo.regiao == 0 or absf(global_position.z - Mundo.riacho(global_position.x)) > 9.6:
+		if absf(global_position.z - Mundo.riacho(global_position.x)) >= Mundo.MARGEM:
 			_seguro = global_position
 	if no_ar and is_on_floor():
 		if acao == "voa":
@@ -281,6 +288,79 @@ func _impacto() -> void:
 	jogo.bateu_no_chao(p)
 
 
+# ------------------------------------------------------------------ cavalgar
+
+func monta(m: Trovoada) -> void:
+	montaria = m
+	acao = ""
+	defende = false
+	investida = 0.0
+	velocity = Vector3.ZERO
+	global_position = m.global_position + Vector3(0, 0.1, 0)
+	boneco.rotation.y = m.rotation.y
+	boneco.position.y = 1.42
+	_forma.radius = 0.8 # a Trovoada é larga: não passa por dentro das coisas
+	Controle.limpa()
+	Som.toca("triceratops", -2.0)
+	Efeito.poeira(jogo, global_position, 10, 1.6)
+
+
+func desmonta() -> void:
+	if montaria == null:
+		return
+	montaria.vel = 0.0
+	montaria.corre = false
+	montaria.global_position = Mundo.no_chao(montaria.global_position.x, montaria.global_position.z)
+	montaria = null
+	_forma.radius = 0.34
+	investida = 0.0
+	boneco.position.y = 0.0
+	global_position += frente().cross(Vector3.UP) * 1.5 + Vector3(0, 0.8, 0)
+	velocity = Vector3(0, 4.0, 0)
+
+
+func _cavalga(dt: float) -> void:
+	var m: Vector2 = Controle.mover() if livre else Vector2.ZERO
+	var d := Vector3(m.x, 0, m.y).rotated(Vector3.UP, jogo.camera.giro)
+	_folga -= dt
+	investida = maxf(0.0, investida - dt)
+	if livre:
+		if Controle.usou("pular"):
+			Som.toca("pulo", -6.0)
+			desmonta()
+			return
+		if Controle.usou("atacar") and _folga <= 0.0:
+			if d.length() > 0.2:
+				olha(d)
+			investida = 0.8
+			_folga = 1.4
+			Som.toca("triceratops", 0.0, 1.15)
+	if d.length() > 0.08:
+		_vira(d, dt, 3.0 if investida > 0.0 else 7.0)
+	var alvo: Vector3 = frente() * (15.0 if investida > 0.0 else 8.4 * d.length())
+	velocity.x = move_toward(velocity.x, alvo.x + _empurrao.x, 45.0 * dt)
+	velocity.z = move_toward(velocity.z, alvo.z + _empurrao.z, 45.0 * dt)
+	_empurrao = _empurrao.move_toward(Vector3.ZERO, 30.0 * dt)
+	velocity.y = maxf(velocity.y, -1.0) - QUEDA * dt if is_on_floor() else velocity.y - QUEDA * dt
+	move_and_slide()
+	var l: Rect2 = Mundo.LIMITE
+	global_position.x = clampf(global_position.x, l.position.x, l.end.x)
+	global_position.z = clampf(global_position.z, Mundo.riacho(global_position.x) + 7.5, l.end.y) # tem medo da lava
+	global_position.y = maxf(global_position.y, Mundo.altura(global_position.x, global_position.z) - 0.3)
+	if investida > 0.0:
+		jogo.investida(global_position + frente() * 1.8, frente())
+		if fmod(investida, 0.12) < dt:
+			Efeito.poeira(jogo, global_position - frente(), 4, 1.4)
+	montaria.global_position = global_position
+	montaria.rotation.y = boneco.rotation.y
+	montaria.vel = Vector2(velocity.x, velocity.z).length()
+	montaria.corre = investida > 0.0
+	boneco.position.y = 1.42 + montaria.balanco()
+	_espada_voando(dt)
+	boneco.asas(dt, false)
+	boneco.anima(dt, 0.0, true, 0.0, "monta", 0.0, false)
+
+
 # ------------------------------------------------------------------ espada que vai e volta
 
 func _solta_espada() -> void:
@@ -360,9 +440,10 @@ func recebe(dano: int, de: Vector3) -> String:
 	_protegido = 1.1
 	Efeito.faisca(jogo, global_position + Vector3(0, 1.1, 0), Color(1.0, 0.35, 0.35), 10)
 	if vida <= 0:
+		desmonta()
 		_comeca("caiu")
 		jogo.heroi_caiu()
-	elif acao not in ["rolar", "queda", "impacto"]:
+	elif montaria == null and acao not in ["rolar", "queda", "impacto"]:
 		_comeca("dano")
 	return "acertou"
 

@@ -36,7 +36,7 @@ static func monta(m: Mundo) -> void:
 	_ilhas(m)
 	_abismo(m)
 	_natureza(m)
-	m.abre_portal(Mundo.no_chao(0, 58))
+	m.abre_portal(Mundo.no_chao(0, 58), "volta", "VILA DO PRESENTE")
 
 
 static func _casa(m: Mundo, x: float, z: float, giro: float, cor: Color) -> void:
@@ -70,20 +70,26 @@ static func _casa(m: Mundo, x: float, z: float, giro: float, cor: Color) -> void
 	m.obstaculos.append(Vector3(x, z, 4.4))
 
 
-static func _aldeia(m: Mundo) -> void:
-	var y: float = Mundo.altura(PRACA.x, PRACA.y)
+static func fogueira(m: Mundo, praca: Vector2) -> void:
+	var y: float = Mundo.altura(praca.x, praca.y)
 	var f: Forma = m._forma()
 	# fogueira
 	for i in 10:
 		var a: float = TAU * i / 10.0
-		f.pedra(i % 3, Vector3.ONE * 0.32, Vector3(cos(a) * 1.35, y + 0.12, PRACA.y + sin(a) * 1.35), Mundo.PEDRA)
+		f.pedra(i % 3, Vector3.ONE * 0.32, Vector3(cos(a) * 1.35, y + 0.12, praca.y + sin(a) * 1.35), Mundo.PEDRA)
 	for i in 5:
 		var a: float = TAU * i / 5.0
-		f.osso(Vector3(cos(a) * 0.95, y + 0.1, PRACA.y + sin(a) * 0.95), Vector3(-cos(a) * 0.1, y + 0.95, PRACA.y - sin(a) * 0.1), 0.13, 0.1, Mundo.MADEIRA)
+		f.osso(Vector3(cos(a) * 0.95, y + 0.1, praca.y + sin(a) * 0.95), Vector3(-cos(a) * 0.1, y + 0.95, praca.y - sin(a) * 0.1), 0.13, 0.1, Mundo.MADEIRA)
 	for i in 6:
 		var a: float = i * 2.4
-		f.cil(0.32, 0.0, 1.2 + 0.4 * (i % 3), Vector3(cos(a) * 0.3, y + 0.8, PRACA.y + sin(a) * 0.3), [Color(1, 0.45, 0.1), Color(1, 0.75, 0.2)][i % 2], Vector3(sin(a) * 10, 0, cos(a) * 10), Forma.BRILHO, 6)
-	m._cilindro(PRACA.x, PRACA.y, 1.5, 2.0)
+		f.cil(0.32, 0.0, 1.2 + 0.4 * (i % 3), Vector3(cos(a) * 0.3, y + 0.8, praca.y + sin(a) * 0.3), [Color(1, 0.45, 0.1), Color(1, 0.75, 0.2)][i % 2], Vector3(sin(a) * 10, 0, cos(a) * 10), Forma.BRILHO, 6)
+	m._cilindro(praca.x, praca.y, 1.5, 2.0)
+	f.no(m)
+
+
+static func _aldeia(m: Mundo) -> void:
+	fogueira(m, PRACA)
+	var f: Forma = m._forma()
 	# barco viking encalhado, veio pela fenda
 	var c := Vector3(24, Mundo.altura(24, 19) + 0.2, 19)
 	for i in 9:

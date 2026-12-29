@@ -6,6 +6,9 @@ var gelo: bool = false # Sombra do Norte: azul e atira pedra de gelo de longe
 var PRETO := Color(0.13, 0.11, 0.19)
 var _racha := Boneco.VIOLETA
 var jogo: Jogo
+var corrida: float = 3.5
+var voz: String = "sombra_avisa"
+var nome_chefe: String = "" # chefões aparecem na barra grande
 var tamanho: float = 1.0
 var vida: int = 4
 var vida_max: int = 4
@@ -90,6 +93,10 @@ func viva() -> bool:
 	return estado != "morre"
 
 
+func aberto() -> bool: # chefe tonto: golpes valem em dobro
+	return false
+
+
 func alerta() -> bool:
 	return viva() and estado != "ronda"
 
@@ -122,7 +129,7 @@ func _physics_process(dt: float) -> void:
 			alvo = _rumo * 1.2
 			if pode and d < 10.0:
 				_muda("nota")
-				Som.toca("sombra_avisa", -4.0, 1.0 / tamanho)
+				Som.toca(voz, -4.0, 1.0 / tamanho)
 		"nota":
 			_vira(para, dt, 9.0)
 			if t > 0.55:
@@ -133,12 +140,12 @@ func _physics_process(dt: float) -> void:
 				_muda("ronda")
 			elif d < 2.5 + 0.4 * tamanho and _espera <= 0.0:
 				_muda("arma")
-				Som.toca("sombra_avisa", -7.0, 1.5 / tamanho)
+				Som.toca(voz, -7.0, 1.5 / tamanho)
 			elif gelo and d > 5.0 and d < 12.0 and _espera <= 0.0:
 				_muda("mira")
 				Som.toca("sombra_avisa", -7.0, 1.7)
 			elif d > 2.0:
-				alvo = para.normalized() * 3.5
+				alvo = para.normalized() * corrida
 			else: # espera a vez rodando em volta
 				alvo = para.normalized().cross(Vector3.UP) * 1.3
 		"arma":
@@ -187,9 +194,10 @@ func _physics_process(dt: float) -> void:
 			q = q.normalized() * r
 			p.x = o.x + q.x
 			p.z = o.y + q.y
+	var longe: float = 0.75 * tamanho + (0.7 if h.montaria != null else 0.0)
 	var ate := Vector2(p.x - h.global_position.x, p.z - h.global_position.z)
-	if ate.length() < 0.75 * tamanho and viva() and h.acao != "rolar" and ate.length() > 0.001:
-		ate = ate.normalized() * 0.75 * tamanho
+	if ate.length() < longe and viva() and h.acao != "rolar" and ate.length() > 0.001:
+		ate = ate.normalized() * longe
 		p.x = h.global_position.x + ate.x
 		p.z = h.global_position.z + ate.y
 	if Mundo.regiao == 0:

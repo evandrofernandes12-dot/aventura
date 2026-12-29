@@ -22,6 +22,11 @@ func _ready() -> void:
 func botoes() -> Dictionary:
 	var w: float = size.x
 	var h: float = size.y
+	if jogo.heroi != null and jogo.heroi.montaria != null:
+		return {
+			"atacar": [Vector2(w - 158, h - 150), 84.0, "INVESTIR", Color(0.86, 0.4, 0.16)],
+			"pular": [Vector2(w - 336, h - 92), 58.0, "DESCER", Color(0.16, 0.62, 0.45)],
+		}
 	var b: Dictionary = {
 		"atacar": [Vector2(w - 158, h - 150), 78.0, "ATACAR", Color(0.86, 0.24, 0.3)],
 		"pular": [Vector2(w - 330, h - 92), 58.0, "VOAR" if jogo.heroi != null and jogo.heroi.tem_voo and not jogo.heroi.is_on_floor() else "PULAR", Color(0.16, 0.62, 0.45)],
@@ -30,7 +35,7 @@ func botoes() -> Dictionary:
 		"lancar": [Vector2(w - 88, h - 316), 54.0, "LANÇAR", Color(0.52, 0.3, 0.86)],
 	}
 	if jogo.perto_de != null:
-		b["falar"] = [Vector2(w * 0.5, h - 96), 66.0, "FALAR", Color(0.95, 0.72, 0.2)]
+		b["falar"] = [Vector2(w * 0.5, h - 96), 66.0, "MONTAR" if jogo.perto_de is Trovoada else "FALAR", Color(0.95, 0.72, 0.2)]
 	return b
 
 

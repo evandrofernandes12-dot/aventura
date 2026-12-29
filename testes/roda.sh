@@ -4,14 +4,18 @@ cd "$(dirname "$0")/.."
 G=${GODOT:-godot}; T=$(mktemp -d); falhou=0
 roda() { # nome, argumentos...
 	local n=$1; shift
-	XDG_DATA_HOME="$T/$n" timeout 280 $G --headless --path . --fixed-fps 60 "$@" > "$T/$n.txt" 2>&1; echo $? > "$T/$n.fim"
+	XDG_DATA_HOME="$T/$n" timeout 400 $G --headless --path . --fixed-fps 60 "$@" > "$T/$n.txt" 2>&1; echo $? > "$T/$n.fim"
 }
 roda medidas res://testes/Medidas.tscn &
 roda nara -- robo=1 ir=vila heroi=nara &
 roda teo -- robo=2 ir=vila heroi=teo &
-{ roda norte -- robo=3 ir=norte heroi=nara; mkdir -p "$T/continuar"; cp -r "$T/norte/." "$T/continuar/"; roda continuar -- robo=4 ir=menu heroi=teo; } &
+{ roda vale -- robo=3 ir=vale heroi=nara; mkdir -p "$T/continuar"; cp -r "$T/vale/." "$T/continuar/"; roda continuar -- robo=4 ir=menu heroi=teo; } &
+# quem já tinha terminado a versão 0.2 aperta Continuar e segue para o Vale
+P="$T/veterano/godot/app_userdata"; [ -n "$(grep custom_user_dir_name project.godot)" ] && P="$T/veterano/$(sed -n 's/.*custom_user_dir_name="\(.*\)"/\1/p' project.godot)"
+mkdir -p "$P"; printf '[jogo]\n\nfase=7\nmortas=7\nmortas_norte=15\nrunas=7\nregiao=1\nheroi="teo"\n' > "$P/progresso.cfg"
+roda veterano -- robo=5 ir=menu heroi=teo &
 wait
-for n in medidas nara teo norte continuar; do
+for n in medidas nara teo vale continuar veterano; do
 	grep -hE "ROBO|MEDIDA" "$T/$n.txt"
 	if [ "$(cat "$T/$n.fim")" != 0 ] || grep -q "SCRIPT ERROR" "$T/$n.txt"; then
 		falhou=1; echo "FALHOU: $n"; grep -A3 "SCRIPT ERROR" "$T/$n.txt" | head -20

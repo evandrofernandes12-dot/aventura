@@ -144,6 +144,9 @@ func _ready() -> void:
 	await quadros(100)
 	ok("queda no abismo volta para a beirada", h.global_position.y > 0.0 and h.vida >= 1 and absf(h.global_position.z - Mundo.riacho(0)) > 9.0, h.global_position)
 	s = j.sombras[0]
+	for x in j.sombras: # as outras ficam longe: o escudo vira para a mais próxima
+		if x != s:
+			x.global_position.x += 60.0
 	s.set_physics_process(true)
 	s.global_position = h.global_position + Vector3(0, 0, 9)
 	h.global_position = Mundo.no_chao(3, 5)
@@ -158,5 +161,61 @@ func _ready() -> void:
 		volta = volta or s.vida < 9
 	Controle.solta("escudo")
 	ok("escudo devolve o gelo", volta, s.vida)
+	# ---- Vale
+	j.queue_free()
+	await quadros(3)
+	Jogo.destino = {"ir": "muro", "heroi": "nara", "continua": false}
+	j = (load("res://cenas/Jogo.tscn") as PackedScene).instantiate() as Jogo
+	add_child(j)
+	h = j.heroi
+	for x in j.sombras:
+		x.set_physics_process(false)
+	await quadros(40)
+	ok("chegou no Vale", Mundo.regiao == 2 and h.is_on_floor(), h.global_position)
+	for b in j.aldeoes:
+		ok("aldeão " + b.quem + " no lugar", absf(b.position.y - Mundo.altura(b.position.x, b.position.z)) < 0.05)
+	h.global_position = j.trovoada.global_position + Vector3(-2.5, 0.2, 0)
+	await quadros(20)
+	ok("botão vira MONTAR", j.toque.botoes().has("falar") and j.toque.botoes()["falar"][2] == "MONTAR")
+	Controle.aperta("falar")
+	await quadros(5)
+	ok("montou na Trovoada", h.montaria != null and j.toque.botoes()["atacar"][2] == "INVESTIR")
+	h.global_position = Mundo.no_chao(0, -19)
+	h.boneco.rotation.y = 0.0
+	j.camera.giro = 0.0
+	Controle.mover_toque = Vector2(0, -1)
+	await quadros(90)
+	ok("andar não derruba a muralha", j._muro != null and h.global_position.z > Vale.MURO_Z, h.global_position)
+	Controle.aperta("atacar")
+	await quadros(40)
+	ok("investida derruba a muralha", j._muro == null and j.fase == Jogo.REX)
+	Controle.mover_toque = Vector2.ZERO
+	for i in 12:
+		j.hud.avanca()
+		await quadros(12)
+	Controle.mover_toque = Vector2(0, -1)
+	await quadros(150)
+	ok("Trovoada para antes da lava", h.montaria != null and h.global_position.z > Mundo.riacho(0) + 7.0 and h.global_position.z < Mundo.riacho(0) + 9.0, h.global_position)
+	Controle.mover_toque = Vector2.ZERO
+	Controle.aperta("pular")
+	await quadros(80)
+	ok("desceu", h.montaria == null and h.is_on_floor() and h.boneco.position.y == 0.0)
+	h.vida = Heroi.VIDA_MAX
+	h.tem_voo = false
+	h.global_position = Mundo.no_chao(0, Mundo.riacho(0) + 7.0)
+	await quadros(10)
+	for q: Vector2 in [Vector2(-0.5, 2.9), Vector2(0.7, 0.0), Vector2(-0.4, -2.9), Vector2(0, -7.0)]: # pedra por pedra
+		var ate := Vector3(q.x, 0, Mundo.riacho(0) + q.y)
+		Controle.aperta("pular")
+		for i in 80:
+			var dd: Vector3 = ate - h.global_position
+			dd.y = 0
+			Controle.mover_toque = Vector2(dd.x, dd.z).limit_length(1.0) if dd.length() > 0.25 else Vector2.ZERO
+			await get_tree().physics_frame
+	Controle.mover_toque = Vector2.ZERO
+	ok("atravessa a lava pulando nas pedras", h.vida == Heroi.VIDA_MAX and h.global_position.z < Mundo.riacho(0) - 5.0, h.global_position)
+	h.global_position = Vector3(6, 1, Mundo.riacho(6))
+	await quadros(90)
+	ok("lava devolve para a margem", h.global_position.y > 0.0 and h.vida == Heroi.VIDA_MAX - 1 and absf(h.global_position.z - Mundo.riacho(h.global_position.x)) >= 5.9, h.global_position)
 	print("MEDIDA total de erros: ", erros)
 	get_tree().quit(1 if erros > 0 else 0)

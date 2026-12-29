@@ -83,3 +83,27 @@ for i, (b, ns) in enumerate(ac):
         if k in (0, 2, 3, 6, 8, 9, 11): ev.append((i * 3 + k * .25, tambor(48 if k in (0, 6) else 76), .9 if k in (0, 6) else .45))
     ev += [(i * 3 + q, flauta(ns[j_] + 12, .32), .13) for q, j_ in [(0, 0), (.75, 1), (1.5, 2), (2.25, 1), (2.5, 2)]]
 salva("musica_chefe", mistura(L, ev), .78)
+
+# ---- parte 3: Vale dos Dentes
+t = T(.55); salva("raptor", np.sin(fase(900 + 500 * np.sin(np.pi * t / .55) + 60 * np.sin(2 * np.pi * 45 * t)) + 2 * np.sin(2 * np.pi * 70 * t)) * np.sin(np.pi * t / .55) ** .7 + ruido(.55) * .15 * np.sin(np.pi * t / .55), .5)
+t = T(2.0); salva("rex", (np.sin(fase(70 + 95 * np.sin(np.pi * np.minimum(t / 1.3, 1)) ** 2) + 5 * np.sin(2 * np.pi * 31 * t)) + .5 * np.sin(fase(210 - 50 * t) + 4 * np.sin(2 * np.pi * 43 * t)) + passa_baixa(ruido(2.0), 10) * 2) * np.minimum(t / .12, 1) * np.minimum((2 - t) / .8, 1), .95)
+t = T(.9); salva("quebra", passa_baixa(ruido(.9), 9) * env(.9, .002, 7) * 2.5 + np.sin(fase(58 + 60 * np.exp(-t * 20))) * env(.9, .002, 6) + ruido(.9) * (rng.uniform(0, 1, len(t)) > .985) * env(.9, .01, 4) * .8, .85)
+t = T(.9); salva("triceratops", (np.sin(fase(150 + 60 * np.sin(np.pi * t / .9)) + 2.5 * np.sin(2 * np.pi * 24 * t)) + .4 * np.sin(fase(300 + 120 * np.sin(np.pi * t / .9)))) * np.sin(np.pi * t / .9) ** .6, .7)
+def marimba(m, d=.7): t = T(d); f = midi(m); return (np.sin(2 * np.pi * f * t) + .35 * np.sin(2 * np.pi * f * 4 * t) * np.exp(-t * 18)) * env(d, .002, 7)
+ev = [] # Vale: marimba e tambores de mão em sol maior com cor de selva
+ac = [(43, [59, 62, 67]), (41, [57, 60, 65]), (48, [60, 64, 67]), (43, [59, 62, 67]), (43, [59, 62, 67]), (46, [58, 62, 65]), (41, [57, 60, 65]), (43, [59, 62, 67])]
+for i, (b, ns) in enumerate(ac):
+    ev += [(i * 3, pad(b, 4.1), .13)] + [(i * 3, pad(n, 4), .035) for n in ns]
+    for k, q in enumerate([0, 2, 1, 2, 0, 1, 2, 1, 0, 2, 1, 2]):
+        ev.append((i * 3 + k * .25, marimba(ns[q] + (12 if k % 4 == 1 else 0)), .24 if k % 3 == 0 else .15))
+        if k in (0, 3, 6, 7, 10): ev.append((i * 3 + k * .25, tambor(80 if k in (0, 6) else 130, .3), .34 if k in (0, 6) else .2))
+for ini, m, d in [(0, 74, .7), (.75, 79, 1.4), (2.25, 77, .7), (3, 76, 1.4), (4.5, 72, 1.4), (6, 79, .7), (6.75, 81, .7), (7.5, 83, 1.4), (9, 79, 2.6), (12, 74, .7), (12.75, 79, 1.4), (14.25, 81, .7), (15, 82, 1.4), (16.5, 77, 1.4), (18, 76, 1.4), (19.5, 72, 1.4), (21, 74, 2.6)]: ev.append((ini, flauta(m, d), .14))
+salva("musica_vale", mistura(L, ev), .7)
+ev = [] # Rei Dentada: tambores de tronco e metais graves
+for i, (b, ns) in enumerate([(38, [62, 65, 69]), (38, [62, 65, 69]), (41, [60, 65, 68]), (37, [61, 64, 69]), (38, [62, 65, 69]), (34, [62, 65, 70]), (31, [62, 67, 70]), (33, [61, 64, 69])]):
+    ev += [(i * 3, pad(b, 3.6), .3), (i * 3, pad(b + 7, 3.4), .12)]
+    for k in range(12):
+        ev.append((i * 3 + k * .25, nota(midi(b + (12 if k in (3, 7, 10) else 0)), .24, 4), .34))
+        ev.append((i * 3 + k * .25, tambor(44 if k in (0, 5, 6) else 92, .35), .95 if k in (0, 5, 6) else .34))
+        if k % 2 == 0: ev.append((i * 3 + k * .25, marimba(ns[(k // 2) % 3] + 12, .4), .2))
+salva("musica_rex", mistura(L, ev), .8)

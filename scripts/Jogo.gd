@@ -1,8 +1,8 @@
 class_name Jogo
 extends Node3D
-## Cena principal: menu, Vila do Presente (parte 1) e Montanhas do Norte (parte 2), ligadas por portais.
+## Cena principal: menu, Vila do Presente (parte 1), Montanhas do Norte (parte 2) e Vale dos Dentes (parte 3), ligados por portais.
 ## Atalhos de teste (não aparecem para o jogador): no computador `-- ir=campo`, no navegador `?ir=campo`.
-##   ir = menu | vila | campo | circulo | norte | runas | gigante · heroi = nara | teo · toque = 1 · robo = 1 · foto = arquivo.png
+##   ir = menu | vila | campo | circulo | norte | runas | gigante | vale | ovos | muro | rex · heroi = nara | teo · toque = 1 · robo = 1 · foto = arquivo.png
 
 const SOMBRAS: Array[Vector3] = [Vector3(-14, 0, -24), Vector3(17, 0, -34), Vector3(-7, 0, -50)]
 const INICIO := Vector3(0, 0.2, 47)
@@ -18,12 +18,25 @@ const ALDEOES_NORTE: Array = [
 	["ulfo", "Ulfo", Vector3(-6.4, 0, 27.5), 230.0],
 	["liv", "Liv", Vector3(9.0, 0, 25.0), 140.0],
 ]
+const INICIO_VALE := Vector3(0, 0.6, 49)
+const ALDEOES_VALE: Array = [
+	["kira", "Kira", Vector3(3.4, 0, 31.6), 190.0],
+	["grum", "Grum", Vector3(-5.6, 0, 26.2), 240.0],
+	["pipo", "Pipo", Vector3(3.6, 0, 20.8), 170.0],
+]
+const LUGARES: Dictionary = {"norte": 1, "runas": 1, "gigante": 1, "volta_norte": 1, "vale": 2, "ovos": 2, "muro": 2, "rex": 2}
 # a ordem fica gravada no progresso: só acrescentar no fim
-enum { CONHECER, CACAR, FECHAR, LIVRE, CHEGAR, RUNAS, GIGANTE, FIM }
+enum { CONHECER, CACAR, FECHAR, LIVRE, CHEGAR, RUNAS, GIGANTE, FIM, CHEGAR_VALE, OVOS, MURO, REX, FIM_VALE }
 
 static var destino: Dictionary = {} # para onde ir quando a cena recomeça (portal)
 var runas: int = 0 # cada bit é uma runa já pega
-var chefe: Gigante
+var chefe: Sombra
+var ovos: int = 0 # cada bit é um ovo já resgatado
+var trovoada: Trovoada
+var _filhotes: Array[Trovoada] = []
+var _ovos_no: Array[Node3D] = []
+var _muro: Node3D
+var _dica_ninho: float = 0.0
 var _runas_no: Array[Node3D] = []
 var _flocos: CPUParticles3D
 var _viajando: bool = false
@@ -70,12 +83,12 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_resolucao)
 	_resolucao()
 	var ir: String = arg("ir") if destino.is_empty() else (destino["ir"] as String)
-	Mundo.prepara(1 if ir in ["norte", "runas", "gigante"] else 0)
-	Som.lugar("musica_neve" if Mundo.regiao == 1 else "musica_vila", "musica_luta")
+	Mundo.prepara(int(LUGARES.get(ir, 0)))
+	Som.lugar(["musica_vila", "musica_neve", "musica_vale"][Mundo.regiao], "musica_luta")
 	add_child(mundo)
 	add_child(camera)
 	camera.make_current()
-	for a: Array in (ALDEOES if Mundo.regiao == 0 else ALDEOES_NORTE):
+	for a: Array in [ALDEOES, ALDEOES_NORTE, ALDEOES_VALE][Mundo.regiao]:
 		var b := Boneco.new()
 		add_child(b)
 		b.monta(a[0])
@@ -133,10 +146,10 @@ func _abre_menu(tela: CanvasLayer) -> void:
 	tela.add_child(menu)
 	menu.jogar.connect(func(continua: bool) -> void:
 		Som.comeca_musica()
-		if continua and int(Save.le("regiao", 0)) == 1:
+		if continua and int(Save.le("regiao", 0)) > 0:
 			Save.grava("heroi", menu.escolhido)
 			menu.visible = false
-			viaja("norte", true)
+			viaja("norte" if int(Save.le("regiao", 0)) == 1 else "vale", true)
 		else:
 			_comeca(continua, "vila"))
 	camera.solta = true
@@ -157,11 +170,17 @@ func _comeca(continua: bool, lugar: String) -> void:
 		runas = int(Save.le("runas", 0))
 		if Mundo.regiao == 1:
 			mortas = int(Save.le("mortas_norte", 0))
+		elif Mundo.regiao == 2:
+			mortas = int(Save.le("mortas_vale", 0))
+			ovos = int(Save.le("ovos", 0))
 	else:
-		fase = {"campo": CACAR, "circulo": FECHAR, "norte": CHEGAR, "runas": RUNAS, "gigante": GIGANTE}.get(lugar, CONHECER)
-		runas = 7 if lugar == "gigante" else 0
+		fase = {"campo": CACAR, "circulo": FECHAR, "norte": CHEGAR, "runas": RUNAS, "gigante": GIGANTE, "vale": CHEGAR_VALE, "ovos": OVOS, "muro": MURO, "rex": REX}.get(lugar, CONHECER)
+		runas = 7 if lugar == "gigante" or Mundo.regiao == 2 else 0
+		ovos = 7 if lugar in ["muro", "rex"] else 0
 	if Mundo.regiao == 1:
 		fase = maxi(fase, CHEGAR)
+	elif Mundo.regiao == 2:
+		fase = maxi(fase, CHEGAR_VALE)
 	if lugar == "circulo":
 		mortas = 7
 	cacos = 0
@@ -170,7 +189,7 @@ func _comeca(continua: bool, lugar: String) -> void:
 	heroi.quem = quem
 	add_child(heroi)
 	heroi.tem_voo = fase >= RUNAS
-	var onde_s: Array[Vector3] = SOMBRAS if Mundo.regiao == 0 else SOMBRAS_NORTE
+	var onde_s: Array[Vector3] = [SOMBRAS, SOMBRAS_NORTE, [] as Array[Vector3]][Mundo.regiao]
 	for i in onde_s.size():
 		if mortas & (1 << i):
 			cacos += 1
@@ -188,7 +207,9 @@ func _comeca(continua: bool, lugar: String) -> void:
 		sombras.append(s)
 	if Mundo.regiao == 1:
 		_monta_norte()
-	var onde: Vector3 = {"vila": INICIO, "norte": INICIO_NORTE, "runas": Vector3(3, 0, 20), "gigante": Vector3(0, 0, -46), "volta": Vector3(0, 0, -64), "campo": Vector3(-7, 0, -13), "circulo": Vector3(0, 0, -60)}.get(lugar, INICIO)
+	elif Mundo.regiao == 2:
+		_monta_vale(mortas)
+	var onde: Vector3 = {"vila": INICIO, "norte": INICIO_NORTE, "runas": Vector3(3, 0, 20), "gigante": Vector3(0, 0, -46), "volta": Vector3(0, 0, -64), "volta_norte": Vector3(0, 0, -62), "vale": INICIO_VALE, "ovos": Vector3(-3, 0, 19), "muro": Vector3(6, 0, 22), "rex": Vector3(0, 0, -53), "campo": Vector3(-7, 0, -13), "circulo": Vector3(0, 0, -60)}.get(lugar, INICIO)
 	heroi.global_position = Vector3(onde.x, maxf(0.0, Mundo.altura(onde.x, onde.z)) + 0.2, onde.z)
 	camera.alvo = heroi
 	camera.solta = false
@@ -203,8 +224,11 @@ func _comeca(continua: bool, lugar: String) -> void:
 		_abre_portal_vila()
 	estado = "jogo"
 	_atualiza_objetivo()
-	if Mundo.regiao == 1:
+	if Mundo.regiao > 0:
 		_grava()
+	if fase == CHEGAR_VALE and Mundo.regiao == 2:
+		_fala([["Tico", "Bzzt! Que calor! Olha essas plantas... e aquele vulcão! Chegamos ao Vale dos Dentes!"],
+			["Tico", "Tem um acampamento ali na frente. Vamos falar com a moça de cabelo vermelho?"]])
 	if fase == CHEGAR and Mundo.regiao == 1:
 		_fala([["Tico", "Brrr-zzt! Que frio! Pulamos para as Montanhas do Norte, na época dos vikings!"],
 			["Tico", "Tem uma aldeia logo à frente. Aquela moça de elmo parece ser a chefe."]])
@@ -216,7 +240,11 @@ func _comeca(continua: bool, lugar: String) -> void:
 # ------------------------------------------------------------------ história
 
 func _abre_portal_vila() -> void:
-	mundo.abre_portal(Mundo.no_chao(Mundo.CIRCULO.x, Mundo.CIRCULO.y - 3.4))
+	mundo.abre_portal(Mundo.no_chao(Mundo.CIRCULO.x, Mundo.CIRCULO.y - 3.4), "norte", "MONTANHAS DO NORTE")
+
+
+func _abre_portal_norte() -> void:
+	mundo.abre_portal(Mundo.no_chao(Mundo.CIRCULO.x, Mundo.CIRCULO.y - 8.0), "vale", "VALE DOS DENTES")
 
 
 func _monta_norte() -> void:
@@ -254,8 +282,237 @@ func _monta_norte() -> void:
 		chefe.rotation.y = PI
 		add_child(chefe)
 		sombras.append(chefe)
+	else:
+		_abre_portal_norte()
 	_flocos = Neve.flocos()
 	add_child(_flocos)
+
+
+func _monta_vale(mortas: int) -> void:
+	for i in Vale.NINHOS.size() * 2: # dois guardas por ninho
+		if mortas & (1 << i):
+			continue
+		var n: Vector2 = Vale.NINHOS[i / 2]
+		var s := Raptor.new()
+		s.jogo = self
+		s.indice = i
+		s.vida = 4
+		s.position = Mundo.no_chao(n.x + (2.6 if i % 2 == 0 else -2.6), n.y + 2.4)
+		add_child(s)
+		sombras.append(s)
+	for i in Vale.NINHOS.size():
+		if ovos & (1 << i):
+			continue
+		var o := Node3D.new()
+		var f := Forma.new()
+		f.bola(0.5, Vector3(0, 0.55, 0), Color(0.98, 0.93, 0.8), Vector3(0.85, 1.2, 0.85))
+		for k in 9:
+			var a: float = k * 2.4
+			var y: float = -0.38 + 0.095 * k
+			var r: float = 0.425 * sqrt(maxf(0.0, 1.0 - pow(y / 0.6, 2.0)))
+			f.bola(0.1, Vector3(cos(a) * r, 0.55 + y, sin(a) * r), Trovoada.PELE.lightened(0.15), Vector3(1, 1.1, 1))
+		f.no(o)
+		var feixe := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = 0.35
+		c.bottom_radius = 0.35
+		c.height = 24.0
+		c.radial_segments = 10
+		feixe.mesh = c
+		feixe.position.y = 13.0
+		feixe.material_override = Mundo.luz(Color(1.0, 0.8, 0.3), 1.0, 0.2)
+		feixe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		o.add_child(feixe)
+		o.position = Mundo.no_chao(Vale.NINHOS[i].x, Vale.NINHOS[i].y) + Vector3(0, 0.1, 0)
+		o.set_meta("i", i)
+		add_child(o)
+		_ovos_no.append(o)
+	cacos = 3 - _ovos_no.size()
+	trovoada = Trovoada.new()
+	add_child(trovoada)
+	trovoada.position = Mundo.no_chao(Vale.TOCA.x, Vale.TOCA.y)
+	trovoada.rotation_degrees.y = 60.0
+	trovoada.set_meta("nome", "Trovoada")
+	if fase >= MURO:
+		_nascem()
+	if fase < REX:
+		_ergue_muro()
+	var rex := Rex.new()
+	rex.jogo = self
+	rex.manso = fase >= FIM_VALE
+	rex.position = Mundo.no_chao(Mundo.CIRCULO.x, Mundo.CIRCULO.y - 5.0)
+	rex.rotation.y = PI
+	add_child(rex)
+	sombras.append(rex)
+	chefe = rex
+	_flocos = Neve.flocos() # aqui são brasas do vulcão
+	((_flocos.mesh as SphereMesh)).material = Mundo.luz(Color(1.0, 0.6, 0.2), 1.6)
+	_flocos.amount = 46
+	_flocos.direction = Vector3(0.5, 1, 0.2)
+	_flocos.spread = 50.0
+	_flocos.initial_velocity_min = 0.4
+	_flocos.initial_velocity_max = 1.1
+	add_child(_flocos)
+
+
+func _nascem() -> void:
+	for i in 3:
+		var b := Trovoada.new()
+		b.filhote = true
+		b.scale = Vector3.ONE * 0.36
+		add_child(b)
+		_filhotes.append(b)
+
+
+func _ergue_muro() -> void:
+	_muro = Node3D.new()
+	add_child(_muro)
+	_muro.position = Vector3(0, 1.0, Vale.MURO_Z)
+	var f := Forma.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	for y in 4:
+		for x in 6:
+			f.pedra((x + y) % 3, Vector3(1.35, 1.2, 1.1), Vector3(-6.0 + x * 2.4 + (y % 2) * 0.9, 0.5 + y * 1.55, rng.randf_range(-0.3, 0.3)), Color(0.6, 0.45, 0.4).darkened(rng.randf() * 0.25), Vector3(0, rng.randf() * 360.0, 0))
+	for k in 3: # rachaduras que brilham: "bata aqui"
+		f.osso(Vector3(-1.2 + k * 1.2, 1.2, 1.35), Vector3(-0.7 + k * 0.8, 4.2, 1.4), 0.09, 0.03, Color(1.0, 0.75, 0.3), Forma.BRILHO)
+	f.no(_muro)
+	var veu := MeshInstance3D.new() # feitiço da Rainha: não dá para voar por cima
+	var q := QuadMesh.new()
+	q.size = Vector2(17, 18)
+	veu.mesh = q
+	veu.position.y = 14.0
+	var m: StandardMaterial3D = Mundo.luz(Boneco.VIOLETA, 1.0, 0.22)
+	veu.material_override = m
+	veu.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_muro.add_child(veu)
+	var corpo := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = Vector3(18, 70, 2.2)
+	cs.shape = b
+	corpo.add_child(cs)
+	_muro.add_child(corpo)
+
+
+## Trovoada correndo com os chifres abaixados.
+func investida(p: Vector3, dir: Vector3) -> void:
+	for s in sombras:
+		if is_instance_valid(s) and s.viva() and s.nome_chefe == "" and s.estado != "apanha" and s.global_position.distance_to(p) < 2.0:
+			s.apanha(3, dir * 14.0)
+	if _muro != null and p.z < Vale.MURO_Z + 2.6 and p.z > Vale.MURO_Z - 2.0:
+		_quebra_muro()
+
+
+func _quebra_muro() -> void:
+	_muro.queue_free()
+	_muro = null
+	Som.toca("quebra", 3.0, 0.7)
+	camera.treme(0.9)
+	for i in 16:
+		var n := Node3D.new()
+		var f := Forma.new()
+		f.pedra(i % 3, Vector3.ONE * (0.5 + 0.12 * (i % 5)), Vector3.ZERO, Color(0.6, 0.45, 0.4))
+		f.no(n)
+		add_child(n)
+		n.position = Vector3(-5.0 + (i % 8) * 1.4, 2.0 + (i / 8) * 2.4, Vale.MURO_Z)
+		var ate := Vector3(n.position.x * 2.2, 0.4, Vale.MURO_Z - 4.0 - 3.0 * (i % 4))
+		var t: Tween = create_tween().set_parallel()
+		t.tween_property(n, "position:x", ate.x, 0.9)
+		t.tween_property(n, "position:z", ate.z, 0.9)
+		t.tween_property(n, "position:y", ate.y, 0.9).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+		t.tween_property(n, "rotation", Vector3(i, i * 2.0, 3), 0.9)
+		t.tween_property(n, "scale", Vector3.ONE * 0.01, 0.5).set_delay(1.2)
+		t.chain().tween_callback(n.queue_free)
+	Efeito.poeira(self, Vector3(0, 2, Vale.MURO_Z), 30, 4.0)
+	if fase == MURO:
+		fase = REX
+		Som.toca("missao")
+		_atualiza_objetivo()
+		_grava()
+		_fala([["Tico", "BUM! Muralha? Que muralha? Boa, Trovoada!"],
+			["Tico", "Ela tem medo da lava. Desça e atravesse pulando pelas pedras, ou voando."],
+			["Tico", "O Rei Dentada corre sempre em linha reta. Fique na frente das pedras da arena e saia na hora: ele bate e fica tonto!"]])
+
+
+func _vale(dt: float) -> void:
+	_flocos.global_position = camera.global_position - camera.global_basis.z * 9.0 - Vector3(0, 2, 0)
+	_dica_ninho -= dt
+	trovoada.anima(dt)
+	var tm: float = Time.get_ticks_msec() * 0.001
+	for i in _filhotes.size(): # filhotes correndo em volta do ninho
+		var b: Trovoada = _filhotes[i]
+		var a: float = tm * 0.8 + i * TAU / 3.0
+		var p := Vector2(Vale.TOCA.x + 3.4, Vale.TOCA.y + 1.0) + Vector2(cos(a), sin(a)) * (2.4 + 0.3 * sin(tm + i))
+		b.global_position = Mundo.no_chao(p.x, p.y)
+		b.rotation.y = -a + PI
+		b.vel = 2.0
+		b.anima(dt)
+	if heroi.montaria == null and estado == "jogo":
+		var d: Vector3 = heroi.global_position - trovoada.global_position
+		if fase >= MURO and heroi.vida > 0 and d.length() < 3.6 and heroi.acao == "":
+			perto_de = trovoada
+			if Controle.usou("falar"):
+				perto_de = null
+				heroi.monta(trovoada)
+				hud.avisa("INVESTIR derruba tudo na frente!", 3.0)
+				return
+		d.y = 0
+		if d.length() < 1.5 and d.length() > 0.01 and heroi.global_position.y < trovoada.global_position.y + 2.0:
+			heroi.global_position += d.normalized() * (1.5 - d.length())
+	for n: Node3D in _ovos_no.duplicate():
+		var perto: bool = heroi.global_position.distance_to(n.global_position) < 2.3
+		if fase != OVOS or not perto:
+			continue
+		var i: int = n.get_meta("i")
+		var guarda: bool = false
+		for s in sombras:
+			guarda = guarda or (is_instance_valid(s) and s.viva() and s.nome_chefe == "" and s.indice / 2 == i)
+		if guarda:
+			if _dica_ninho <= 0.0:
+				_dica_ninho = 4.0
+				hud.avisa("Vença os raptores deste ninho primeiro!", 2.0)
+			continue
+		_ovos_no.erase(n)
+		ovos |= 1 << i
+		cacos += 1
+		n.queue_free()
+		Som.toca("caco")
+		Efeito.faisca(self, n.global_position + Vector3(0, 0.6, 0), Color(1.0, 0.85, 0.4), 22)
+		heroi.cura(2)
+		hud.avisa("Ovo resgatado  %d de 3" % cacos if cacos < 3 else "Os três ovos! Leve até a Trovoada")
+		_atualiza_objetivo()
+		_grava()
+	if fase == OVOS and cacos >= 3 and estado == "jogo" and heroi.vida > 0 and heroi.global_position.distance_to(trovoada.global_position) < 5.0:
+		fase = MURO
+		_nascem()
+		Som.toca("missao")
+		Som.toca("triceratops", -2.0)
+		Efeito.faisca(self, trovoada.global_position + Vector3(0, 1.5, 0), Color(1.0, 0.85, 0.4), 40)
+		_atualiza_objetivo()
+		_grava()
+		_fala([["Tico", "Crec... crec... CREC! Nasceram! Três filhotes de tricerátops!"],
+			["Kira", "Olhe só! A Trovoada nunca deixou ninguém subir nela. Agora ela confia em você."],
+			["Tico", "Chegue perto dela e aperte MONTAR. Em cima dela, INVESTIR derruba até a muralha!"]])
+
+
+func _venceu_rex() -> void:
+	fase = FIM_VALE
+	_atualiza_objetivo()
+	_grava()
+	heroi.livre = false
+	toque.visible = false
+	Controle.limpa()
+	Som.toca("vitoria")
+	heroi.gesto = "vitoria"
+	heroi.boneco.rotation.y = camera.giro + PI
+	hud.avisa("O feitiço quebrou! Rei Dentada está livre!", 3.4)
+	await get_tree().create_timer(3.2).timeout
+	_fala([["Tico", "Os olhos dele mudaram de cor... Ele não era mau! Era a coleira da Rainha."],
+		["Rainha Sem Hora", "Até o meu bichinho virou seu amigo? Que coisa mais... irritante."],
+		["Rainha Sem Hora", "Vou esperar você onde o sol nunca se põe. Traga água, criança. MUITA água."],
+		["Tico", "Sol que nunca se põe? Bzzt... Isso me parece um deserto. Odeio areia nas engrenagens!"]],
+		func() -> void: hud.avisa("Fim da terceira parte · continue explorando!", 6.0))
 
 
 ## Atravessa o portal: a cena recomeça na outra época.
@@ -310,7 +567,7 @@ func caiu_no_abismo(p: Vector3) -> void:
 	heroi.vida = maxi(1, heroi.vida - 1)
 	Som.toca("derrota", -8.0)
 	camera.encaixa()
-	hud.avisa("Tico puxou você de volta!", 2.0)
+	hud.avisa("Tico puxou você de volta!" if Mundo.regiao == 1 else "Ai, quente! Tico puxou você de volta!", 2.0)
 
 
 func _venceu_gigante() -> void:
@@ -328,12 +585,18 @@ func _venceu_gigante() -> void:
 	_fala([["Rainha Sem Hora", "Meu gigante... derretido por uma criança com asas?"],
 		["Rainha Sem Hora", "Aproveite o voo. Na próxima época, tudo tem dentes. MUITOS dentes."],
 		["Tico", "Bzzt... Dentes? Ela está falando de DINOSSAUROS?!"]],
-		func() -> void: hud.avisa("Fim da segunda parte · continue explorando!", 6.0))
+		func() -> void:
+			_abre_portal_norte()
+			Som.toca("portal")
+			hud.avisa("Um novo portal se abriu na arena!", 5.0))
 
 
 func _atualiza_objetivo() -> void:
 	if fase >= LIVRE and Mundo.regiao == 0:
-		hud.muda_objetivo("Entre no portal do Círculo de Pedra" if fase < FIM else "")
+		hud.muda_objetivo("Entre no portal do Círculo de Pedra" if fase < FIM_VALE else "")
+		return
+	if fase >= FIM and Mundo.regiao == 1:
+		hud.muda_objetivo("Entre no portal da arena do Gigante" if fase < FIM_VALE else "")
 		return
 	match fase:
 		CHEGAR:
@@ -342,7 +605,15 @@ func _atualiza_objetivo() -> void:
 			hud.muda_objetivo("Voe até as ilhas e pegue as runas  (%d de 3)" % cacos)
 		GIGANTE:
 			hud.muda_objetivo("Voe sobre o abismo e vença o Gigante")
-		FIM:
+		CHEGAR_VALE:
+			hud.muda_objetivo("Fale com Kira no acampamento")
+		OVOS:
+			hud.muda_objetivo("Resgate os ovos dos ninhos  (%d de 3)" % cacos if cacos < 3 else "Leve os ovos para a Trovoada")
+		MURO:
+			hud.muda_objetivo("Monte na Trovoada e derrube a muralha")
+		REX:
+			hud.muda_objetivo("Atravesse a lava e enfrente o Rei Dentada")
+		FIM_VALE:
 			hud.muda_objetivo("")
 		CONHECER:
 			hud.muda_objetivo("Fale com a Vovó Odila na praça")
@@ -355,13 +626,18 @@ func _atualiza_objetivo() -> void:
 
 
 func _grava() -> void:
-	var mortas: int = 7 if Mundo.regiao == 0 else 15
+	var mortas: int = [7, 15, 63][Mundo.regiao]
 	for s in sombras:
-		if is_instance_valid(s) and s.viva() and not s is Gigante:
+		if is_instance_valid(s) and s.viva() and s.nome_chefe == "":
 			mortas &= ~(1 << s.indice)
 	Save.grava("fase", fase)
-	Save.grava("mortas" if Mundo.regiao == 0 else "mortas_norte", mortas)
+	Save.grava(["mortas", "mortas_norte", "mortas_vale"][Mundo.regiao], mortas)
 	Save.grava("runas", runas)
+	if Mundo.regiao == 2:
+		Save.grava("ovos", ovos)
+	elif fase < CHEGAR_VALE:
+		Save.grava("ovos", 0)
+		Save.grava("mortas_vale", 0)
 	Save.grava("regiao", Mundo.regiao)
 	if fase < CHEGAR:
 		Save.grava("mortas_norte", 0)
@@ -370,9 +646,23 @@ func _grava() -> void:
 ## Lugar para onde o mapa aponta.
 func meta() -> Vector3:
 	if fase >= LIVRE and Mundo.regiao == 0:
-		return mundo.portal.position if mundo.portal != null and fase < FIM else Vector3.INF
+		return mundo.portal("norte").position if mundo.portal("norte") != null and fase < FIM_VALE else Vector3.INF
+	if fase >= FIM and Mundo.regiao == 1:
+		return mundo.portal("vale").position if mundo.portal("vale") != null and fase < FIM_VALE else Vector3.INF
 	match fase:
-		CHEGAR:
+		OVOS:
+			if cacos >= 3:
+				return trovoada.position
+			var m := Vector3.INF
+			for n in _ovos_no:
+				if m == Vector3.INF or n.position.distance_to(heroi.global_position) < m.distance_to(heroi.global_position):
+					m = n.position
+			return m
+		MURO:
+			return trovoada.position if heroi.montaria == null else Vector3(0, 1, Vale.MURO_Z)
+		REX:
+			return Vector3(Mundo.CIRCULO.x, 3.0, Mundo.CIRCULO.y)
+		CHEGAR, CHEGAR_VALE:
 			return aldeoes[0].position
 		RUNAS:
 			var m := Vector3.INF
@@ -473,7 +763,7 @@ func _conversa_com(b: Boneco) -> void:
 			elif fase == GIGANTE:
 				_fala([[n, "O chão tremeu: ele acordou! Siga o caminho até o abismo e voe."], [n, "Se ele jogar gelo em você, levante o escudo. Minha avó fazia assim."]])
 			else:
-				_fala([[n, "Você derrubou o Gigante! Hoje tem festa, música e sopa quente. Seu lugar é na ponta da mesa."]])
+				_fala([[n, "Você derrubou o Gigante! Hoje tem festa, música e sopa quente. Seu lugar é na ponta da mesa."], [n, "Ah! Na arena dele nasceu outro anel de luz. Dele sai um calor... e uns rugidos."]])
 		"ulfo":
 			_fala([[n, "Sopa de peixe! Receita secreta: peixe. E sopa."], [n, "Meu barco veio parar no alto da montanha. Um dia eu descubro como descer."]],
 				func() -> void:
@@ -486,6 +776,41 @@ func _conversa_com(b: Boneco) -> void:
 				_fala([[n, "O Gigante virou um montão de gelo! Posso fazer sorvete?"]])
 			else:
 				_fala([[n, "Sabia que dá para voar e bater a espada no chão lá do alto? Aperte ATACAR voando!"], [n, "Quando eu crescer, vou voar também. E ter um dragão."]])
+		"kira":
+			if fase == CHEGAR_VALE:
+				_fala([[n, "Quieto! Você cheira a neve e a relógio. Então veio pelo anel de luz."],
+					[n, "Uma mulher sem hora pôs uma coleira no Rei Dentada, o nosso guardião. Agora ele destrói tudo."],
+					[n, "E as sombras dela vestiram pele de raptor e roubaram os três ovos da Trovoada, a tricerátops."],
+					[n, "O caminho para o Rei Dentada está fechado por uma muralha. Só a Trovoada tem força para derrubar."],
+					["Tico", "Então a gente salva os ovos, ela ajuda a gente! Siga as luzes douradas na selva."]],
+					func() -> void:
+						fase = OVOS
+						Som.toca("missao")
+						_atualiza_objetivo()
+						hud.avisa("Encontre os três ninhos na selva", 4.0)
+						_grava())
+			elif fase == OVOS:
+				_fala([[n, "Os ninhos ficam embaixo das luzes douradas. São dois raptores em cada um."], [n, "Eles pulam para morder! Levante o escudo na hora do bote, que eles ficam tontos."]])
+			elif fase == MURO:
+				_fala([[n, "Suba na Trovoada e vá pela trilha até a muralha. Ela sabe o que fazer."]])
+			elif fase == REX:
+				_fala([[n, "O Rei Dentada só corre reto. Meu pai dizia: não corra dele, corra para o lado."], [n, "Não machuque demais o coitado. Quebre a coleira, e ele volta a ser quem era."]])
+			else:
+				_fala([[n, "Ouviu esse rugido? É de alegria. O Rei Dentada voltou a cuidar do vale. Obrigada, de coração."]])
+		"grum":
+			_fala([[n, "Grum fazer comida! Hoje: fruta. Ontem: fruta. Grum não come amigo dinossauro."], [n, "Pega fruta. Fruta boa."]],
+				func() -> void:
+					if heroi.vida < Heroi.VIDA_MAX:
+						heroi.cura(10)
+						Som.toca("coracao")
+						hud.avisa("Grum dividiu as frutas: vida cheia!"))
+		"pipo":
+			if fase >= FIM_VALE:
+				_fala([[n, "Eu fiz carinho no nariz do Rei Dentada! Ele espirrou em mim. Foi o MELHOR dia!"]])
+			elif fase >= MURO:
+				_fala([[n, "Os filhotes já sabem correr! Dei nome: Faísca, Trovão e... Batata."]])
+			else:
+				_fala([[n, "Raptor é rápido, mas é bobo! Se ele pular e você sair do lado, ele fica parado olhando."], [n, "Um dia eu vou montar na Trovoada. Ela ainda não sabe disso."]])
 		"cora":
 			if fase >= LIVRE:
 				_fala([[n, "Eu vi daqui! Você pulou e BUM! O chão rachou todinho! Me ensina?"]])
@@ -512,7 +837,10 @@ func sombra_sumiu(s: Sombra) -> void:
 	if s is Gigante:
 		_venceu_gigante()
 		return
-	if Mundo.regiao == 1:
+	if s is Rex:
+		_venceu_rex()
+		return
+	if Mundo.regiao > 0:
 		_solta_coleta("coracao", s.global_position)
 		_grava()
 		return
@@ -620,6 +948,10 @@ func heroi_caiu() -> void:
 	var p := Vector3(0, 1.2, 11.0) if heroi.global_position.z < 5.0 else INICIO
 	if Mundo.regiao == 1:
 		p = INICIO_NORTE if heroi.global_position.z > 22.0 else (Mundo.no_chao(3, 20) if heroi.global_position.z > -40.0 else Mundo.no_chao(0, -45.5)) + Vector3(0, 0.3, 0)
+	elif Mundo.regiao == 2:
+		var z: float = heroi.global_position.z
+		p = INICIO_VALE if z > 24.0 else Mundo.no_chao(-3, 18) if z > Vale.MURO_Z else Mundo.no_chao(0, -36) if z > -46.0 else Mundo.no_chao(0, -53)
+		p.y += 0.3
 	elif heroi.global_position.z < -46.0:
 		p = Mundo.no_chao(4.0, -39.0) + Vector3(0, 0.2, 0)
 	heroi.renasce(p)
@@ -647,7 +979,7 @@ func _quadro(dt: float) -> void:
 			var d: Vector3 = heroi.global_position - b.global_position
 			if b == _falando_com:
 				a = "conversa"
-			elif b.quem == "cora" and d.length() < 11.0 and d.length() > 3.2:
+			elif b.quem in ["cora", "pipo"] and d.length() < 11.0 and d.length() > 3.2:
 				a = "acena"
 			if d.length() < 5.0:
 				giro = atan2(-d.x, -d.z)
@@ -664,7 +996,7 @@ func _quadro(dt: float) -> void:
 	perto_de = null
 	if estado == "jogo" and heroi.vida > 0:
 		for b in aldeoes:
-			if heroi.global_position.distance_to(b.global_position) < 3.0:
+			if heroi.montaria == null and heroi.global_position.distance_to(b.global_position) < 3.0:
 				perto_de = b
 		if perto_de != null and Controle.usou("falar"):
 			_conversa_com(perto_de as Boneco)
@@ -681,10 +1013,14 @@ func _quadro(dt: float) -> void:
 		var luta_chefe: bool = is_instance_valid(chefe) and chefe.alerta()
 		if luta_chefe:
 			Som.lugar("musica_neve", "musica_chefe")
-	if mundo.portal != null and estado == "jogo" and heroi.livre and heroi.vida > 0:
-		var dp: Vector3 = heroi.global_position - mundo.portal.position
-		if Vector2(dp.x, dp.z).length() < 1.1 and absf(dp.y) < 2.4:
-			viaja("volta" if Mundo.regiao == 1 else "norte", true)
+	elif Mundo.regiao == 2:
+		_vale(dt)
+		if chefe.alerta():
+			Som.lugar("musica_vale", "musica_rex")
+	if estado == "jogo" and heroi.livre and heroi.vida > 0 and heroi.montaria == null:
+		var ir: String = mundo.portal_em(heroi.global_position)
+		if ir != "":
+			viaja(ir, true)
 	Som.tensao_alvo = 1.0 if briga else 0.0
 	if fase == FECHAR and Vector2(heroi.global_position.x, heroi.global_position.z).distance_to(Mundo.CIRCULO) < 9.0:
 		_dica_golpe -= dt
