@@ -68,7 +68,9 @@ var j: Dictionary = {}     # articulações
 var espada: Node3D
 var escudo_luz: MeshInstance3D
 var _asas: Array[Node3D] = []
+var _pontas: Array[Node3D] = []
 var _asa_abre: float = 0.0
+var _bate: float = 0.0 # onde está a batida das asas
 var _pose: Dictionary = {} # ângulos atuais
 var _panos: Array[Array] = []
 var _olhos: Node3D
@@ -384,19 +386,8 @@ func _equipa() -> void:
 	espada.rotation_degrees.x = -90.0 # com o braço para baixo, a lâmina aponta para a frente
 	(j["maoD"] as Node3D).add_child(espada)
 	var det: Color = visual["detalhe"]
-	for sx: float in [-1.0, 1.0]: # Asas do Vento: penas de luz, só aparecem voando
-		var asa := Node3D.new()
-		asa.position = Vector3(sx * 0.08, 0.36, 0.2)
-		(j["tronco"] as Node3D).add_child(asa)
-		for i in 5:
-			var g := Forma.new()
-			g.bola(0.5, Vector3(0, 0.5, 0), Color.WHITE, Vector3(0.24, 1.0, 0.05))
-			var m: MeshInstance3D = g.no(asa, false)
-			m.material_override = Mundo.luz(Color(0.35, 0.85, 1.0).lerp(Color(0.7, 0.55, 1.0), i / 4.0), 1.0, 0.55)
-			m.rotation_degrees = Vector3(6.0 * i, 0, -sx * (38.0 + i * 24.0))
-			m.scale = Vector3.ONE * (1.25 - i * 0.15)
-		asa.visible = false
-		_asas.append(asa)
+	for sx: float in [-1.0, 1.0]: # Asas do Vento: asas de anjo em duas partes, só aparecem voando
+		_faz_asa(sx)
 	if quem == "nara": # meia-capa: do ombro esquerdo até o meio das costas
 		_pano(Vector3(-0.07, 0.44, 0.17), 0.4, 0.21, 3, det, Vector3(0, -10, 0))
 		_pano(Vector3(-0.27, 0.45, 0.02), 0.24, 0.17, 2, det.darkened(0.1), Vector3(0, -78, 0))
@@ -430,6 +421,47 @@ func _equipa() -> void:
 		var e: MeshInstance3D = f.no(j["anteE"])
 		e.position = Vector3(-0.09, -0.15, 0)
 		e.rotation_degrees = Vector3(0, 90, 0)
+
+
+## Asa de anjo: braço com penas curtas em camadas e a ponta com as penas compridas em leque.
+func _faz_asa(sx: float) -> void:
+	var asa := Node3D.new()
+	asa.position = Vector3(sx * 0.09, 0.37, 0.19)
+	(j["tronco"] as Node3D).add_child(asa)
+	var ponta := Node3D.new()
+	ponta.position = Vector3(sx * 0.62, 0.3, 0.05)
+	asa.add_child(ponta)
+	var branco := Color(1.0, 0.99, 0.96)
+	var f := Forma.new()
+	f.osso(Vector3.ZERO, Vector3(sx * 0.3, 0.2, 0.02), 0.06, 0.07, branco)
+	f.osso(Vector3(sx * 0.3, 0.2, 0.02), Vector3(sx * 0.62, 0.3, 0.05), 0.07, 0.06, branco)
+	for camada in 3: # de trás para a frente: compridas, médias e penugem
+		var n: int = [7, 7, 8][camada]
+		for i in n:
+			var u: float = (i + 0.4) / n
+			var p := Vector3(sx * 0.62 * u, 0.06 + 0.25 * sin(u * 1.7), 0.07 - camada * 0.022)
+			_pena(f, p, sx * lerpf(4.0, 24.0, u), [lerpf(0.5, 0.74, u), lerpf(0.3, 0.46, u), 0.2][camada], [0.075, 0.07, 0.06][camada], branco.lerp(Color(0.74, 0.84, 1.0), [0.4, 0.16, 0.0][camada]))
+	f.no(asa)
+	f = Forma.new()
+	f.osso(Vector3.ZERO, Vector3(sx * 0.3, 0.02, 0.02), 0.06, 0.035, branco)
+	for camada in 3:
+		var n: int = [8, 7, 6][camada]
+		for i in n:
+			var u: float = i / float(n - 1)
+			var p := Vector3(sx * 0.32 * u, 0.02 - 0.02 * u, 0.02 - camada * 0.022)
+			_pena(f, p, sx * lerpf(26.0, 82.0, u), [lerpf(0.78, 1.0, sin(u * 2.4)), lerpf(0.46, 0.55, u), 0.22][camada], [0.075, 0.068, 0.055][camada], branco.lerp(Color(0.72, 0.83, 1.0), [0.45, 0.18, 0.0][camada]))
+	f.no(ponta)
+	for m in asa.find_children("*", "MeshInstance3D", true, false):
+		_malhas.erase(m as MeshInstance3D)
+	asa.visible = false
+	_asas.append(asa)
+	_pontas.append(ponta)
+
+
+## Pena achatada que nasce em `p` e aponta para baixo, aberta `giro` graus para fora.
+static func _pena(f: Forma, p: Vector3, giro: float, comp: float, larg: float, cor: Color) -> void:
+	var d := Vector3(sin(deg_to_rad(giro)), -cos(deg_to_rad(giro)), 0.0)
+	f.bola(0.5, p + d * comp * 0.5, cor, Vector3(larg * 2.0, comp, 0.028), Vector3(0, 0, giro))
 
 
 static func faz_espada() -> Node3D:
@@ -738,10 +770,16 @@ func transparency_perto(dist: float) -> void:
 	giro.visible = dist > 1.25
 
 
-func asas(dt: float, voando: bool) -> void:
-	_asa_abre = move_toward(_asa_abre, 1.0 if voando else 0.0, dt * 6.0)
+## Abre, bate forte quando sobe e plana quando desce.
+func asas(dt: float, voando: bool, subindo: bool = false) -> void:
+	_asa_abre = move_toward(_asa_abre, 1.0 if voando else 0.0, dt * (3.6 if voando else 3.0))
+	_bate += dt * (11.5 if subindo else 4.5)
+	var forca: float = 1.0 if subindo else 0.3
+	var k: float = _asa_abre * _asa_abre * (3.0 - 2.0 * _asa_abre)
 	for i in _asas.size():
 		var sx: float = -1.0 if i == 0 else 1.0
 		_asas[i].visible = _asa_abre > 0.02
-		_asas[i].scale = Vector3.ONE * maxf(0.01, _asa_abre)
-		_asas[i].rotation.y = sx * (0.35 + 0.45 * sin(_tempo * 9.0))
+		_asas[i].scale = Vector3.ONE * lerpf(0.25, 1.12, k)
+		# fechada: dobrada nas costas; aberta: esticada para os lados
+		_asas[i].rotation = Vector3(0.12, -sx * lerpf(1.25, 0.28 + 0.16 * forca * cos(_bate), k), sx * lerpf(-0.5, 0.2 + 0.5 * forca * sin(_bate), k))
+		_pontas[i].rotation = Vector3(0, -sx * lerpf(1.3, 0.1, k), sx * lerpf(-1.4, 0.05 + 0.5 * forca * sin(_bate - 0.9), k))

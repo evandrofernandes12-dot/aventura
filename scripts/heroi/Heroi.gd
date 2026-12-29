@@ -68,7 +68,7 @@ func _ready() -> void:
 	boneco.pisou.connect(func() -> void:
 		if acao == "":
 			_passo_vez = 1 - _passo_vez
-			Som.toca("passo%d" % (_passo_vez + 1), -9.0))
+			jogo.pegadas.pisa(global_position, boneco.rotation.y, _passo_vez * 2.0 - 1.0, 0.62))
 
 
 func frente() -> Vector3:
@@ -196,7 +196,9 @@ func _physics_process(dt: float) -> void:
 	var pose: String = acao if acao != "" else gesto
 	if pose == "" and _voo != null and _voo_volta:
 		pose = "espera"
-	boneco.asas(dt, acao == "voa")
+	boneco.asas(dt, acao == "voa", Controle.segurando("pular"))
+	if acao == "voa" and fmod(folego, 0.34) < dt:
+		Efeito.pena(jogo, global_position + Vector3(randf_range(-0.8, 0.8), 1.2, 0) - frente() * 0.3)
 	boneco.anima(dt, vel if acao in ["", "voa"] else 0.0, is_on_floor(), velocity.y, pose, tempo / dur, defende)
 
 

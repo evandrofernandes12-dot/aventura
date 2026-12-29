@@ -161,6 +161,15 @@ func _ready() -> void:
 		volta = volta or s.vida < 9
 	Controle.solta("escudo")
 	ok("escudo devolve o gelo", volta, s.vida)
+	h.vida = Heroi.VIDA_MAX
+	h.global_position = Mundo.no_chao(9, 20) + Vector3(0, 0.2, 0)
+	await quadros(20)
+	var marcas: int = j.pegadas._n
+	j.camera.giro = 0.0
+	Controle.mover_toque = Vector2(0, -1)
+	await quadros(60)
+	Controle.mover_toque = Vector2.ZERO
+	ok("andar na neve deixa pegadas", Pegadas.chao(h.global_position) == "neve" and j.pegadas._n - marcas >= 4 and j.pegadas._idade.count(Pegadas.DURA) < Pegadas.QUANTAS, j.pegadas._n - marcas)
 	# ---- Vale
 	j.queue_free()
 	await quadros(3)
@@ -190,6 +199,14 @@ func _ready() -> void:
 	await quadros(40)
 	ok("investida derruba a muralha", j._muro == null and j.fase == Jogo.REX)
 	Controle.mover_toque = Vector2.ZERO
+	var rex := j.chefe as Rex
+	ok("Rei Dentada começa acorrentado", j.estado == "cena" and rex.preso and rex.correntes.inteiras() == 4)
+	rex.set_physics_process(true)
+	await quadros(195)
+	ok("correntes arrebentam uma de cada vez", j.camera.solta and rex.correntes.inteiras() == 3, rex.correntes.inteiras())
+	await quadros(465)
+	ok("cena do Rei Dentada devolve o jogo", j.estado == "conversa" and rex.estado == "espera" and not j.camera.solta and is_equal_approx(j.camera.fov, 62.0), rex.estado)
+	rex.set_physics_process(false)
 	for i in 12:
 		j.hud.avanca()
 		await quadros(12)
@@ -276,7 +293,15 @@ func _ready() -> void:
 			await quadros(50)
 			giros += 1
 		ok("espelho %d leva a luz adiante" % (i + 1), j.imperio.acesos == i + 1 and giros == [3, 5, 2][i], giros)
-	ok("a luz abriu o templo", not j.imperio.fechada() and j.fase == Jogo.TEMPLO)
+	ok("a luz abriu o templo", not j.imperio.fechada() and j.fase == Jogo.TEMPLO and j.estado == "cena")
+	await quadros(30)
+	j.cena.pula()
+	await quadros(5)
+	ok("cena não pula antes da hora", j.cena != null)
+	await quadros(60)
+	j.cena.pula()
+	await quadros(40)
+	ok("pular a cena deixa a Naja no lugar", j.estado == "conversa" and (j.chefe as Naja).estado == "espera" and not j.camera.solta)
 	for i in 12:
 		j.hud.avanca()
 		await quadros(14)

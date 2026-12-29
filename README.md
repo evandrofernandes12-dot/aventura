@@ -35,6 +35,8 @@ quebrada pelo próprio tempo e o besouro Tico, precisa fechá-las uma a uma.
 - `testes/roda.sh`: mede cada movimento e faz um robô jogar do começo ao fim. Se falhar, nada é publicado.
 - Todo envio ao ramo `main` testa e publica (`.github/workflows/publicar.yml`).
 - Atalhos: `?ir=vila|campo|circulo|norte|runas|gigante|vale|ovos|muro|rex|deserto|espelhos|templo|futuro|ilhas|guardiao` no link, ou `godot -- ir=campo heroi=teo foto=/tmp/a.png`.
+- Cenas de cinema: `scripts/nucleo/Cena.gd` (planos de câmera e momentos). Para rever: `?ir=muro&cena=rex` ou `?ir=espelhos&cena=naja`.
+- Capa do link e tela de carregamento: `ferramentas/capa.jpg`, `ferramentas/fundo.jpg` e `versionar_web.sh`.
 - Não mudar `config/custom_user_dir_name` nem o arquivo de `Save.gd`: o progresso dos jogadores fica ali.
 
 ## Créditos

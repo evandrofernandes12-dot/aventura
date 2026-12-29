@@ -3,8 +3,11 @@ extends Sombra
 ## Rei Dentada, o T-Rex enfeitiçado. Quando corre, saia da frente: ele bate nas pedras e fica tonto.
 ## No fim a coleira da Rainha quebra e ele volta a ser manso.
 
+const PARADO: Array[String] = ["preso", "puxa", "ruge", "espera"] # antes da luta
 const PELE := Color(0.62, 0.24, 0.2)
 var manso: bool = false
+var preso: bool = false # acorrentado até a muralha cair
+var correntes: Correntes
 var _boca := Node3D.new()
 var _rabo: Array[Node3D] = []
 var _coleira: MeshInstance3D
@@ -18,7 +21,7 @@ func _ready() -> void:
 	vida_max = vida
 	nome_chefe = "REI DENTADA"
 	casa = global_position
-	estado = "dorme" if not manso else "morre"
+	estado = "morre" if manso else "preso" if preso else "espera"
 	t = 9.0 if manso else 0.0
 	add_child(_corpo)
 	var claro := Color(0.95, 0.78, 0.55)
@@ -101,10 +104,38 @@ func _ready() -> void:
 		_malhas.append(m as MeshInstance3D)
 	if _branco == null:
 		_branco = Mundo.luz(Color(1, 0.9, 1), 1.0, 0.8)
+	if preso:
+		correntes = Correntes.new()
+		add_child(correntes)
+		var onde: Array[Vector3] = []
+		for q: Vector3 in [Vector3(-6.4, 4.4, 1.6), Vector3(6.4, 4.4, 1.6), Vector3(-4.6, 0.9, 4.4), Vector3(4.6, 0.9, 4.4)]: # duas na coleira, duas nas patas
+			onde.append(Mundo.no_chao(global_position.x + q.x, global_position.z + q.z) + Vector3(0, q.y, 0))
+		correntes.monta(onde, _onde_prende)
+
+
+func _onde_prende(i: int) -> Vector3:
+	if i < 2:
+		return _corpo.to_global(Vector3(0.62 if i == 0 else -0.62, 3.6, -1.5))
+	return _pe[1 if i == 2 else 0].to_global(Vector3(0.1 if i == 2 else -0.1, -2.25, -0.1))
+
+
+func arrebenta(i: int) -> void:
+	if is_instance_valid(correntes):
+		correntes.arrebenta(i, jogo)
+		jogo.camera.treme(0.7)
+
+
+## Fim da cena: solto, de pé, esperando na arena.
+func solta() -> void:
+	for i in 4:
+		arrebenta(i)
+	jogo.camera._treme = 0.0
+	preso = false
+	_muda("espera")
 
 
 func alerta() -> bool:
-	return viva() and estado != "dorme"
+	return viva() and estado not in PARADO
 
 
 func aberto() -> bool:
@@ -128,7 +159,7 @@ func _physics_process(dt: float) -> void:
 	var rv: float = _raiva()
 	var alvo := Vector3.ZERO
 	match estado:
-		"dorme":
+		"espera":
 			if pode and jogo.fase == Jogo.REX:
 				_muda("acorda")
 				Som.toca("rex", 2.0)
@@ -269,15 +300,38 @@ func _anima(dt: float) -> void:
 	var rabo: float = 0.16 * sin(tempo * 1.6) + 0.1 * s
 	var rapido: float = 9.0
 	match estado:
-		"dorme":
-			y = -1.55
+		"preso":
+			y = -1.4 + 0.05 * sin(tempo * 1.6)
 			inc = -0.1
-			cx = -0.55
-			boca = 0.03
-			olho = 0.06
+			cx = -0.5
+			cy = 0.0
+			boca = 0.05
+			olho = 0.12
+		"puxa": # joga o corpo para os lados e para trás, brigando com as correntes
+			var k: float = smoothstep(0.0, 0.8, t)
+			y = -1.4 * (1.0 - k) - 0.35 * k * maxf(0.0, sin(t * 4.2))
+			inc = 0.24 * k * sin(t * 4.2)
+			_corpo.rotation.z = 0.13 * k * sin(t * 2.6)
+			_corpo.position.x = 0.35 * k * sin(t * 2.6)
+			cy = 0.6 * k * sin(t * 3.4)
+			cx = 0.12 * sin(t * 5.0)
+			boca = 0.35 + 0.35 * absf(sin(t * 2.1))
+			olho = 1.5
+			rabo = 0.5 * sin(t * 5.0)
+			_pe[0].position.z = 0.3 - 0.3 * k * maxf(0.0, sin(t * 2.6))
+			_pe[1].position.z = 0.3 - 0.3 * k * maxf(0.0, -sin(t * 2.6))
+			rapido = 12.0
+		"ruge":
+			var k: float = smoothstep(0.0, 0.45, t)
+			inc = 0.34 - 0.62 * k + 0.02 * sin(t * 50.0)
+			cx = 0.35 - 0.1 * k + 0.05 * sin(t * 44.0)
+			cy = 0.16 * sin(t * 2.4)
+			boca = 1.05 * smoothstep(0.1, 0.4, t) * (1.0 - smoothstep(2.4, 2.8, t))
+			olho = 1.7
+			rapido = 12.0
 		"acorda":
 			var k: float = smoothstep(0.1, 0.7, t)
-			y = lerpf(-1.55, 0.0, k)
+			y = -0.3 * sin(k * PI)
 			inc = 0.3 * k
 			cx = 0.3 * k
 			boca = 0.85 * smoothstep(0.5, 0.8, t)
@@ -323,6 +377,9 @@ func _anima(dt: float) -> void:
 			olho = 1.0 if manso else 0.1
 			rabo = 0.3 * sin(tempo * 2.4) if manso else 0.0
 	var a: float = 1.0 - exp(-rapido * dt)
+	if estado != "puxa":
+		_corpo.rotation.z = lerpf(_corpo.rotation.z, 0.0, a)
+		_corpo.position.x = lerpf(_corpo.position.x, 0.0, a)
 	_corpo.rotation.x = lerpf(_corpo.rotation.x, inc, a)
 	_corpo.position.y = lerpf(_corpo.position.y, y, a)
 	_cab.rotation.x = lerpf(_cab.rotation.x, cx - inc * 0.6, a)
@@ -339,7 +396,7 @@ func _anima(dt: float) -> void:
 
 
 func apanha(dano: int, _empurra: Vector3) -> void:
-	if not viva() or estado in ["dorme", "acorda"]:
+	if not viva() or estado in PARADO or estado == "acorda":
 		return
 	var antes: int = vida
 	vida = maxi(0, vida - (dano * 2 if aberto() else 1))

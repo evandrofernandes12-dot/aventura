@@ -306,7 +306,8 @@ func _guardiao() -> void:
 		if p.z < -35.0 and absf(p.x) < 1.9:
 			_anda(Vector3(0, 0, p.z - 4.0))
 		elif _ilha() == 4:
-			_anda(Vector3(3.2, 0, -31) if p.z > -30.0 and p.x > 2.0 else Vector3(3.4, 0, -26) if p.z > -30.0 else Vector3(0, 0, -36))
+			var sx: float = 1.0 if p.x >= 0.0 else -1.0 # contorna o núcleo pelo lado em que já está
+			_anda(Vector3(3.2 * sx, 0, -31) if p.z > -30.0 and absf(p.x) > 2.0 else Vector3(3.4 * sx, 0, -26) if p.z > -30.0 else Vector3(0, 0, -36))
 		else:
 			_viaja_ilha(4)
 		return
@@ -326,7 +327,7 @@ func _guardiao() -> void:
 			_clica("escudo")
 			return
 	match g.estado:
-		"dorme":
+		"dorme", "espera":
 			_anda(g.global_position)
 		"tonta", "preso":
 			if d > 2.9:
@@ -398,7 +399,7 @@ func _naja() -> void:
 	if Vector2(p.x, p.z).distance_to(Mundo.CIRCULO) > 11.0: # não encosta na beirada
 		volta += (Vector3(Mundo.CIRCULO.x, 0, Mundo.CIRCULO.y) - p) * 0.4
 	match n.estado:
-		"dorme":
+		"dorme", "espera":
 			_anda(n.global_position)
 		"tonta":
 			if d > 2.6:
@@ -481,7 +482,7 @@ func _rex() -> void:
 			_pausa = 0.5
 			return
 	match r.estado:
-		"dorme":
+		"dorme", "espera":
 			_anda(r.global_position)
 		"tonta":
 			if d > 3.2:

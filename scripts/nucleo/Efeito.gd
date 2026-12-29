@@ -35,9 +35,9 @@ static func _particulas(pai: Node, pos: Vector3, n: int, tam: float, mat: Materi
 static func poeira(pai: Node, pos: Vector3, n: int, forca: float) -> void:
 	if not _guardado.has("po"):
 		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.8, 0.7, 0.56)
 		m.roughness = 1.0
 		_guardado["po"] = m
+	(_guardado["po"] as StandardMaterial3D).albedo_color = [Color(0.8, 0.7, 0.56), Color(0.93, 0.96, 1.0), Color(0.66, 0.54, 0.42), Color(0.95, 0.78, 0.52), Color(0.85, 0.82, 0.95)][Mundo.regiao]
 	var p := _particulas(pai, pos + Vector3(0, 0.1, 0), n, 0.13, _guardado["po"], 0.55)
 	p.spread = 80.0
 	p.initial_velocity_min = forca
@@ -51,6 +51,52 @@ static func faisca(pai: Node, pos: Vector3, cor: Color, n: int) -> void:
 	p.initial_velocity_min = 2.5
 	p.initial_velocity_max = 6.0
 	p.gravity = Vector3(0, -9, 0)
+
+
+## Coisinhas que sobem quando o pé pisa: neve, areia ou folhas.
+static func solta(pai: Node, pos: Vector3, tipo: String, n: int) -> void:
+	if not _guardado.has(tipo):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = {"neve": Color(0.95, 0.97, 1.0), "areia": Color(0.95, 0.78, 0.52), "agua": Color(0.8, 0.95, 1.0)}.get(tipo, Color.WHITE)
+		m.roughness = 1.0
+		_guardado[tipo] = m
+	if tipo == "folha":
+		(_guardado[tipo] as StandardMaterial3D).albedo_color = Color(0.25, 0.7, 0.75) if Mundo.regiao == 4 else Color(0.5, 0.72, 0.2)
+	var p := _particulas(pai, pos + Vector3(0, 0.08, 0), n, 0.045 if tipo != "folha" else 0.04, _guardado[tipo], 0.5)
+	p.spread = 55.0
+	p.initial_velocity_min = 0.8
+	p.initial_velocity_max = 1.9
+	p.gravity = Vector3(0, -6.0 if tipo != "folha" else -3.5, 0)
+
+
+## Respiração que vira fumacinha no frio.
+static func bafo(pai: Node, pos: Vector3, frente: Vector3) -> void:
+	if not _guardado.has("bafo"):
+		_guardado["bafo"] = Mundo.luz(Color(0.85, 0.93, 1.0), 0.35, 0.22)
+	var p := _particulas(pai, pos, 5, 0.07, _guardado["bafo"], 0.9)
+	p.explosiveness = 0.6
+	p.direction = frente + Vector3(0, 0.25, 0)
+	p.spread = 14.0
+	p.initial_velocity_min = 0.35
+	p.initial_velocity_max = 0.7
+	p.gravity = Vector3(0, 0.25, 0)
+
+
+## Penas brancas que se soltam das asas e descem devagar.
+static func pena(pai: Node, pos: Vector3) -> void:
+	if not _guardado.has("pena"):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(1, 1, 1)
+		m.emission_enabled = true
+		m.emission = Color(0.45, 0.5, 0.62)
+		_guardado["pena"] = m
+	var p := _particulas(pai, pos, 1, 0.06, _guardado["pena"], 1.5)
+	(p.mesh as SphereMesh).height = 0.02
+	p.spread = 70.0
+	p.initial_velocity_min = 0.4
+	p.initial_velocity_max = 1.0
+	p.angular_velocity_max = 200.0
+	p.gravity = Vector3(0, -0.9, 0)
 
 
 static func _some(n: MeshInstance3D, m: StandardMaterial3D, espera: float, dur: float) -> void:

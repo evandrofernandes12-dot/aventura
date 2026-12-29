@@ -25,7 +25,7 @@ func _ready() -> void:
 	casa = global_position
 	_base = casa
 	_cabeca = casa - Vector3(0, 3, 0)
-	estado = "dorme"
+	estado = "dorme" if jogo.fase < Jogo.TEMPLO else "espera"
 	add_child(_corpo)
 	_corpo.top_level = true
 	_corpo.global_transform = Transform3D.IDENTITY
@@ -87,7 +87,7 @@ func _ready() -> void:
 
 
 func alerta() -> bool:
-	return viva() and estado != "dorme"
+	return viva() and estado not in ["dorme", "nasce", "espera"]
 
 
 func aberto() -> bool:
@@ -113,6 +113,22 @@ func _physics_process(dt: float) -> void:
 				_muda("acorda")
 				Som.toca("quebra", 0.0, 0.6)
 				jogo.hud.avisa("NAJA DO SOL PARADO", 2.6)
+		"espera": # já saiu da areia e vigia a entrada
+			if pode and jogo.fase == Jogo.TEMPLO:
+				_muda("ergue")
+				t = -0.9
+				Som.toca("naja", 1.0)
+				jogo.camera.treme(0.3)
+				jogo.hud.avisa("NAJA DO SOL PARADO", 2.4)
+		"nasce":
+			if t < 1.1:
+				_treme_areia(dt)
+			elif not _acertou:
+				_acertou = true
+				_brota()
+				Efeito.poeira(jogo, _chao(_base) + Vector3(0, 1.5, 0), 26, 5.0)
+			if t > 4.6:
+				_muda("espera")
 		"acorda":
 			_treme_areia(dt)
 			if t > 1.1 and not _acertou:
@@ -260,6 +276,17 @@ func _anima(dt: float) -> void:
 			fora = 0.0
 			quer = _base - Vector3(0, 3.0, 0)
 			rapido = 7.0
+		"nasce": # sobe reta, dá o bote no ar e abre o capuz
+			fora = 1.0 if t > 1.1 else 0.0
+			quer = _base - Vector3(0, 3, 0)
+			if t > 2.3:
+				quer = _base + Vector3(0, 3.9, 0) + fr * 1.9 + lado * sin(t * 2.2) * 0.4
+			elif t > 1.1:
+				quer = _base + Vector3(0, 6.0, 0) - fr * 0.6
+			boca = 0.95 if t > 1.9 and t < 3.9 else 0.3
+			olho = 1.5
+			inc = 0.3 if t < 2.3 else -0.12
+			rapido = 5.5
 		"acorda":
 			fora = 1.0 if t > 1.1 else 0.0
 			quer = _base + Vector3(0, 5.0, 0) if t > 1.1 else _base - Vector3(0, 3, 0)
@@ -319,7 +346,7 @@ func _anima(dt: float) -> void:
 
 
 func apanha(dano: int, _empurra: Vector3) -> void:
-	if not viva() or estado in ["dorme", "acorda", "nada", "aviso", "mergulha"]:
+	if not viva() or estado in ["dorme", "nasce", "espera", "acorda", "nada", "aviso", "mergulha"]:
 		return
 	var antes: int = vida
 	vida = maxi(0, vida - (dano * 2 if aberto() else 1))

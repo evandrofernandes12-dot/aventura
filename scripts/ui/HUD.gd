@@ -17,6 +17,12 @@ var _fala_n: int = 0
 var _letras: float = 0.0
 var _depois: Callable
 var _trava: float = 0.0
+# cinema
+var preto: float = 1.0 # a tela nasce preta e clareia
+var preto_alvo: float = 0.0
+var titulo: String = ""
+var _titulo_t: float = 0.0
+var _faixa: float = 0.0
 
 
 static func fonte() -> Font:
@@ -87,6 +93,9 @@ func avanca() -> void:
 
 
 func _process(dt: float) -> void:
+	preto = move_toward(preto, preto_alvo, dt * 3.0)
+	_faixa = move_toward(_faixa, 1.0 if jogo.estado == "cena" else 0.0, dt * 3.0)
+	_titulo_t = _titulo_t + dt if titulo != "" else 0.0
 	_obj_t = move_toward(_obj_t, 0.0, dt * 0.8)
 	_dano = move_toward(_dano, 0.0, dt * 2.2)
 	_aviso_t = maxf(0.0, _aviso_t - dt)
@@ -132,6 +141,35 @@ func _draw() -> void:
 		escreve(self, size * 0.5 - Vector2(0, 34), "Vire o aparelho", 64, OURO, 0.5)
 		escreve(self, size * 0.5 + Vector2(0, 44), "O jogo é com a tela deitada", 40, Color.WHITE, 0.5)
 		return
+	if jogo.estado != "cena":
+		_jogando()
+	if _faixa > 0.0:
+		_cinema()
+	if preto > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.02, 0.07, preto))
+
+
+## Onde fica o botão de pular a cena.
+func area_pular() -> Rect2:
+	return Rect2(size.x - 262, size.y - 78, 222, 56)
+
+
+func _cinema() -> void:
+	var a: float = size.y * 0.115 * smoothstep(0.0, 1.0, _faixa)
+	draw_rect(Rect2(0, 0, size.x, a), Color.BLACK)
+	draw_rect(Rect2(0, size.y - a, size.x, a + 1), Color.BLACK)
+	if titulo != "":
+		var k: float = smoothstep(0.0, 0.35, _titulo_t)
+		var y: float = size.y * 0.74
+		escreve(self, Vector2(size.x * 0.5, y), titulo, int(lerpf(96.0, 72.0, k)), Color(1.0, 0.86, 0.5, k), 0.5, 18)
+		draw_line(Vector2(size.x * 0.5 - 300 * k, y + 52), Vector2(size.x * 0.5 + 300 * k, y + 52), Color(OURO, k), 4.0)
+	if jogo.cena != null and jogo.cena.pode_pular():
+		var r: Rect2 = area_pular()
+		_caixa(r, Color(TINTA, 0.8), Color(1, 1, 1, 0.4), 26)
+		escreve(self, r.get_center(), "PULAR CENA", 25, Color(1, 1, 1, 0.85), 0.5, 0)
+
+
+func _jogando() -> void:
 	if jogo.estado == "menu":
 		return
 	if _dano > 0.0:

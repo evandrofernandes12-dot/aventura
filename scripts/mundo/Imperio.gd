@@ -8,6 +8,7 @@ var espelhos: Array[Espelho] = []
 var bolas: Array[BolaPedra] = []
 var _raios: Array[MeshInstance3D] = []
 var _porta: Node3D
+var _sem_porta: bool = false # a porta desceu: o último raio não tem mais onde bater
 var _dica: float = 0.0
 var _po: CPUParticles3D
 
@@ -49,6 +50,7 @@ func monta(mortas: int) -> void:
 		mi.visible = false
 		add_child(mi)
 		_raios.append(mi)
+	_sem_porta = jogo.fase >= Jogo.TEMPLO
 	if jogo.fase < Jogo.TEMPLO:
 		_ergue_porta()
 	for i in Deserto.PISTAS.size():
@@ -156,7 +158,7 @@ func _luz_do_sol() -> void:
 	var ligada: bool = jogo.fase >= Jogo.ESPELHOS
 	var pulsa: float = 1.0 + 0.12 * sin(Time.get_ticks_msec() * 0.006)
 	for i in _raios.size():
-		_raios[i].visible = ligada and i <= acesos + 1 and i < 4
+		_raios[i].visible = ligada and i <= acesos + 1 and i < 4 and not (i == 3 and _sem_porta)
 		if not _raios[i].visible:
 			continue
 		var a: Vector3 = Deserto.ponto(i)
@@ -188,16 +190,49 @@ func _abre_porta() -> void:
 	jogo.fase = Jogo.TEMPLO
 	jogo._atualiza_objetivo()
 	jogo._grava()
-	Som.toca("quebra", 2.0, 0.6)
-	jogo.camera.treme(0.7)
-	Efeito.poeira(jogo, Vector3(0, 1.4, Deserto.PORTA_Z + 1.5), 26, 3.6)
 	var p: Node3D = _porta
 	_porta = null
-	var t: Tween = create_tween()
-	t.tween_property(p, "position:y", -9.0, 2.2).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
-	t.tween_callback(p.queue_free)
-	jogo._fala([["Tico", "A luz bateu na porta... e ela está descendo! Que barulhão!"],
-		["Tico", "Cuidado na avenida: bolas de pedra rolam de um lado para o outro. Espere passar e corra!"],
-		["Tico", "No fim mora uma Naja gigante. Se ela te encarar, levante o ESCUDO e devolva o olhar!"]])
-
-
+	var n := jogo.chefe as Naja
+	var z: float = Deserto.PORTA_Z
+	var e: Vector3 = Deserto.ponto(3)
+	var o: Vector3 = n.global_position
+	Cena.roda(jogo, [
+		{"dur": 2.4, "de": e + Vector3(-3.0, 0.8, 5.0), "ate": e + Vector3(3.0, 0.4, 2.0), "olha": e + Vector3(4.0, 0, -3.0), "olha2": Vector3(0, 5.0, z), "fov": 58.0},
+		{"dur": 3.6, "de": Vector3(3.4, 2.3, z + 15.5), "ate": Vector3(0.6, 2.7, z + 10.0), "olha": Vector3(0, 5.2, z), "olha2": Vector3(0, 4.0, z), "fov": 56.0},
+		{"dur": 2.0, "de": o + Vector3(-3.6, 2.2, 8.4), "ate": o + Vector3(-2.6, 1.5, 7.6), "olha": o + Vector3(0, 0.6, 0), "olha2": o + Vector3(0, 2.6, 0), "fov": 54.0},
+		{"dur": 3.7, "de": o + Vector3(2.4, 1.0, 9.8), "ate": o + Vector3(0.7, 1.7, 8.8), "olha": o + Vector3(0, 3.4, 0), "olha2": o + Vector3(0, 3.5, 0), "fov": 56.0},
+	], [
+		[0.5, func() -> void:
+			Som.toca("sol", 0.0, 0.8)
+			Efeito.faisca(jogo, Deserto.ponto(4), Color(1.0, 0.85, 0.4), 40)],
+		[1.6, func() -> void:
+			Som.toca("quebra", -4.0, 0.5)
+			jogo.camera.treme(0.4)],
+		[2.6, func() -> void:
+			Som.toca("quebra", 2.0, 0.6)
+			jogo.camera.treme(0.9)
+			for k in 5:
+				Efeito.poeira(jogo, Vector3(-4.0 + k * 2.0, 1.3, z + 1.2), 12, 2.6)
+			var t: Tween = create_tween()
+			t.tween_property(p, "position:y", -9.0, 2.8).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)],
+		[3.4, func() -> void:
+			_sem_porta = true
+			Som.toca("gira", 0.0, 0.5)
+			jogo.camera.treme(0.7)],
+		[4.3, func() -> void:
+			Som.toca("quebra", -1.0, 0.5)
+			jogo.camera.treme(0.8)
+			Efeito.poeira(jogo, Vector3(0, 1.3, z + 1.2), 26, 3.6)],
+		[6.0, func() -> void: n._muda("nasce")],
+		[8.3, func() -> void:
+			Som.toca("naja", 3.0, 0.85)
+			jogo.camera.treme(0.8)
+			jogo.hud.titulo = "NAJA DO SOL PARADO"],
+	], func() -> void:
+		p.queue_free()
+		if n.estado != "espera":
+			n._muda("espera")
+		jogo.camera._treme = 0.0
+		jogo._fala([["Tico", "A luz abriu a porta... e acordou a Naja gigante! Você viu o tamanho dela?"],
+			["Tico", "Cuidado na avenida: bolas de pedra rolam de um lado para o outro. Espere passar e corra!"],
+			["Tico", "A Naja está lá no fim. Se ela te encarar, levante o ESCUDO e devolva o olhar!"]]), n)

@@ -161,3 +161,15 @@ for i, (b, ns) in enumerate(futuro):
         ev.append((i * 3 + k * .25, synth(ns[k % 3] + (12 if k > 5 else 0), .3), .13))
     ev.append((i * 3, flauta(ns[2], 1.4), .13)); ev.append((i * 3 + 1.5, flauta(ns[1], 1.4), .13))
 salva("musica_guardiao", mistura(L, ev), .78)
+
+# acabamento: passos por tipo de chão, corrente, grito de soltar e penas
+t = T(.17); salva("passo_neve", passa_baixa(ruido(.17), 5) * (rng.uniform(0, 1, len(t)) > .35) * np.sin(np.pi * t / .17) ** .8 * np.exp(-t * 9), .34)
+t = T(.15); salva("passo_areia", (passa_baixa(ruido(.15), 4) - passa_baixa(ruido(.15), 30)) * np.sin(np.pi * t / .15) ** 1.2, .3)
+t = T(.18); salva("passo_grama", (ruido(.18) - passa_baixa(ruido(.18), 6)) * np.sin(np.pi * t / .18) ** 2 * (.6 + .4 * np.sin(2 * np.pi * 34 * t)) * .5 + passa_baixa(ruido(.18), 20) * env(.18, .002, 6), .26)
+t = T(.8); x = np.zeros(len(t))
+for k in range(9):
+    i = int(rng.uniform(0, .4) * R); d = .3; u = T(d); f = rng.uniform(1500, 3600)
+    x[i:i + len(u)] += (np.sin(2 * np.pi * f * u) + .6 * np.sin(2 * np.pi * f * 1.51 * u)) * env(d, .001, 11) * rng.uniform(.3, .8)
+salva("corrente", x + ruido(.8) * env(.8, .001, 30), .6)
+t = T(2.8); salva("grito_rex", (np.sin(fase(62 + 130 * np.sin(np.pi * np.minimum(t / 1.7, 1)) ** 2) + 6 * np.sin(2 * np.pi * 29 * t)) + .7 * np.sin(fase(190 + 90 * np.sin(np.pi * t / 2.8)) + 5 * np.sin(2 * np.pi * 47 * t)) + .35 * np.sin(fase(620 - 90 * t) + 6 * np.sin(2 * np.pi * 61 * t)) + passa_baixa(ruido(2.8), 8) * 2) * np.minimum(t / .1, 1) * np.minimum((2.8 - t) / 1.1, 1), .97)
+t = T(.26); salva("passo_agua", passa_baixa(ruido(.26), 5) * np.sin(np.pi * t / .26) ** .7 * np.exp(-t * 8) + .3 * np.sin(fase(420 + 900 * t)) * env(.26, .01, 8), .34)

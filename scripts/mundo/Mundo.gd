@@ -729,6 +729,7 @@ static func _folha(foto: String, vento: float, forca: float) -> ShaderMaterial:
 	m.set_shader_parameter("foto", load("res://assets/texturas/%s.png" % foto))
 	m.set_shader_parameter("vento", vento)
 	m.set_shader_parameter("forca", forca)
+	m.set_shader_parameter("amassa", 1.0 if foto == "capim" else 0.0)
 	return m
 
 

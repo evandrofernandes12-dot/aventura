@@ -23,6 +23,12 @@ func treme(f: float) -> void:
 	_treme = maxf(_treme, f)
 
 
+## Tremida por cima da posição do quadro.
+func sacode(dt: float) -> void:
+	_treme = move_toward(_treme, 0.0, dt * 1.1)
+	global_position += global_basis * (Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _treme * 0.22)
+
+
 func encaixa() -> void:
 	_ponto = alvo.global_position + Vector3(0, 1.35, 0)
 	_dist = 5.6
@@ -76,7 +82,6 @@ func _physics_process(dt: float) -> void:
 	_dist = quer if quer < _dist else lerpf(_dist, quer, 1.0 - exp(-4.0 * dt))
 	var p: Vector3 = _ponto + b.z * _dist
 	p.y = maxf(p.y, Mundo.altura(p.x, p.z) + 0.35)
-	_treme = move_toward(_treme, 0.0, dt * 1.1)
-	var s := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _treme * 0.22
-	global_transform = Transform3D(b, p + b * s)
+	global_transform = Transform3D(b, p)
+	sacode(dt)
 	alvo.boneco.transparency_perto(_dist)

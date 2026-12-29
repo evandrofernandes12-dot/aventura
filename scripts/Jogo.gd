@@ -57,6 +57,8 @@ var _flocos: CPUParticles3D
 var espelhos: int = 0 # quantos já levam a luz adiante
 var _viajando: bool = false
 
+var cena: Cena # cena de cinema acontecendo agora
+var pegadas: Pegadas
 var estado: String = "menu"
 var fase: int = CONHECER
 var cacos: int = 0
@@ -258,7 +260,11 @@ func _comeca(continua: bool, lugar: String) -> void:
 		mundo.fenda_chao.queue_free()
 		mundo.fenda_chao = null
 		_abre_portal_vila()
+	pegadas = Pegadas.new()
+	pegadas.jogo = self
+	add_child(pegadas)
 	estado = "jogo"
+	hud.preto = 1.0
 	_atualiza_objetivo()
 	if Mundo.regiao > 0:
 		_grava()
@@ -274,6 +280,8 @@ func _comeca(continua: bool, lugar: String) -> void:
 	if fase == CHEGAR and Mundo.regiao == 1:
 		_fala([["Tico", "Brrr-zzt! Que frio! Pulamos para as Montanhas do Norte, na época dos vikings!"],
 			["Tico", "Tem uma aldeia logo à frente. Aquela moça de elmo parece ser a chefe."]])
+	if arg("cena") != "" and arg("foto") == "" and not continua: # atalho para rever: ?ir=muro&cena=rex ou ?ir=espelhos&cena=naja
+		_mostra_cena()
 	if lugar == "vila" and not continua:
 		_fala([["Tico", "Bzzt! Acordou! O relógio da praça parou, e o céu... o céu rachou!"],
 			["Tico", "A Vovó Odila está ao lado da torre do relógio. Vamos falar com ela?"]])
@@ -430,6 +438,7 @@ func _monta_vale(mortas: int) -> void:
 	var rex := Rex.new()
 	rex.jogo = self
 	rex.manso = fase >= FIM_VALE
+	rex.preso = fase < REX
 	if fase >= FIM_VALE:
 		_abre_portal_deserto()
 	rex.position = Mundo.no_chao(Mundo.CIRCULO.x, Mundo.CIRCULO.y - 5.0)
@@ -522,9 +531,44 @@ func _quebra_muro() -> void:
 		Som.toca("missao")
 		_atualiza_objetivo()
 		_grava()
+		_cena_do_rex()
+
+
+## O Rei Dentada acorrentado se solta e ruge.
+func _cena_do_rex() -> void:
+	var r := chefe as Rex
+	var o: Vector3 = r.global_position
+	Cena.roda(self, [
+		{"dur": 2.3, "de": o + Vector3(-9.5, 6.2, 12.5), "ate": o + Vector3(-7.0, 4.0, 10.0), "olha": o + Vector3(0, 2.4, 0), "olha2": o + Vector3(0, 2.2, 0.5), "fov": 52.0},
+		{"dur": 2.5, "de": o + Vector3(4.6, 2.6, 6.6), "ate": o + Vector3(3.4, 2.9, 6.2), "olha": o + Vector3(0, 3.3, 1.6), "fov": 50.0},
+		{"dur": 1.7, "de": o + Vector3(-7.4, 1.5, 6.6), "ate": o + Vector3(-6.4, 1.2, 7.4), "olha": o + Vector3(0, 3.0, 0.6), "fov": 58.0},
+		{"dur": 3.5, "de": o + Vector3(1.0, 1.3, 10.5), "ate": o + Vector3(0.5, 1.7, 7.6), "olha": o + Vector3(0, 3.5, 1.5), "olha2": o + Vector3(0, 4.0, 1.5), "fov": 56.0},
+	], [
+		[1.1, func() -> void:
+			r._muda("puxa")
+			Som.toca("rex", -5.0, 0.8)],
+		[1.7, func() -> void: Som.toca("corrente", -5.0, 0.8)],
+		[2.6, func() -> void: Som.toca("corrente", -3.0, 0.9)],
+		[3.3, func() -> void: r.arrebenta(2)],
+		[4.3, func() -> void: r.arrebenta(3)],
+		[4.9, func() -> void: Som.toca("rex", -3.0, 0.9)],
+		[5.7, func() -> void: r.arrebenta(0)],
+		[6.1, func() -> void: r.arrebenta(1)],
+		[6.6, func() -> void:
+			r._muda("ruge")
+			Som.toca("grito_rex", 3.0)
+			camera.treme(1.3)],
+		[7.0, func() -> void:
+			hud.titulo = "REI DENTADA"
+			camera.treme(1.4)
+			Efeito.poeira(self, o + Vector3(0, 0, 1), 20, 3.4)],
+		[7.7, func() -> void: camera.treme(1.2)],
+	], func() -> void:
+		r.solta()
 		_fala([["Tico", "BUM! Muralha? Que muralha? Boa, Trovoada!"],
+			["Tico", "Mas... Bzzt! Você ouviu esse GRITO? O Rei Dentada arrebentou as correntes da Rainha!"],
 			["Tico", "Ela tem medo da lava. Desça e atravesse pulando pelas pedras, ou voando."],
-			["Tico", "O Rei Dentada corre sempre em linha reta. Fique na frente das pedras da arena e saia na hora: ele bate e fica tonto!"]])
+			["Tico", "O Rei Dentada corre sempre em linha reta. Fique na frente das pedras da arena e saia na hora: ele bate e fica tonto!"]]), r)
 
 
 func _vale(dt: float) -> void:
@@ -623,7 +667,9 @@ func viaja(lugar: String, continua: bool) -> void:
 	hud.avisa("Viajando no tempo...", 9.0)
 	Som.toca("portal")
 	destino = {"ir": lugar, "heroi": heroi.quem if heroi != null else menu.escolhido, "continua": continua}
-	await get_tree().create_timer(0.7).timeout
+	await get_tree().create_timer(0.45).timeout
+	hud.preto_alvo = 1.0
+	await get_tree().create_timer(0.4).timeout
 	get_tree().reload_current_scene()
 
 
@@ -1222,6 +1268,10 @@ func heroi_caiu() -> void:
 # ------------------------------------------------------------------ cada quadro
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if estado == "cena" and ev.is_pressed() and not ev.is_echo() and cena != null:
+		if (ev is InputEventMouseButton and hud.area_pular().grow(16.0).has_point((ev as InputEventMouseButton).position)) or (ev is InputEventKey and (ev as InputEventKey).keycode in [KEY_ESCAPE, KEY_ENTER]):
+			cena.pula()
+		return
 	if estado == "conversa" and ev.is_pressed() and not ev.is_echo():
 		if (ev is InputEventMouseButton) or (ev is InputEventKey):
 			hud.avanca()
@@ -1253,6 +1303,7 @@ func _quadro(dt: float) -> void:
 			b.anima(dt, 0.0, true, 0.0, "vitoria" if b.quem == menu.escolhido else "")
 		return
 	tempo_jogo += dt
+	pegadas.anima(dt)
 	_coleta(dt)
 	perto_de = null
 	if estado == "jogo" and heroi.vida > 0:
@@ -1301,6 +1352,14 @@ func _quadro(dt: float) -> void:
 
 # ------------------------------------------------------------------ fotos para conferir
 
+func _mostra_cena() -> void:
+	if arg("cena") == "rex" and _muro != null:
+		_quebra_muro()
+	elif arg("cena") == "naja" and imperio != null and imperio.fechada():
+		imperio.acesos = 3
+		imperio._abre_porta()
+
+
 func _foto() -> void:
 	var quando: int = int(arg("quadros")) if arg("quadros") != "" else 60
 	if arg("pos") != "": # pos=x,y,z,giro
@@ -1308,12 +1367,20 @@ func _foto() -> void:
 		heroi.global_position = Vector3(float(v[0]), float(v[1]), float(v[2]))
 		camera.giro = deg_to_rad(float(v[3]))
 		heroi.olha(Vector3.FORWARD.rotated(Vector3.UP, camera.giro))
+		if arg("inclina") != "":
+			camera.inclina = float(arg("inclina"))
 		camera.encaixa()
 	for i in quando:
 		await get_tree().physics_frame
 		if arg("chefe") != "" and i == quando - int(arg("ha")): # foto do chefe num golpe
 			chefe._muda(arg("chefe"))
+		if arg("cena") != "" and i == 2: # foto de cena: cena=rex ou cena=naja
+			_mostra_cena()
+		if arg("anda") != "" and i > quando - int(arg("anda")):
+			Controle.mover_toque = Vector2(0.25, -1).normalized()
 		if arg("voa") != "" and i > 5:
+			if arg("voa") == "2": # batendo asas para subir
+				Controle.aperta("pular")
 			heroi.acao = "voa"
 			heroi.folego = 2.0
 			heroi.velocity = heroi.frente() * 5.0 + Vector3(0, 0.6, 0)
@@ -1321,6 +1388,9 @@ func _foto() -> void:
 		if arg("faz") != "" and i == quando - (int(arg("antes")) if arg("antes") != "" else 14):
 			for a: String in arg("faz").split("+"):
 				Controle.aperta(a)
+	if arg("limpo") != "": # foto de capa, sem painel
+		hud.visible = false
+		toque.visible = false
 	RenderingServer.render_loop_enabled = true
 	for i in 2:
 		await get_tree().process_frame
