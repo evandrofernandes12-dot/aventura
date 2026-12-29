@@ -107,3 +107,28 @@ for i, (b, ns) in enumerate([(38, [62, 65, 69]), (38, [62, 65, 69]), (41, [60, 6
         ev.append((i * 3 + k * .25, tambor(44 if k in (0, 5, 6) else 92, .35), .95 if k in (0, 5, 6) else .34))
         if k % 2 == 0: ev.append((i * 3 + k * .25, marimba(ns[(k // 2) % 3] + 12, .4), .2))
 salva("musica_rex", mistura(L, ev), .8)
+
+# ---- parte 4: Império do Sol Parado
+t = T(1.1); salva("naja", (ruido(1.1) - passa_baixa(ruido(1.1), 3)) * np.sin(np.pi * t / 1.1) ** .5 * (.7 + .3 * np.sin(2 * np.pi * 28 * t)) + .5 * np.sin(fase(110 - 30 * t) + 3 * np.sin(2 * np.pi * 33 * t)) * np.sin(np.pi * t / 1.1), .75)
+t = T(.8); salva("mumia", np.sin(fase(120 + 25 * np.sin(2 * np.pi * 4 * t)) + 2.4 * np.sin(2 * np.pi * 19 * t)) * np.sin(np.pi * t / .8) ** .7 + passa_baixa(ruido(.8), 12) * np.sin(np.pi * t / .8), .6)
+t = T(1.2); salva("sol", sum(np.sin(2 * np.pi * f * t) * a * np.exp(-t * 3.2) for f, a in [(1047, .5), (1319, .4), (1568, .35), (2093, .3)]) * np.minimum(t / .01, 1), .6)
+t = T(.6); salva("gira", (passa_baixa(ruido(.6), 7) * 1.6 + .3 * np.sin(fase(170 + 40 * np.sin(2 * np.pi * 11 * t)))) * np.sin(np.pi * t / .6), .55)
+def oud(m, d=.9): return nota(midi(m), d, 6) + .3 * nota(midi(m) * 1.003, d, 7)
+ev = [] # Deserto: alaúde e flauta em escala oriental (ré, mi bemol, fá sustenido, sol, lá, si bemol, dó)
+base = [(38, [62, 66, 69]), (38, [62, 66, 69]), (43, [62, 67, 70]), (39, [63, 67, 70]), (38, [62, 66, 69]), (36, [60, 63, 67]), (39, [63, 67, 70]), (38, [62, 66, 69])]
+for i, (b, ns) in enumerate(base):
+    ev += [(i * 3, pad(b, 4.1), .2), (i * 3, pad(b + 7, 4.1), .08)]
+    for k, q in enumerate([0, 1, 2, 1, 0, 2, 1, 2, 0, 1, 2, 1]):
+        if k not in (1, 7): ev.append((i * 3 + k * .25, oud(ns[q], .7), .22 if k in (0, 3, 6, 9) else .13))
+        if k in (0, 2, 3, 6, 8, 9, 11): ev.append((i * 3 + k * .25, tambor(74 if k in (0, 6) else 150, .28), .36 if k in (0, 6) else .17))
+for ini, m, d in [(0, 81, 1.2), (1.25, 82, .4), (1.75, 81, .4), (2.25, 79, .7), (3, 78, 2.4), (6, 79, .7), (6.75, 81, .7), (7.5, 82, 1.4), (9, 79, .7), (9.75, 75, 1.8), (12, 74, .7), (12.75, 75, .4), (13.25, 78, 1.6), (15, 79, .7), (15.75, 75, 1.8), (18, 79, .7), (18.75, 78, .4), (19.25, 75, 1.4), (21, 74, 2.6)]: ev.append((ini, flauta(m, d), .15))
+salva("musica_deserto", mistura(L, ev), .7)
+ev = [] # Naja: a mesma escala, rápida e pesada
+for i, (b, ns) in enumerate(base):
+    ev += [(i * 3, pad(b, 3.6), .26), (i * 3, pad(b + 12, 3.4), .1)]
+    for k in range(12):
+        ev.append((i * 3 + k * .25, nota(midi(b + (1 if k in (4, 10) else 12 if k in (3, 7) else 0)), .24, 4), .36))
+        ev.append((i * 3 + k * .25, tambor(46 if k in (0, 3, 6, 9) else 140, .3), .85 if k in (0, 3, 6, 9) else .25))
+        ev.append((i * 3 + k * .25, oud(ns[k % 3] + 12, .4), .16))
+    for q, j_ in [(0, 0), (.5, 1), (1, 2), (1.5, 1), (2, 2), (2.5, 0)]: ev.append((i * 3 + q, flauta(ns[j_] + 12, .4), .1))
+salva("musica_naja", mistura(L, ev), .8)

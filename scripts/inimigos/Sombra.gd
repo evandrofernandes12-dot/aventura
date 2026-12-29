@@ -300,3 +300,10 @@ func _pisca() -> void:
 ## A própria pedra de gelo voltou no escudo do herói.
 func devolvida() -> void:
 	apanha(3, frente() * -5.0)
+
+
+## Clarão do Escudo do Sol.
+func cega() -> void:
+	if viva() and nome_chefe == "" and estado != "tonta":
+		_muda("tonta")
+		_vel = -frente() * 4.0

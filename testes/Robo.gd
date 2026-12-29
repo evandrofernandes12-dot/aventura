@@ -73,7 +73,7 @@ func _physics_process(dt: float) -> void:
 	var p: Vector3 = h.global_position
 	if not is_finite(p.x + p.y + p.z) or p.y < Mundo.altura(p.x, p.z) - 2.0 or p.y > 60.0:
 		return _erro("herói fora do mundo")
-	if t > 800.0:
+	if t > 1100.0:
 		return _erro("demorou demais")
 	if h.vida <= 0 and _vivo:
 		_mortes += 1
@@ -175,10 +175,101 @@ func _physics_process(dt: float) -> void:
 				_rex()
 		Jogo.FIM_VALE:
 			_livre_t += dt
+			var pd: Node3D = j.mundo.portal("deserto")
+			if _livre_t > 25.0:
+				return _erro("portal do deserto não abriu")
+			if pd != null:
+				if p.z > -40.0: # jogador antigo: volta do acampamento até a arena
+					_livre_t = 0.0
+				if p.z > Mundo.riacho(p.x) - 6.0:
+					_gigante()
+				else:
+					_anda(pd.position)
+		Jogo.CHEGAR_DESERTO:
+			if _anda(j.aldeoes[0].position) < 2.4:
+				Controle.mover_toque = Vector2.ZERO
+				if _pausa <= 0.0:
+					_clica("falar")
+					_pausa = 0.5
+		Jogo.ESPELHOS:
+			_espelhos(dt)
+		Jogo.TEMPLO:
+			_avenida()
+		Jogo.FIM_DESERTO:
+			_livre_t += dt
 			if j.hud.objetivo != "":
 				return _erro("fim incompleto")
 			if _livre_t > 1.0:
 				_fim()
+
+
+func _espelhos(dt: float) -> void:
+	var p: Vector3 = j.heroi.global_position
+	var e: Espelho = j.imperio.atual()
+	if e == null:
+		return
+	if p.z > 17.0:
+		return _segue(-999.0)
+	if j.mais_perto(p, 9.0) != null:
+		return _luta(dt)
+	if _anda(e.position) < 2.9:
+		Controle.mover_toque = Vector2.ZERO
+		if _pausa <= 0.0 and j.perto_de == e:
+			_fez["girar"] = 1
+			_clica("falar")
+			_pausa = 0.6
+
+
+func _avenida() -> void:
+	var p: Vector3 = j.heroi.global_position
+	if p.z < -54.6:
+		return _naja()
+	if p.z > -31.0:
+		return _segue(-999.0)
+	for b in j.imperio.bolas:
+		if p.z > b.position.z + 2.0 and p.z < b.position.z + 3.4:
+			var rel: float = (b.position.x - p.x) * b.sentido # negativo: ainda vem vindo
+			if b.visible and rel > -b.rapidez * 1.1 - 2.0 and rel < 2.4:
+				return # espera a bola passar
+	_anda(Vector3(0, 0, p.z - 4.0))
+
+
+func _naja() -> void:
+	var h: Heroi = j.heroi
+	var p: Vector3 = h.global_position
+	var n: Naja = j.chefe as Naja
+	if not is_instance_valid(n) or not n.viva():
+		return
+	var foge: Vector3 = p - n.global_position
+	foge.y = 0
+	var d: float = foge.length()
+	var volta: Vector3 = foge.cross(Vector3.UP).normalized() * 3.0
+	if Vector2(p.x, p.z).distance_to(Mundo.CIRCULO) > 11.0: # não encosta na beirada
+		volta += (Vector3(Mundo.CIRCULO.x, 0, Mundo.CIRCULO.y) - p) * 0.4
+	match n.estado:
+		"dorme":
+			_anda(n.global_position)
+		"tonta":
+			if d > 2.6:
+				_anda(n.global_position)
+			elif _pausa <= 0.0:
+				_clica("atacar")
+				_pausa = 0.2
+		"nada", "aviso":
+			_anda(p + volta)
+			if n.estado == "aviso" and d < 4.0 and _pausa <= 0.0:
+				_clica("rolar")
+				_pausa = 0.7
+		"bote":
+			_anda(p + volta)
+			if n.t > 0.42 and _pausa <= 0.0:
+				_clica("rolar")
+				_pausa = 0.7
+		"mira", "cospe":
+			_clica("escudo")
+		"ergue":
+			if d > 8.0:
+				_anda(n.global_position)
 
 
 func _busca_runa() -> void:
@@ -363,12 +454,12 @@ func _luta(_dt: float) -> void:
 
 func _fim() -> void:
 	set_physics_process(false)
-	for a: String in (["atacar", "pular", "rolar", "escudo", "lancar", "falar", "voar", "montar"] if j.arg("ir") == "vila" else (["continuar"] if j.arg("ir") == "menu" else ["voar", "montar"])):
+	for a: String in (["atacar", "pular", "rolar", "escudo", "lancar", "falar", "voar", "montar", "girar"] if j.arg("ir") == "vila" else (["continuar"] if j.arg("ir") == "menu" else (["girar"] if j.arg("ir") == "deserto" else ["voar", "montar", "girar"]))):
 		if not _fez.has(a):
 			return _erro("nunca usou " + a)
 	var c := ConfigFile.new()
 	c.load(Save.ARQUIVO)
-	if int(c.get_value("jogo", "fase", -1)) != Jogo.FIM_VALE or int(c.get_value("jogo", "ovos", 0)) != 7 or int(c.get_value("jogo", "regiao", 0)) != 2:
+	if int(c.get_value("jogo", "fase", -1)) != Jogo.FIM_DESERTO or (int(c.get_value("jogo", "ovos", 0)) != 7 and j.arg("ir") != "deserto") or int(c.get_value("jogo", "regiao", 0)) != 3 or int(c.get_value("jogo", "espelhos", 0)) != 3:
 		return _erro("progresso não foi salvo")
 	print("ROBO TERMINOU ", j.heroi.quem, " em ", snappedf(t, 0.1), " s de jogo (", Time.get_ticks_msec() - _tempo_real, " ms), vida ", j.heroi.vida, ", quedas ", _mortes, ", usou ", _fez)
 	get_tree().quit(0)

@@ -44,6 +44,9 @@ func _physics_process(dt: float) -> void:
 	if alvo.montaria != null:
 		centro.y += 1.2
 		quer = 7.6
+	elif is_instance_valid(alvo.jogo.chefe) and alvo.jogo.chefe is Naja and alvo.jogo.chefe.alerta(): # cabe a cobra inteira
+		centro.y += 0.9
+		quer = 7.4
 	if foco != null: # conversa: enquadra os dois de lado
 		var para: Vector3 = foco.global_position - alvo.global_position
 		centro = alvo.global_position + para * 0.5 + Vector3(0, 1.0, 0)

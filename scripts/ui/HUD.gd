@@ -163,7 +163,7 @@ func _draw() -> void:
 		var a: float = minf(1.0, _aviso_t * 2.0)
 		escreve(self, Vector2(size.x * 0.5, size.y * 0.27), _aviso, 40, Color(1, 0.95, 0.8, a), 0.5, 12)
 	if jogo.perto_de != null and not jogo.toque.ativo:
-		escreve(self, Vector2(size.x * 0.5, size.y - 90), ("E  ·  Montar em " if jogo.perto_de is Trovoada else "E  ·  Falar com ") + (jogo.perto_de.get_meta("nome") as String), 32, OURO, 0.5, 10)
+		escreve(self, Vector2(size.x * 0.5, size.y - 90), ({"MONTAR": "E  ·  Montar em ", "GIRAR": "E  ·  Girar o "}.get(jogo.perto_de.get_meta("acao", ""), "E  ·  Falar com ") as String) + (jogo.perto_de.get_meta("nome") as String), 32, OURO, 0.5, 10)
 	if not jogo.toque.ativo and jogo.tempo_jogo < 40.0:
 		escreve(self, Vector2(size.x * 0.5, size.y - 34), "WASD andar · Espaço pular · J atacar · K escudo · L lançar espada · Shift rolar · E falar · Botão direito gira a câmera", 22, Color(1, 1, 1, 0.8), 0.5, 6)
 
@@ -195,7 +195,7 @@ func _mapa() -> void:
 	var r: float = 82.0
 	var c := Vector2(size.x - 138, 106)
 	draw_circle(c, r + 6, Color(OURO, 0.9))
-	draw_circle(c, r, [Color(0.2, 0.36, 0.24, 0.94), Color(0.5, 0.6, 0.75, 0.94), Color(0.16, 0.38, 0.16, 0.94)][Mundo.regiao])
+	draw_circle(c, r, [Color(0.2, 0.36, 0.24, 0.94), Color(0.5, 0.6, 0.75, 0.94), Color(0.16, 0.38, 0.16, 0.94), Color(0.66, 0.46, 0.24, 0.94)][Mundo.regiao])
 	var esc: float = r / 46.0
 	var h: Heroi = jogo.heroi
 	var o := Vector2(h.global_position.x, h.global_position.z)
@@ -206,7 +206,7 @@ func _mapa() -> void:
 		var a: Vector2 = conv.call(Vector2(x, Mundo.riacho(x)))
 		var b: Vector2 = conv.call(Vector2(x + 5, Mundo.riacho(x + 5)))
 		if dentro.call(a) and dentro.call(b):
-			draw_line(a, b, [Color(0.3, 0.72, 0.9), Color(0.1, 0.12, 0.3), Color(1.0, 0.42, 0.1)][Mundo.regiao], [7.0, 20.0, 14.0][Mundo.regiao])
+			draw_line(a, b, [Color(0.3, 0.72, 0.9), Color(0.1, 0.12, 0.3), Color(1.0, 0.42, 0.1), Color.WHITE][Mundo.regiao], [7.0, 20.0, 14.0, 1.0][Mundo.regiao])
 	for i in Mundo.CAMINHO.size() - 1:
 		for k in 8:
 			var a: Vector2 = conv.call(Mundo.CAMINHO[i].lerp(Mundo.CAMINHO[i + 1], k / 8.0))

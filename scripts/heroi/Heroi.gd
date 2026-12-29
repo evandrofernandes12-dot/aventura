@@ -9,6 +9,7 @@ const QUEDA: float = 24.0
 const VOO: float = 8.0
 const VOO_TEMPO: float = 3.2
 const DURACAO: Dictionary = {"rolar": 0.56, "corte1": 0.36, "corte2": 0.36, "corte3": 0.54, "impacto": 0.62, "lancar": 0.36, "dano": 0.42}
+const SOL_ESPERA: float = 5.0
 const VIDA_MAX: int = 10 # cada coração vale 2
 
 var jogo: Jogo
@@ -26,6 +27,8 @@ var _forma := CapsuleShape3D.new()
 var _folga: float = 0.0
 var tem_voo: bool = false # magia das Asas do Vento
 var folego: float = VOO_TEMPO
+var tem_sol: bool = false # Escudo do Sol: levantar o escudo solta um clarão
+var sol: float = 0.0 # segundos até o próximo clarão
 var _seguro := Vector3.ZERO # último chão firme, para voltar de um abismo
 var _seguro_t: float = 0.0
 var _bateu: bool = false
@@ -93,6 +96,7 @@ func _comeca(a: String) -> void:
 func _physics_process(dt: float) -> void:
 	_protegido = maxf(0.0, _protegido - dt)
 	_janela = maxf(0.0, _janela - dt)
+	sol = maxf(0.0, sol - dt)
 	if montaria != null:
 		_cavalga(dt)
 		return
@@ -191,7 +195,10 @@ func _vira(d: Vector3, dt: float, rapidez: float) -> void:
 
 func _comandos(d: Vector3) -> void:
 	var golpe: bool = acao.begins_with("corte")
+	var antes: bool = defende
 	defende = Controle.segurando("escudo") and acao == "" and is_on_floor()
+	if defende and not antes and tem_sol and sol <= 0.0:
+		_clarao()
 	if acao in ["", "lancar"] or (golpe and _bateu):
 		if is_on_floor() and Controle.usou("rolar"):
 			olha(d if d.length() > 0.2 else frente())
@@ -418,6 +425,17 @@ func _espada_voando(dt: float) -> void:
 
 
 # ------------------------------------------------------------------ dano
+
+func _clarao() -> void:
+	var s: Sombra = jogo.mais_perto(global_position, 7.0)
+	if s == null: # só gasta quando tem alguém para ofuscar
+		return
+	sol = SOL_ESPERA
+	olha(s.global_position - global_position)
+	Som.toca("sol", -3.0)
+	Efeito.faisca(jogo, global_position + Vector3(0, 1.1, 0) + frente() * 0.7, Color(1.0, 0.88, 0.45), 46)
+	jogo.clarao(global_position, frente())
+
 
 ## Devolve "escudo" se defendeu, "acertou" se levou o golpe e "" se escapou.
 func recebe(dano: int, de: Vector3) -> String:

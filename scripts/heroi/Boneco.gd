@@ -41,6 +41,15 @@ const VISUAIS: Dictionary = {
 	"pipo": {"pele": Color(0.42, 0.26, 0.17), "cabelo": Color(0.1, 0.08, 0.09), "penteado": "selvagem", "roupa": Color(0.3, 0.68, 0.7),
 		"manga": Color(0.42, 0.26, 0.17), "calca": Color(0.8, 0.62, 0.32), "bota": Color(0.42, 0.26, 0.17), "olho": Color(0.35, 0.2, 0.08),
 		"tamanho": 0.72, "sardas": true},
+	"zahra": {"pele": Color(0.45, 0.28, 0.18), "cabelo": Color(0.07, 0.05, 0.08), "penteado": "egipcio", "roupa": Color(0.95, 0.92, 0.84),
+		"manga": Color(0.45, 0.28, 0.18), "calca": Color(0.9, 0.84, 0.72), "bota": Color(0.8, 0.58, 0.24), "olho": Color(0.12, 0.5, 0.48),
+		"cilios": true, "saia": Color(0.95, 0.92, 0.84), "avental": Color(0.08, 0.6, 0.62), "tamanho": 1.06},
+	"habib": {"pele": Color(0.66, 0.45, 0.3), "cabelo": Color(0.16, 0.1, 0.09), "penteado": "turbante", "roupa": Color(0.52, 0.2, 0.42),
+		"manga": Color(0.95, 0.88, 0.7), "calca": Color(0.85, 0.75, 0.55), "bota": Color(0.45, 0.24, 0.14), "olho": Color(0.3, 0.18, 0.08),
+		"barba": true, "avental": Color(0.95, 0.66, 0.2), "tamanho": 1.12, "detalhe": Color(0.9, 0.34, 0.24)},
+	"ziza": {"pele": Color(0.5, 0.32, 0.2), "cabelo": Color(0.09, 0.06, 0.08), "penteado": "egipcio", "roupa": Color(0.95, 0.5, 0.25),
+		"manga": Color(0.5, 0.32, 0.2), "calca": Color(0.95, 0.85, 0.62), "bota": Color(0.7, 0.48, 0.24), "olho": Color(0.4, 0.25, 0.1),
+		"cilios": true, "saia": Color(0.95, 0.5, 0.25), "tamanho": 0.72},
 }
 
 var visual: Dictionary
@@ -250,6 +259,14 @@ func _cabelo(f: Forma, estilo: String, cor: Color) -> void:
 		f.anel(0.235, 0.32, Vector3(0, 0.13, 0.015), (visual["detalhe"] as Color).lightened(0.15), Vector3(-10, 0, 0))
 		f.bola(0.07, Vector3(0, 0.37, 0.05), Color(0.95, 0.92, 0.85))
 		return
+	if estilo == "turbante":
+		var pano: Color = visual["detalhe"]
+		f.bola(0.3, Vector3(0, 0.08, 0.04), pano, Vector3(1.0, 0.95, 0.95))
+		for i in 4: # voltas do pano
+			f.anel(0.2 - 0.025 * i, 0.34 - 0.03 * i, Vector3(0, 0.15 + 0.065 * i, 0.02), pano.lightened(0.12 * (i % 2)), Vector3(-10 + 7 * i, 0, 9 * (1 if i % 2 == 0 else -1)))
+		f.bola(0.05, Vector3(0, 0.2, -0.31), Color(0.1, 0.75, 0.7), Vector3(1, 1.2, 0.6))
+		f.osso(Vector3(0, 0.24, -0.3), Vector3(0.03, 0.5, -0.24), 0.035, 0.01, Color(0.98, 0.95, 0.85))
+		return
 	f.bola(0.3, Vector3(0, 0.055, 0.05), cor, Vector3(1.0, 0.96, 0.95))
 	match estilo:
 		"elmo":
@@ -304,6 +321,16 @@ func _cabelo(f: Forma, estilo: String, cor: Color) -> void:
 			for sx: float in [-1.0, 1.0]:
 				for k: float in [-1.0, 1.0]:
 					f.bola(0.045, Vector3(sx * 0.26, 0.34 + k * 0.03, 0.02), Vale.OSSO)
+		"egipcio": # corte reto na altura do ombro, com tiara
+			for i in 15:
+				var a: float = -0.72 + (PI + 1.44) * i / 14.0
+				var p := Vector3(cos(a) * 0.245, 0.1, sin(a) * 0.235 + 0.045)
+				f.osso(p, Vector3(p.x * 1.14, -0.3, p.z * 1.1), 0.075, 0.066, cor.lightened(0.05 * (i % 2)))
+				f.bola(0.05, Vector3(p.x * 1.14, -0.33, p.z * 1.1), Color(1.0, 0.76, 0.24) if i % 2 == 0 else Color(0.08, 0.62, 0.64))
+			for i in 7:
+				f.osso(Vector3(-0.18 + i * 0.06, 0.24, -0.16), Vector3(-0.2 + i * 0.066, 0.15, -0.235), 0.05, 0.035, cor)
+			f.anel(0.27, 0.32, Vector3(0, 0.2, 0.02), LATAO, Vector3(-8, 0, 0), Forma.METAL)
+			f.bola(0.05, Vector3(0, 0.27, -0.27), Color(0.1, 0.75, 0.7), Vector3(0.8, 1.3, 0.6))
 		"idosa":
 			for i in 12:
 				var a: float = PI * i / 11.0

@@ -1,20 +1,22 @@
 class_name Gelo
 extends Node3D
-## Pedra de gelo atirada pelos inimigos do Norte. O escudo devolve para quem atirou.
+## Pedra de gelo (ou de areia quente) atirada pelos inimigos. O escudo devolve para quem atirou.
 
 var jogo: Jogo
 var dono: Sombra
 var vel := Vector3.ZERO
 var raio: float = 0.3
+var areia: bool = false
 var _t: float = 0.0
 var _devolvida: bool = false
 
 
-static func atira(j: Jogo, quem: Sombra, de: Vector3, rapidez: float, r: float) -> void:
+static func atira(j: Jogo, quem: Sombra, de: Vector3, rapidez: float, r: float, quente: bool = false) -> void:
 	var g := Gelo.new()
 	g.jogo = j
 	g.dono = quem
 	g.raio = r
+	g.areia = quente
 	g.vel = (j.heroi.global_position + Vector3(0, 0.95, 0) - de).normalized() * rapidez
 	j.add_child(g)
 	g.global_position = de
@@ -25,8 +27,8 @@ func _ready() -> void:
 	var f := Forma.new()
 	for i in 6:
 		var a: float = i * 1.9
-		f.cil(raio * 0.4, 0.0, raio * 1.9, Vector3(cos(a), sin(a * 1.7), sin(a)) * raio * 0.45, Neve.GELO, Vector3(i * 61, i * 37, i * 83), Forma.METAL, 5)
-	f.bola(raio * 0.62, Vector3.ZERO, Color(0.45, 0.8, 1.0), Vector3.ONE, Vector3.ZERO, Forma.BRILHO)
+		f.cil(raio * 0.4, 0.0, raio * 1.9, Vector3(cos(a), sin(a * 1.7), sin(a)) * raio * 0.45, _cor(), Vector3(i * 61, i * 37, i * 83), Forma.METAL, 5)
+	f.bola(raio * 0.62, Vector3.ZERO, Color(1.0, 0.6, 0.2) if areia else Color(0.45, 0.8, 1.0), Vector3.ONE, Vector3.ZERO, Forma.BRILHO)
 	f.no(self)
 
 
@@ -53,8 +55,12 @@ func _physics_process(dt: float) -> void:
 		_quebra()
 
 
+func _cor() -> Color:
+	return Deserto.OURO if areia else Neve.GELO
+
+
 func _quebra() -> void:
-	Efeito.faisca(jogo, global_position, Neve.GELO, 10)
+	Efeito.faisca(jogo, global_position, _cor(), 10)
 	Som.toca("escudo", -14.0, 1.6)
 	queue_free()
 	set_physics_process(false)

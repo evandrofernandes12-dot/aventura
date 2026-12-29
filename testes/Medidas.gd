@@ -217,5 +217,88 @@ func _ready() -> void:
 	h.global_position = Vector3(6, 1, Mundo.riacho(6))
 	await quadros(90)
 	ok("lava devolve para a margem", h.global_position.y > 0.0 and h.vida == Heroi.VIDA_MAX - 1 and absf(h.global_position.z - Mundo.riacho(h.global_position.x)) >= 5.9, h.global_position)
+	# ---- Deserto
+	j.queue_free()
+	await quadros(3)
+	Jogo.destino = {"ir": "espelhos", "heroi": "teo", "continua": false}
+	j = (load("res://cenas/Jogo.tscn") as PackedScene).instantiate() as Jogo
+	add_child(j)
+	h = j.heroi
+	for x in j.sombras:
+		x.set_physics_process(false)
+	await quadros(40)
+	ok("chegou no Deserto", Mundo.regiao == 3 and h.is_on_floor() and h.tem_sol and h.tem_voo, h.global_position)
+	for b in j.aldeoes:
+		ok("aldeão " + b.quem + " no lugar", absf(b.position.y - Mundo.altura(b.position.x, b.position.z)) < 0.05)
+	for i in 4: # nada na frente da luz
+		var a1: Vector3 = Deserto.ponto(i)
+		var b1: Vector3 = Deserto.ponto(i + 1)
+		var maximo: float = -99.0
+		for k in 41:
+			var q1: Vector3 = a1.lerp(b1, k / 40.0)
+			maximo = maxf(maximo, Mundo.altura(q1.x, q1.z))
+		ok("raio %d passa por cima das dunas" % i, maximo < Deserto.ALTO - 0.8, snappedf(maximo, 0.01))
+	var e: Espelho = j.imperio.atual()
+	h.global_position = Mundo.no_chao(e.position.x + 1.9, e.position.z + 0.8) + Vector3(0, 0.2, 0)
+	await quadros(20)
+	ok("múmias guardam o espelho", not j.toque.botoes().has("falar"))
+	var guarda: Sombra = j.sombras[0]
+	h.global_position = Mundo.no_chao(e.position.x + 6.0, e.position.z + 5.0) + Vector3(0, 0.2, 0)
+	guarda.global_position = h.global_position + Vector3(0, 0, 3.0)
+	await quadros(10)
+	Controle.aperta("escudo")
+	await quadros(4)
+	Controle.solta("escudo")
+	ok("clarão deixa tonta e descansa", guarda.estado == "tonta" and h.sol > 4.0, guarda.estado)
+	var v0: int = guarda.vida
+	guarda.apanha(1, Vector3.ZERO)
+	ok("golpe em dobro na múmia tonta", v0 - guarda.vida == 2)
+	for x: Sombra in j.sombras.duplicate():
+		if x is Mumia:
+			j.sombras.erase(x)
+			x.queue_free()
+	h.global_position = Mundo.no_chao(0, -26) + Vector3(0, 0.2, 0)
+	j.camera.giro = 0.0
+	Controle.mover_toque = Vector2(0, -1)
+	await quadros(90)
+	Controle.mover_toque = Vector2.ZERO
+	ok("porta do templo fechada", j.imperio.fechada() and h.global_position.z > Deserto.PORTA_Z + 0.5, h.global_position)
+	for i in 3:
+		e = j.imperio.atual()
+		h.global_position = Mundo.no_chao(e.position.x + 1.9, e.position.z + 0.8) + Vector3(0, 0.2, 0)
+		await quadros(15)
+		ok("botão vira GIRAR no espelho %d" % (i + 1), j.toque.botoes().has("falar") and j.toque.botoes()["falar"][2] == "GIRAR")
+		var giros: int = 0
+		while giros < 9 and j.imperio.acesos == i:
+			Controle.aperta("falar")
+			await quadros(2)
+			Controle.solta("falar")
+			await quadros(50)
+			giros += 1
+		ok("espelho %d leva a luz adiante" % (i + 1), j.imperio.acesos == i + 1 and giros == [3, 5, 2][i], giros)
+	ok("a luz abriu o templo", not j.imperio.fechada() and j.fase == Jogo.TEMPLO)
+	for i in 12:
+		j.hud.avanca()
+		await quadros(14)
+	h.vida = Heroi.VIDA_MAX
+	h.global_position = Vector3(0, 1.2, Deserto.PISTAS[0])
+	var levou: bool = false
+	for i in 420:
+		await get_tree().physics_frame
+		levou = levou or h.vida < Heroi.VIDA_MAX
+	ok("bola de pedra acerta quem para na pista", levou, h.vida)
+	var naja := j.chefe as Naja
+	naja.set_physics_process(true)
+	h.vida = Heroi.VIDA_MAX
+	h._protegido = 0.0
+	h.global_position = Mundo.no_chao(0, -66) + Vector3(0, 0.2, 0)
+	naja._muda("mira")
+	Controle.aperta("escudo")
+	for i in 130:
+		await get_tree().physics_frame
+		if naja.estado == "tonta":
+			break
+	Controle.solta("escudo")
+	ok("escudo devolve o olhar da Naja", naja.estado == "tonta" and h.vida == Heroi.VIDA_MAX, naja.estado)
 	print("MEDIDA total de erros: ", erros)
 	get_tree().quit(1 if erros > 0 else 0)
