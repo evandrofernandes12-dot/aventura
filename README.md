@@ -8,22 +8,27 @@ Aventura 3D original para jogar no navegador do celular, do tablet ou do computa
 O tempo rachou. A Rainha Sem Hora abriu fendas que misturam todas as épocas do mundo. Nara ou Téo, com uma espada
 quebrada pelo próprio tempo e o besouro Tico, precisa fechá-las uma a uma.
 
-## Versão 0.5
+## Versão 0.7
 1. **Vila do Presente:** ponte, campo com três Sombras e o Círculo de Pedra.
 2. **Montanhas do Norte:** aldeia viking, Asas do Vento, três runas nas ilhas do céu, abismo e o Gigante de Gelo.
 3. **Vale dos Dentes:** acampamento na selva, ninhos de raptores, Trovoada (tricerátops de montar), rio de lava e o Rei Dentada.
 4. **Império do Sol Parado:** oásis, Escudo do Sol, múmias, três espelhos que levam a luz até o templo, avenida das bolas de pedra e a Naja.
 5. **Ilhas do Amanhã:** cidade do futuro, Impulso Cometa, drones, três Núcleos do Tempo, ponte de luz e o Guardião do Amanhã.
 
+**Classes** (Nara ou Téo; dá para trocar no menu sem perder o progresso):
+- **Guerreiro:** espada, sequência de 3 golpes e a espada que vai e volta.
+- **Arqueiro:** flechas com mira automática e a flecha tripla, que atravessa os inimigos.
+- **Mago:** magia que explode em volta e o raio, que pula entre até 5 inimigos.
+
 | Ação | Toque | Teclado |
 |---|---|---|
 | Andar | dedo no lado esquerdo | WASD |
 | Girar a câmera | arrastar no lado direito | botão direito do mouse |
-| Atacar (até 3 golpes) | ATACAR | J ou clique |
+| Atacar (arqueiro e mago: segurar atira sem parar) | ATACAR | J ou clique |
 | Pular / Rolar | PULAR / ROLAR | Espaço / Shift |
 | Escudo (segurar) | ESCUDO | K |
 | Clarão do sol (depois de falar com Zahra) | ESCUDO dourado, perto de inimigos | K |
-| Lançar a espada | LANÇAR | L |
+| Especial da classe | LANÇAR / TRIPLA / RAIO | L |
 | Golpe da Fenda | PULAR e, no ar, ATACAR | Espaço e, no ar, J |
 | Voar (depois de falar com Astrid) | PULAR, soltar e segurar VOAR | Espaço, soltar e segurar Espaço |
 | Impulso Cometa (depois de falar com Íris) | PULAR e, no ar, IMPULSO | Espaço e, no ar, Shift |
@@ -34,7 +39,7 @@ quebrada pelo próprio tempo e o besouro Tico, precisa fechá-las uma a uma.
 - Godot 4.3, GDScript. Personagens, casas e cenário são feitos por código (`scripts/nucleo/Forma.gd`, `scripts/heroi/Boneco.gd`, `scripts/mundo/Mundo.gd`).
 - `testes/roda.sh`: mede cada movimento e faz um robô jogar do começo ao fim. Se falhar, nada é publicado.
 - Todo envio ao ramo `main` testa e publica (`.github/workflows/publicar.yml`).
-- Atalhos: `?ir=vila|campo|circulo|norte|runas|gigante|vale|ovos|muro|rex|deserto|espelhos|templo|futuro|ilhas|guardiao` no link, ou `godot -- ir=campo heroi=teo foto=/tmp/a.png`.
+- Atalhos: `?ir=vila|campo|circulo|norte|runas|gigante|vale|ovos|muro|rex|deserto|espelhos|templo|futuro|ilhas|guardiao` no link, ou `godot -- ir=campo heroi=teo classe=mago foto=/tmp/a.png`.
 - Cenas de cinema: `scripts/nucleo/Cena.gd` (planos de câmera e momentos). Para rever: `?ir=muro&cena=rex` ou `?ir=espelhos&cena=naja`.
 - Capa do link e tela de carregamento: `ferramentas/capa.jpg`, `ferramentas/fundo.jpg` e `versionar_web.sh`.
 - Não mudar `config/custom_user_dir_name` nem o arquivo de `Save.gd`: o progresso dos jogadores fica ali.

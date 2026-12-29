@@ -179,3 +179,50 @@ static func rachadura(pai: Node3D, pos: Vector3) -> void:
 	o.scale = Vector3(0.4, 0.4, 0.4)
 	o.create_tween().tween_property(o, "scale", Vector3(4.6, 0.8, 4.6), 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	_some(o, mo, 0.1, 0.3)
+
+
+## Bolha de magia que cresce e some.
+static func estouro(pai: Node3D, pos: Vector3, raio: float) -> void:
+	var n := MeshInstance3D.new()
+	if not _guardado.has("bolha"):
+		var e := SphereMesh.new()
+		e.radial_segments = 20
+		e.rings = 10
+		e.radius = 1.0
+		e.height = 2.0
+		_guardado["bolha"] = e
+	n.mesh = _guardado["bolha"] as Mesh
+	var m: StandardMaterial3D = Mundo.luz(Color(0.8, 0.4, 1.0), 0.9, 0.42)
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pai.add_child(n)
+	n.global_position = pos
+	n.scale = Vector3.ONE * 0.3
+	n.create_tween().tween_property(n, "scale", Vector3.ONE * raio, 0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	_some(n, m, 0.05, 0.2)
+
+
+## Raio torto de um ponto a outro.
+static func raio(pai: Node3D, de: Vector3, ate: Vector3) -> void:
+	for camada: Array in [[0.085, Color(0.5, 0.2, 1.0), 0.8, 0.5], [0.026, Color(1.0, 0.9, 1.0), 1.3, 1.0]]:
+		var f := Forma.new()
+		var r := RandomNumberGenerator.new()
+		r.seed = int(de.x * 91.0 + ate.z * 37.0)
+		var n: int = 7
+		var ant: Vector3 = Vector3.ZERO
+		for i in range(1, n + 1):
+			var p: Vector3 = (ate - de) * i / float(n)
+			if i < n:
+				p += Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)) * 0.38
+			f.osso(ant, p, float(camada[0]), float(camada[0]), Color.WHITE, Forma.BRILHO)
+			ant = p
+		var no := Node3D.new()
+		pai.add_child(no)
+		no.global_position = de
+		var mi: MeshInstance3D = f.no(no, false)
+		var m: StandardMaterial3D = Mundo.luz(camada[1], camada[2], camada[3])
+		mi.material_override = m
+		var t: Tween = no.create_tween()
+		t.tween_interval(0.12)
+		t.tween_property(m, "albedo_color:a", 0.0, 0.25)
+		t.tween_callback(no.queue_free)

@@ -203,7 +203,7 @@ func _jogando() -> void:
 	if jogo.perto_de != null and not jogo.toque.ativo:
 		escreve(self, Vector2(size.x * 0.5, size.y - 90), ({"MONTAR": "E  ·  Montar em ", "GIRAR": "E  ·  Girar o "}.get(jogo.perto_de.get_meta("acao", ""), "E  ·  Falar com ") as String) + (jogo.perto_de.get_meta("nome") as String), 32, OURO, 0.5, 10)
 	if not jogo.toque.ativo and jogo.tempo_jogo < 40.0:
-		escreve(self, Vector2(size.x * 0.5, size.y - 34), "WASD andar · Espaço pular · J atacar · K escudo · L lançar espada · Shift rolar · E falar · Botão direito gira a câmera", 22, Color(1, 1, 1, 0.8), 0.5, 6)
+		escreve(self, Vector2(size.x * 0.5, size.y - 34), "WASD andar · Espaço pular · " + str(Classe.DADOS[jogo.heroi.classe]["tecla"]) + " · Shift rolar · E falar · Botão direito gira a câmera", 22, Color(1, 1, 1, 0.8), 0.5, 6)
 
 
 func _barras() -> void: # vida das Sombras que estão brigando

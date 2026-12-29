@@ -1,5 +1,5 @@
 #!/bin/bash
-# Testes do jogo: medidas dos movimentos + robô jogando do começo ao fim com os dois heróis.
+# Testes do jogo: medidas dos movimentos + robô jogando do começo ao fim com os dois heróis e as três classes.
 cd "$(dirname "$0")/.."
 G=${GODOT:-godot}; T=$(mktemp -d); falhou=0
 roda() { # nome, argumentos...
@@ -8,17 +8,17 @@ roda() { # nome, argumentos...
 }
 roda medidas res://testes/Medidas.tscn &
 roda nara -- robo=1 ir=vila heroi=nara &
-roda teo -- robo=2 ir=vila heroi=teo &
-roda deserto -- robo=6 ir=deserto heroi=nara &
-roda futuro -- robo=8 ir=futuro heroi=teo &
+roda teo -- robo=2 ir=vila heroi=teo classe=mago &
+roda deserto -- robo=6 ir=deserto heroi=nara classe=arqueiro &
+roda futuro -- robo=8 ir=futuro heroi=teo classe=mago &
 { roda vale -- robo=3 ir=vale heroi=nara; mkdir -p "$T/continuar"; cp -r "$T/vale/." "$T/continuar/"; roda continuar -- robo=4 ir=menu heroi=teo; } &
 # quem já tinha terminado a versão 0.2, 0.3 ou 0.4 aperta Continuar e segue para a próxima época
 antigo() { # nome, robô, progresso
 	local P="$T/$1/godot/app_userdata"; [ -n "$(grep custom_user_dir_name project.godot)" ] && P="$T/$1/$(sed -n 's/.*custom_user_dir_name="\(.*\)"/\1/p' project.godot)"
 	mkdir -p "$P"; printf '[jogo]\n\nmortas=7\nmortas_norte=15\nrunas=7\nheroi="teo"\n'"$3" > "$P/progresso.cfg"
-	roda "$1" -- robo=$2 ir=menu heroi=teo
+	roda "$1" -- robo=$2 ir=menu heroi=teo classe=${4:-guerreiro}
 }
-antigo veterano 5 'fase=7\nregiao=1\n' &
+antigo veterano 5 'fase=7\nregiao=1\n' arqueiro &
 antigo veterano3 7 'fase=12\nregiao=2\novos=7\nmortas_vale=63\n' &
 antigo veterano4 9 'fase=16\nregiao=3\novos=7\nmortas_vale=63\nespelhos=3\nmortas_deserto=63\n' &
 wait

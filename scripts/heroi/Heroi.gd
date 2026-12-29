@@ -9,12 +9,16 @@ const QUEDA: float = 24.0
 const VOO: float = 8.0
 const VOO_TEMPO: float = 3.2
 const COMETA: float = 17.0
-const DURACAO: Dictionary = {"rolar": 0.56, "corte1": 0.36, "corte2": 0.36, "corte3": 0.54, "impacto": 0.62, "lancar": 0.36, "dano": 0.42, "impulso": 0.34}
+const DURACAO: Dictionary = {"rolar": 0.56, "corte1": 0.36, "corte2": 0.36, "corte3": 0.54, "impacto": 0.62, "lancar": 0.36, "flecha": 0.42, "tripla": 0.62, "magia": 0.5, "raio": 0.8, "dano": 0.42, "impulso": 0.34}
 const SOL_ESPERA: float = 5.0
 const VIDA_MAX: int = 10 # cada coração vale 2
 
 var jogo: Jogo
 var quem: String = "nara"
+var classe: String = "guerreiro"
+var recarga: float = 0.0 # segundos até poder usar de novo a flecha tripla ou o raio
+var _alvo: Sombra # em quem o tiro vai
+var _rebate: int = 0
 var boneco := Boneco.new()
 var vida: int = VIDA_MAX
 var acao: String = ""
@@ -64,7 +68,7 @@ func _ready() -> void:
 	cs.position.y = 0.8
 	add_child(cs)
 	add_child(boneco)
-	boneco.monta(quem)
+	boneco.monta(quem, classe)
 	boneco.pisou.connect(func() -> void:
 		if acao == "":
 			_passo_vez = 1 - _passo_vez
@@ -89,6 +93,19 @@ func tem_espada() -> bool:
 	return _voo == null
 
 
+## O botão roxo pode ser usado agora?
+func tem_especial() -> bool:
+	return tem_espada() and recarga <= 0.0
+
+
+func de_longe() -> bool:
+	return classe != "guerreiro"
+
+
+func _atirando() -> bool:
+	return acao in ["flecha", "tripla", "magia", "raio"]
+
+
 func _comeca(a: String) -> void:
 	acao = a
 	tempo = 0.0
@@ -100,6 +117,7 @@ func _physics_process(dt: float) -> void:
 	_protegido = maxf(0.0, _protegido - dt)
 	_janela = maxf(0.0, _janela - dt)
 	sol = maxf(0.0, sol - dt)
+	recarga = maxf(0.0, recarga - dt)
 	if montaria != null:
 		_cavalga(dt)
 		return
@@ -132,6 +150,12 @@ func _physics_process(dt: float) -> void:
 			var f: float = tempo / float(DURACAO[acao])
 			alvo = _dir * (4.2 if f > 0.15 and f < 0.5 else 0.0)
 			acel = 60.0
+		"flecha", "magia", "tripla": # anda devagar enquanto atira
+			alvo = d * 2.8
+			if is_instance_valid(_alvo) and _alvo.viva():
+				_vira(_alvo.global_position - global_position, dt, 16.0)
+			elif d.length() > 0.2:
+				_vira(d, dt, 10.0)
 		"impulso":
 			alvo = _dir * COMETA
 			acel = 400.0
@@ -142,7 +166,7 @@ func _physics_process(dt: float) -> void:
 			acel = 26.0
 			if d.length() > 0.08:
 				_vira(d, dt, 7.0)
-		"dano", "impacto", "lancar", "caiu":
+		"dano", "impacto", "lancar", "caiu", "raio":
 			acel = 26.0
 	velocity.x = move_toward(velocity.x, alvo.x + _empurrao.x, acel * dt)
 	velocity.z = move_toward(velocity.z, alvo.z + _empurrao.z, acel * dt)
@@ -199,7 +223,7 @@ func _physics_process(dt: float) -> void:
 	boneco.asas(dt, acao == "voa", Controle.segurando("pular"))
 	if acao == "voa" and fmod(folego, 0.34) < dt:
 		Efeito.pena(jogo, global_position + Vector3(randf_range(-0.8, 0.8), 1.2, 0) - frente() * 0.3)
-	boneco.anima(dt, vel if acao in ["", "voa"] else 0.0, is_on_floor(), velocity.y, pose, tempo / dur, defende)
+	boneco.anima(dt, vel if acao in ["", "voa", "flecha", "magia", "tripla"] else 0.0, is_on_floor(), velocity.y, pose, tempo / dur, defende)
 
 
 func _vira(d: Vector3, dt: float, rapidez: float) -> void:
@@ -220,7 +244,7 @@ func _comandos(d: Vector3) -> void:
 		velocity = _dir * COMETA
 		Som.toca("impulso", -1.0)
 		return
-	if acao in ["", "lancar"] or (golpe and _bateu):
+	if acao in ["", "lancar"] or _atirando() or (golpe and _bateu):
 		if is_on_floor() and Controle.usou("rolar"):
 			olha(d if d.length() > 0.2 else frente())
 			_comeca("rolar")
@@ -244,8 +268,15 @@ func _comandos(d: Vector3) -> void:
 		Som.toca("corte_forte", -4.0, 0.8)
 		return
 	if acao == "" and Controle.usou("lancar") and tem_espada():
-		_mira(d, 12.0)
-		_comeca("lancar")
+		if not de_longe():
+			_mira(d, 12.0)
+			_comeca("lancar")
+		elif recarga <= 0.0 and is_on_floor():
+			_especial(d)
+		return
+	if acao in ["flecha", "magia"]:
+		if not _emenda and Controle.usou("atacar"):
+			_emenda = true
 		return
 	if golpe and not _emenda and Controle.usou("atacar"):
 		_emenda = true
@@ -254,8 +285,89 @@ func _comandos(d: Vector3) -> void:
 		if not is_on_floor():
 			_comeca("queda")
 			Som.toca("corte_forte", -4.0, 0.8)
+		elif de_longe():
+			_atira(d)
 		else:
 			_corta(d, _ultimo_corte % 3 + 1 if _janela > 0.0 else 1)
+
+
+## Ataque de longe: flecha ou bola de magia.
+func _atira(d: Vector3) -> void:
+	_mira(d, float(Classe.DADOS[classe]["alcance"]))
+	_comeca("flecha" if classe == "arqueiro" else "magia")
+	defende = false
+
+
+func _especial(d: Vector3) -> void:
+	_mira(d, float(Classe.DADOS[classe]["alcance"]))
+	_comeca("tripla" if classe == "arqueiro" else "raio")
+	recarga = float(Classe.DADOS[classe]["recarga"])
+	defende = false
+	if classe == "mago":
+		Som.toca("magia", -3.0, 0.7)
+
+
+func _solta_tiro() -> void:
+	var s: Sombra = _alvo if is_instance_valid(_alvo) and _alvo.viva() else null
+	var de: Vector3 = global_position + Vector3(0, 1.2, 0) + frente() * 0.6
+	var dir: Vector3 = Tiro.peito(s) - de if s != null else frente()
+	match acao:
+		"flecha":
+			Tiro.solta(jogo, de, dir, s, false)
+			Som.toca("flecha", -4.0, randf_range(0.95, 1.08))
+		"magia":
+			Tiro.solta(jogo, de + Vector3(0, 0.25, 0), dir, s, true)
+			Som.toca("magia", -7.0, randf_range(0.95, 1.08))
+		"tripla":
+			for i in 3:
+				var tiro: Tiro = Tiro.solta(jogo, de, dir.rotated(Vector3.UP, deg_to_rad((i - 1) * 13.0)), s if i == 1 else null, false, true)
+				tiro.dano = 2
+			Som.toca("flecha", -1.0, 0.8)
+			jogo.camera.treme(0.12)
+		"raio":
+			_solta_raio()
+
+
+## Relâmpago que pula de inimigo em inimigo (até 5).
+func _solta_raio() -> void:
+	var de: Vector3 = global_position + Vector3(0, 2.3, 0) + frente() * 0.2
+	Som.toca("relampago", -1.0)
+	jogo.camera.treme(0.25)
+	Efeito.faisca(jogo, de, Color(0.85, 0.6, 1.0), 20)
+	var ja: Array[Sombra] = []
+	var pulo: float = 11.5
+	var onde: Vector3 = global_position
+	for i in 5:
+		var melhor: Sombra = null
+		var perto: float = pulo
+		for s in jogo.sombras:
+			if is_instance_valid(s) and s.viva() and not ja.has(s) and s.global_position.distance_to(onde) < perto:
+				perto = s.global_position.distance_to(onde)
+				melhor = s
+		if melhor == null:
+			break
+		ja.append(melhor)
+		Efeito.raio(jogo, de, Tiro.peito(melhor))
+		de = Tiro.peito(melhor)
+		onde = melhor.global_position
+		pulo = 6.5
+	for s in ja:
+		acerta_de_longe(s, 2, (s.global_position - global_position).normalized() * 5.0)
+	if ja.is_empty():
+		Efeito.raio(jogo, de + Vector3(0, 7, 0), de)
+
+
+## Couraça de chefe fechada rebate tiro: só um em cada três machuca. Tonto, vale em dobro como na espada.
+func acerta_de_longe(s: Sombra, dano: int, empurra: Vector3) -> void:
+	if s.nome_chefe != "" and not s.aberto():
+		_rebate += 1
+		if _rebate % 3 != 0:
+			Som.toca("escudo", -9.0, 1.5)
+			Efeito.faisca(jogo, Tiro.peito(s) + (global_position - s.global_position).normalized() * 0.6 * s.tamanho, Color(0.8, 0.85, 1.0), 8)
+			if _rebate == 2:
+				jogo.hud.avisa("Espere o chefe ficar tonto para atirar!", 2.6)
+			return
+	s.apanha(dano, empurra)
 
 
 func _corta(d: Vector3, n: int) -> void:
@@ -269,6 +381,7 @@ func _corta(d: Vector3, n: int) -> void:
 ## Vira para o inimigo mais próximo; sem inimigo, para onde o jogador aponta.
 func _mira(d: Vector3, alcance: float) -> void:
 	var s: Sombra = jogo.mais_perto(global_position, alcance)
+	_alvo = s
 	if s != null:
 		var p: Vector3 = s.global_position - global_position
 		p.y = 0
@@ -294,7 +407,14 @@ func _acoes(dt: float) -> void:
 	if acao == "lancar" and not _bateu and f > 0.5:
 		_bateu = true
 		_solta_espada()
+	if _atirando() and not _bateu and f > 0.5:
+		_bateu = true
+		_solta_tiro()
 	if f >= 1.0:
+		if acao in ["flecha", "magia"] and livre and (_emenda or Controle.segurando("atacar")): # segurar continua atirando
+			var m: Vector2 = Controle.mover()
+			_atira(Vector3(m.x, 0, m.y).rotated(Vector3.UP, jogo.camera.giro))
+			return
 		if acao.begins_with("corte"):
 			_janela = 0.45
 			if _emenda:
@@ -434,7 +554,7 @@ func _espada_voando(dt: float) -> void:
 	if not _voo_volta and Mundo.altura(_voo.global_position.x, _voo.global_position.z) > -20.0: # acompanha o relevo
 		var c: float = Mundo.altura(_voo.global_position.x, _voo.global_position.z) + 1.0
 		_voo.global_position.y = lerpf(_voo.global_position.y, maxf(c, _voo.global_position.y - 2.0), 1.0 - exp(-10.0 * dt))
-	for s: Sombra in jogo.sombras:
+	for s in jogo.sombras:
 		if is_instance_valid(s) and s.viva() and not _voo_acertos.has(s) and (s.global_position + Vector3(0, 0.9 * s.tamanho, 0)).distance_to(_voo.global_position) < 1.0 + 0.5 * s.tamanho:
 			_voo_acertos.append(s)
 			s.apanha(1, _voo_dir * (4.0 if not _voo_volta else -3.0))

@@ -1,11 +1,12 @@
 class_name Menu
 extends Control
-## Tela inicial: escolher Nara ou Téo e jogar.
+## Tela inicial: escolher Nara ou Téo, a classe e jogar.
 
 signal escolheu(id: String)
 signal jogar(continua: bool)
 var jogo: Jogo
 var escolhido: String = "nara"
+var classe: String = "guerreiro"
 var _botoes: Dictionary = {}
 
 
@@ -15,6 +16,9 @@ func _ready() -> void:
 	escolhido = Save.le("heroi", "nara")
 	for id: String in ["nara", "teo"]:
 		_botoes[id] = _botao({"nara": "Nara", "teo": "Téo"}[id], func() -> void: _pega(id))
+	classe = Classe.valida(jogo.arg("classe") if jogo.arg("classe") != "" else str(Save.le("classe", "guerreiro")))
+	for c in Classe.TODAS:
+		_botoes[c] = _botao("", func() -> void: _pega_classe(c))
 	var tem: bool = int(Save.le("fase", 0)) > 0
 	_botoes["jogar"] = _botao("Continuar" if tem else "Jogar", func() -> void: jogar.emit(tem))
 	if tem:
@@ -56,8 +60,18 @@ func _pega(id: String, avisa: bool = true) -> void:
 	_estilo(_botoes["jogar"], Color(0.8, 0.2, 0.3), Color.WHITE, Color.WHITE, 40)
 	if _botoes.has("novo"):
 		_estilo(_botoes["novo"], Color(HUD.TINTA, 0.8), Color(1, 1, 1, 0.5), Color.WHITE, 26)
+	for c in Classe.TODAS:
+		var sim: bool = c == classe
+		(_botoes[c] as Button).text = Classe.nome(c, id)
+		_estilo(_botoes[c], Color(0.52, 0.3, 0.86) if sim else Color(HUD.TINTA, 0.8), Color.WHITE if sim else Color(0.75, 0.6, 1.0), Color.WHITE, 30)
+	queue_redraw()
 	if avisa:
 		escolheu.emit(id)
+
+
+func _pega_classe(c: String) -> void:
+	classe = c
+	_pega(escolhido)
 
 
 func _arruma() -> void:
@@ -66,6 +80,8 @@ func _arruma() -> void:
 	_poe("nara", Vector2(w * 0.5 - 400, h - 104), Vector2(210, 76))
 	_poe("teo", Vector2(w * 0.5 + 190, h - 104), Vector2(210, 76))
 	_poe("jogar", Vector2(w * 0.5 - 155, h - 112), Vector2(310, 92))
+	for i in 3:
+		_poe(Classe.TODAS[i], Vector2(w - 300, h * 0.5 - 116 + i * 78), Vector2(236, 66))
 	if _botoes.has("novo"):
 		_poe("novo", Vector2(w - 320, 46), Vector2(268, 62))
 	queue_redraw()
@@ -80,4 +96,8 @@ func _draw() -> void:
 	HUD.escreve(self, Vector2(size.x * 0.5, 74), "FENDA", 104, HUD.OURO, 0.5, 22)
 	HUD.escreve(self, Vector2(size.x * 0.5, 148), "A RAINHA SEM HORA", 38, Color.WHITE, 0.5, 14)
 	HUD.escreve(self, Vector2(size.x * 0.5, size.y - 134), "Escolha seu herói", 27, Color.WHITE, 0.5, 9)
+	HUD.escreve(self, Vector2(size.x - 182, size.y * 0.5 - 142), "Escolha a classe", 27, Color.WHITE, 0.5, 9)
+	var linhas: PackedStringArray = (Classe.DADOS[classe]["desc"] as String).split("\n")
+	for i in linhas.size():
+		HUD.escreve(self, Vector2(size.x - 182, size.y * 0.5 + 146 + i * 30), linhas[i], 22, HUD.OURO if i == 0 else Color.WHITE, 0.5, 8)
 	HUD.escreve(self, Vector2(52, 58), "versão " + (ProjectSettings.get_setting("application/config/version") as String), 22, Color(1, 1, 1, 0.8), 0.0, 6)

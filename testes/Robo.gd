@@ -573,6 +573,11 @@ func _luta(_dt: float) -> void:
 			_pausa = 2.0
 			_clica("rolar")
 		return
+	if h.de_longe() and d < 8.5 and _fez.has("espada%d" % s.indice) and s.estado not in ["arma", "bote", "tonta"] and h.global_position.y - s.global_position.y < 3.0:
+		if h.acao == "" and _pausa <= 0.0:
+			_clica("lancar" if h.recarga <= 0.0 else "atacar")
+			_pausa = 0.1
+		return
 	if h.tem_espada() and not _fez.has("espada%d" % s.indice): # começa cada luta lançando a espada
 		if h.acao == "" and h.is_on_floor():
 			_fez["espada%d" % s.indice] = 1
@@ -613,5 +618,5 @@ func _fim() -> void:
 	c.load(Save.ARQUIVO)
 	if int(c.get_value("jogo", "fase", -1)) != Jogo.FIM_FUTURO or (int(c.get_value("jogo", "ovos", 0)) != 7 and j.arg("ir") not in ["deserto", "futuro"]) or int(c.get_value("jogo", "regiao", 0)) != 4 or int(c.get_value("jogo", "nucleos", 0)) != 7:
 		return _erro("progresso não foi salvo")
-	print("ROBO TERMINOU ", j.heroi.quem, " em ", snappedf(t, 0.1), " s de jogo (", Time.get_ticks_msec() - _tempo_real, " ms), vida ", j.heroi.vida, ", quedas ", _mortes, ", usou ", _fez)
+	print("ROBO TERMINOU ", j.heroi.quem, " ", j.heroi.classe, " em ", snappedf(t, 0.1), " s de jogo (", Time.get_ticks_msec() - _tempo_real, " ms), vida ", j.heroi.vida, ", quedas ", _mortes, ", usou ", _fez)
 	get_tree().quit(0)

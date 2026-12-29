@@ -173,3 +173,9 @@ for k in range(9):
 salva("corrente", x + ruido(.8) * env(.8, .001, 30), .6)
 t = T(2.8); salva("grito_rex", (np.sin(fase(62 + 130 * np.sin(np.pi * np.minimum(t / 1.7, 1)) ** 2) + 6 * np.sin(2 * np.pi * 29 * t)) + .7 * np.sin(fase(190 + 90 * np.sin(np.pi * t / 2.8)) + 5 * np.sin(2 * np.pi * 47 * t)) + .35 * np.sin(fase(620 - 90 * t) + 6 * np.sin(2 * np.pi * 61 * t)) + passa_baixa(ruido(2.8), 8) * 2) * np.minimum(t / .1, 1) * np.minimum((2.8 - t) / 1.1, 1), .97)
 t = T(.26); salva("passo_agua", passa_baixa(ruido(.26), 5) * np.sin(np.pi * t / .26) ** .7 * np.exp(-t * 8) + .3 * np.sin(fase(420 + 900 * t)) * env(.26, .01, 8), .34)
+
+# classes: corda do arco, magia, estouro, relâmpago
+t = T(.3); salva("flecha", np.sin(fase(150 + 260 * np.exp(-t * 30))) * env(.3, .001, 16) + (ruido(.3) - passa_baixa(ruido(.3), 9)) * np.exp(-((t - .05) / .045) ** 2) * .7, .5)
+t = T(.42); salva("magia", (np.sin(fase(520 + 900 * t / .42)) + .5 * np.sin(fase(1040 + 1900 * t / .42)) + .3 * np.sin(fase(785 + 1300 * t / .42) + 3 * np.sin(2 * np.pi * 23 * t))) * env(.42, .012, 8), .42)
+t = T(.5); salva("estouro", passa_baixa(ruido(.5), 14) * env(.5, .002, 9) + .7 * np.sin(fase(95 * np.exp(-t * 5) + 45)) * env(.5, .002, 8) + .2 * np.sin(fase(1500 - 1400 * t)) * env(.5, .002, 14), .6)
+t = T(.9); salva("relampago", ruido(.9) * (rng.uniform(0, 1, len(t)) > .55) * env(.9, .001, 11) + .8 * passa_baixa(ruido(.9), 40) * env(.9, .02, 4) + .35 * np.sign(np.sin(fase(110 + 60 * np.sin(2 * np.pi * 31 * t)))) * env(.9, .001, 9), .75)

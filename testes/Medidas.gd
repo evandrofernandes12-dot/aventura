@@ -16,6 +16,72 @@ func quadros(n: int) -> void:
 		await get_tree().physics_frame
 
 
+## Arqueiro e mago: tiro de longe, repetição segurando o botão, golpe especial e recarga.
+func _classes(j: Jogo, s: Sombra) -> void:
+	var velho: Heroi = j.heroi
+	for c: String in ["arqueiro", "mago"]:
+		var h := Heroi.new()
+		h.jogo = j
+		h.classe = c
+		j.add_child(h)
+		h.global_position = velho.global_position
+		j.heroi = h
+		velho.process_mode = Node.PROCESS_MODE_DISABLED
+		velho.global_position.x += 40.0
+		s.vida = 50
+		s.set_physics_process(false)
+		await quadros(20)
+		h.olha(Vector3.FORWARD)
+		s.global_position = h.global_position + Vector3(4, 0, 7.0) # atrás: tem que mirar sozinho
+		var v: int = s.vida
+		Controle.aperta("atacar")
+		await quadros(3)
+		Controle.solta("atacar")
+		await quadros(75)
+		ok(c + " acerta sozinho de longe", v - s.vida == 1 and h.acao == "", v - s.vida)
+		v = s.vida
+		Controle.aperta("atacar")
+		await quadros(150)
+		Controle.solta("atacar")
+		await quadros(60)
+		ok(c + " atira sem parar segurando", v - s.vida >= 4 and v - s.vida <= 7, v - s.vida)
+		var outra: Sombra = j.sombras[1]
+		var lugar: Vector3 = outra.global_position
+		var antes: int = outra.vida
+		outra.vida = 50
+		if c == "arqueiro": # em fila
+			outra.global_position = h.global_position + Vector3(4, 0, 7.0) * 1.5
+		else: # do lado
+			outra.global_position = s.global_position + Vector3(3, 0, 0)
+		v = s.vida
+		Controle.aperta("lancar")
+		await quadros(100)
+		ok(c + " especial pega dois", v - s.vida == 2 and outra.vida == 48, [v - s.vida, 50 - outra.vida])
+		ok(c + " especial recarrega", not h.tem_especial(), h.recarga)
+		outra.vida = antes
+		outra.global_position = lugar
+		h.global_position.y += 0.1
+		h._protegido = 0.0
+		Controle.aperta("escudo")
+		await quadros(8)
+		ok(c + " também tem escudo", h.recebe(2, h.global_position + h.frente()) == "escudo")
+		Controle.solta("escudo")
+		await quadros(20)
+		s.global_position = h.global_position - h.frente() * 2.5
+		v = s.vida
+		Controle.aperta("pular")
+		await quadros(18)
+		Controle.aperta("atacar")
+		await quadros(60)
+		ok(c + " também faz o Golpe da Fenda", v - s.vida == 3, v - s.vida)
+		await quadros(40)
+		velho.global_position = h.global_position
+		h.queue_free()
+	velho.process_mode = Node.PROCESS_MODE_INHERIT
+	j.heroi = velho
+	await quadros(5)
+
+
 func _ready() -> void:
 	j = (load("res://cenas/Jogo.tscn") as PackedScene).instantiate() as Jogo
 	add_child(j)
@@ -78,6 +144,7 @@ func _ready() -> void:
 	Controle.aperta("atacar")
 	await quadros(60)
 	ok("Golpe da Fenda acerta em volta", v - s.vida == 3, v - s.vida)
+	await _classes(j, s)
 	await quadros(60)
 	# ninguém fica preso dentro de casa, e todo aldeão tem chão embaixo
 	for b in j.aldeoes:

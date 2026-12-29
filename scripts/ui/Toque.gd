@@ -32,7 +32,7 @@ func botoes() -> Dictionary:
 		"pular": [Vector2(w - 330, h - 92), 58.0, "VOAR" if jogo.heroi != null and jogo.heroi.tem_voo and not jogo.heroi.is_on_floor() else "PULAR", Color(0.16, 0.62, 0.45)],
 		"rolar": [Vector2(w - 322, h - 222), 54.0, "IMPULSO" if jogo.heroi != null and jogo.heroi.tem_impulso and not jogo.heroi.is_on_floor() else "ROLAR", Color(0.18, 0.46, 0.8)],
 		"escudo": [Vector2(w - 224, h - 322), 54.0, "ESCUDO", Color(1.0, 0.72, 0.1) if jogo.heroi != null and jogo.heroi.tem_sol and jogo.heroi.sol <= 0.0 else Color(0.62, 0.44, 0.2)],
-		"lancar": [Vector2(w - 88, h - 316), 54.0, "LANÇAR", Color(0.52, 0.3, 0.86)],
+		"lancar": [Vector2(w - 88, h - 316), 54.0, str(Classe.DADOS[jogo.heroi.classe]["botao"]) if jogo.heroi != null else "LANÇAR", Color(0.52, 0.3, 0.86)],
 	}
 	if jogo.perto_de != null:
 		b["falar"] = [Vector2(w * 0.5, h - 96), 66.0, jogo.perto_de.get_meta("acao", "FALAR") as String, Color(0.95, 0.72, 0.2)]
@@ -115,7 +115,7 @@ func _draw() -> void:
 		var aperta: bool = nome in _dedos.values()
 		var r: float = float(a[1]) * (0.92 if aperta else 1.0)
 		var cor: Color = a[3]
-		var fraco: bool = nome in ["lancar"] and jogo.heroi != null and not jogo.heroi.tem_espada()
+		var fraco: bool = nome in ["lancar"] and jogo.heroi != null and not jogo.heroi.tem_especial()
 		draw_circle(a[0] + Vector2(0, 5), r, Color(0, 0, 0, 0.3))
 		draw_circle(a[0], r, Color(cor, 0.3 if fraco else (0.95 if aperta else 0.72)))
 		draw_arc(a[0], r - 2, 0, TAU, 48, Color(1, 1, 1, 0.8), 3.0, true)

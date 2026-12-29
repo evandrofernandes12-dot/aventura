@@ -47,6 +47,19 @@ func _ready() -> void:
 					b.anima(0.03, 0.0, true, 0.0, ["", "", "conversa", "", "acena"][i])
 			cam.fov = 26
 			cam.look_at_from_position(Vector3(0, 1.5, -8.6), Vector3(0, 0.95, 0))
+		"classes": # classes de frente, de costas e nas poses de tiro
+			var l: Array = [["arqueiro", "", 0.0, 0], ["arqueiro", "", 0.0, 180], ["arqueiro", "flecha", 0.44, 70], ["arqueiro", "flecha", 0.6, 20], ["arqueiro", "queda", 0.5, 40],
+				["mago", "", 0.0, 0], ["mago", "", 0.0, 180], ["mago", "magia", 0.32, 70], ["mago", "magia", 0.58, 60], ["mago", "raio", 0.5, 20]]
+			for i in 10:
+				var b := Boneco.new()
+				add_child(b)
+				b.monta("nara" if i % 2 == 0 else "teo", l[i][0])
+				b.position = Vector3(3.6 - (i % 5) * 1.8, 0, (i / 5) * 3.2)
+				b.rotation_degrees.y = l[i][3]
+				for k in 40:
+					b.anima(0.05, 0, true, 0, l[i][1], float(l[i][2]) * (k + 1) / 40.0)
+			cam.fov = 26
+			cam.look_at_from_position(Vector3(0, 5.5, -13), Vector3(0, 0.9, 1.6))
 		"poses":
 			var l: Array = []
 			for q in 6:

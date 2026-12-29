@@ -2,7 +2,7 @@ class_name Jogo
 extends Node3D
 ## Cena principal: menu, Vila do Presente (parte 1), Montanhas do Norte (parte 2), Vale dos Dentes (parte 3) Império do Sol Parado (parte 4) e Ilhas do Amanhã (parte 5), ligados por portais.
 ## Atalhos de teste (não aparecem para o jogador): no computador `-- ir=campo`, no navegador `?ir=campo`.
-##   ir = menu | vila | campo | circulo | norte | runas | gigante | vale | ovos | muro | rex | deserto | espelhos | templo | futuro | ilhas | guardiao · heroi = nara | teo · toque = 1 · robo = 1 · foto = arquivo.png
+##   ir = menu | vila | campo | circulo | norte | runas | gigante | vale | ovos | muro | rex | deserto | espelhos | templo | futuro | ilhas | guardiao · heroi = nara | teo · classe = guerreiro | arqueiro | mago · toque = 1 · robo = 1 · foto = arquivo.png
 
 const SOMBRAS: Array[Vector3] = [Vector3(-14, 0, -24), Vector3(17, 0, -34), Vector3(-7, 0, -50)]
 const INICIO := Vector3(0, 0.2, 47)
@@ -129,7 +129,7 @@ func _ready() -> void:
 	toque.visible = false
 	_abre_menu(tela)
 	if arg("heroi") != "":
-		menu.escolhido = arg("heroi")
+		menu._pega(arg("heroi"), false)
 	if not destino.is_empty():
 		menu.escolhido = destino["heroi"]
 		var continua: bool = destino["continua"]
@@ -154,18 +154,16 @@ func _abre_menu(tela: CanvasLayer) -> void:
 	estado = "menu"
 	menu = Menu.new()
 	menu.jogo = self
-	for i in 2:
-		var b := Boneco.new()
-		add_child(b)
-		b.monta(["nara", "teo"][i])
-		b.position = Mundo.no_chao(-1.25 + i * 2.5, -4.0)
-		b.rotation_degrees.y = 172.0 + i * 16.0
-		_vitrine.append(b)
 	tela.add_child(menu)
+	_monta_vitrine()
+	menu.escolheu.connect(func(_id: String) -> void:
+		if _vitrine[0].classe != menu.classe:
+			_monta_vitrine())
 	menu.jogar.connect(func(continua: bool) -> void:
 		Som.comeca_musica()
 		if continua and int(Save.le("regiao", 0)) > 0:
 			Save.grava("heroi", menu.escolhido)
+			Save.grava("classe", menu.classe)
 			menu.visible = false
 			viaja(["vila", "norte", "vale", "deserto", "futuro"][int(Save.le("regiao", 0))], true)
 		else:
@@ -173,9 +171,27 @@ func _abre_menu(tela: CanvasLayer) -> void:
 	camera.solta = true
 
 
+## Nara e Téo do menu, vestidos com a classe escolhida.
+func _monta_vitrine() -> void:
+	var novos: Array[Boneco] = []
+	for i in 2:
+		var b := Boneco.new()
+		add_child(b)
+		b.monta(["nara", "teo"][i], menu.classe)
+		b.position = Mundo.no_chao(-1.25 + i * 2.5, -4.0)
+		b.rotation_degrees.y = 172.0 + i * 16.0
+		novos.append(b)
+	for b in _vitrine:
+		Efeito.faisca(self, b.position + Vector3(0, 1.0, 0), Color(0.8, 0.6, 1.0), 16)
+		b.queue_free()
+	_vitrine = novos
+
+
 func _comeca(continua: bool, lugar: String) -> void:
 	var quem: String = menu.escolhido
 	Save.grava("heroi", quem)
+	var classe: String = menu.classe
+	Save.grava("classe", classe)
 	for b in _vitrine:
 		b.queue_free()
 	_vitrine.clear()
@@ -219,6 +235,7 @@ func _comeca(continua: bool, lugar: String) -> void:
 	heroi = Heroi.new()
 	heroi.jogo = self
 	heroi.quem = quem
+	heroi.classe = classe
 	add_child(heroi)
 	heroi.tem_voo = fase >= RUNAS
 	heroi.tem_sol = fase >= ESPELHOS
@@ -935,13 +952,14 @@ func _conversa_com(b: Boneco) -> void:
 	heroi.olha(b.global_position - heroi.global_position)
 	var n: String = b.get_meta("nome")
 	var nome: String = "Nara" if heroi.quem == "nara" else "Téo"
+	var arma: Dictionary = Classe.DADOS[heroi.classe]
 	match b.quem:
 		"odila":
 			if fase == CONHECER:
 				_fala([[n, "%s, minha criança! Você viu o céu? A Rainha Sem Hora voltou." % nome],
 					[n, "Ela rasgou o tempo. Todas as épocas do mundo estão se misturando!"],
 					[n, "Três Sombras saíram da fenda e tomaram o campo, depois da ponte. Cada uma guarda um Caco do Tempo."],
-					[n, "Essa espada nas suas mãos foi quebrada pelo próprio tempo. Só ela pode vencer as Sombras. Vá, e volte inteiro!" if heroi.quem == "teo" else "Essa espada nas suas mãos foi quebrada pelo próprio tempo. Só ela pode vencer as Sombras. Vá, e volte inteira!"],
+					[n, str(arma["arma"]) + (" Vá, e volte inteiro!" if heroi.quem == "teo" else " Vá, e volte inteira!")],
 					["Tico", "Dica: quando os olhos da Sombra brilharem forte, ela vai atacar. Role para o lado ou levante o escudo!"]],
 					func() -> void:
 						fase = CACAR
@@ -950,9 +968,9 @@ func _conversa_com(b: Boneco) -> void:
 						hud.avisa("Atravesse a ponte ao norte")
 						_grava())
 			elif fase == CACAR:
-				_fala([[n, "As Sombras estão no campo, depois da ponte. Siga o caminho de terra."], [n, "Se estiver difícil, lance a espada de longe. Ela sempre volta para você."]])
+				_fala([[n, "As Sombras estão no campo, depois da ponte. Siga o caminho de terra."], [n, arma["dica"]]])
 			elif fase == FECHAR:
-				_fala([[n, "Você está com os três cacos! Leve-os ao Círculo de Pedra, no fim do caminho."], [n, "Pule e, no ar, ataque para baixo. O golpe da espada no chão fecha a Fenda."]])
+				_fala([[n, "Você está com os três cacos! Leve-os ao Círculo de Pedra, no fim do caminho."], [n, "Pule e, no ar, ataque para baixo. %s fecha a Fenda." % arma["golpe"]]])
 			else:
 				_fala([[n, "Você fechou a primeira Fenda! No lugar dela nasceu um portal, lá no Círculo de Pedra."], [n, "Ele leva a outra época. Vá com cuidado, e leve um casaco!"]])
 		"bento":
@@ -994,7 +1012,7 @@ func _conversa_com(b: Boneco) -> void:
 			if fase >= FIM:
 				_fala([[n, "O Gigante virou um montão de gelo! Posso fazer sorvete?"]])
 			else:
-				_fala([[n, "Sabia que dá para voar e bater a espada no chão lá do alto? Aperte ATACAR voando!"], [n, "Quando eu crescer, vou voar também. E ter um dragão."]])
+				_fala([[n, "Sabia que dá para voar e %s lá do alto? Aperte ATACAR voando!" % arma["bater"]], [n, "Quando eu crescer, vou voar também. E ter um dragão."]])
 		"kira":
 			if fase == CHEGAR_VALE:
 				_fala([[n, "Quieto! Você cheira a neve e a relógio. Então veio pelo anel de luz."],
@@ -1108,7 +1126,7 @@ func _conversa_com(b: Boneco) -> void:
 			if fase >= LIVRE:
 				_fala([[n, "Eu vi daqui! Você pulou e BUM! O chão rachou todinho! Me ensina?"]])
 			else:
-				_fala([[n, "Oi! Sabia que dá para pular e bater a espada no chão? Eu vi uma heroína fazer isso num livro!"], [n, "É só pular e apertar ATACAR lá no alto. Abre uma fenda que derruba todo mundo em volta!"]])
+				_fala([[n, "Oi! Sabia que dá para pular e %s? Eu vi uma heroína fazer isso num livro!" % arma["bater"]], [n, "É só pular e apertar ATACAR lá no alto. Abre uma fenda que derruba todo mundo em volta!"]])
 
 
 # ------------------------------------------------------------------ luta
@@ -1232,7 +1250,7 @@ func _fecha_fenda() -> void:
 		Som.toca("portal"))
 	t.tween_callback(func() -> void:
 		_fala([["???", "Que barulhinho irritante... Quem ousa mexer no MEU tempo?"],
-			["Rainha Sem Hora", "Uma criança com a minha espada? Venha, então. Tenho todo o tempo do mundo."],
+			["Rainha Sem Hora", "Uma criança com %s? Venha, então. Tenho todo o tempo do mundo." % Classe.DADOS[heroi.classe]["minha"]],
 			["Tico", "Bzzt... Ela viu a gente! E olha: a Fenda virou um portal! Vamos entrar?"]],
 			func() -> void:
 				_atualiza_objetivo()
