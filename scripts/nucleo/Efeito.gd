@@ -37,7 +37,7 @@ static func poeira(pai: Node, pos: Vector3, n: int, forca: float) -> void:
 		var m := StandardMaterial3D.new()
 		m.roughness = 1.0
 		_guardado["po"] = m
-	(_guardado["po"] as StandardMaterial3D).albedo_color = [Color(0.8, 0.7, 0.56), Color(0.93, 0.96, 1.0), Color(0.66, 0.54, 0.42), Color(0.95, 0.78, 0.52), Color(0.85, 0.82, 0.95)][Mundo.regiao]
+	(_guardado["po"] as StandardMaterial3D).albedo_color = [Color(0.8, 0.7, 0.56), Color(0.93, 0.96, 1.0), Color(0.66, 0.54, 0.42), Color(0.95, 0.78, 0.52), Color(0.85, 0.82, 0.95), Color(0.7, 0.6, 0.9)][Mundo.regiao]
 	var p := _particulas(pai, pos + Vector3(0, 0.1, 0), n, 0.13, _guardado["po"], 0.55)
 	p.spread = 80.0
 	p.initial_velocity_min = forca

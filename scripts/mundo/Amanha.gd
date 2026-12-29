@@ -32,7 +32,7 @@ func monta(mortas: int) -> void:
 	for i in 3:
 		_faz_nucleo(i)
 	if jogo.fase < Jogo.GUARDIAO:
-		_cupula = _parede(Vector3(0, 3, Futuro.ARENA.y), 17.9, 14.0, CUPULA, Futuro.ROSA)
+		_cupula = parede(self, Vector3(0, 3, Futuro.ARENA.y), 17.9, 14.0, CUPULA, Futuro.ROSA)
 	else:
 		_ergue_ponte(false)
 	if jogo.fase < Jogo.FIM_FUTURO:
@@ -65,9 +65,9 @@ func monta(mortas: int) -> void:
 
 
 ## Parede de energia redonda (só visual + colisão em segmentos).
-func _parede(c: Vector3, r: float, alto: float, camada: int, cor: Color) -> Node3D:
+static func parede(pai: Node3D, c: Vector3, r: float, alto: float, camada: int, cor: Color) -> Node3D:
 	var n := Node3D.new()
-	add_child(n)
+	pai.add_child(n)
 	n.position = c
 	var m := CylinderMesh.new()
 	m.top_radius = r
@@ -132,12 +132,12 @@ func _faz_nucleo(i: int) -> void:
 	f.no(g)
 	jogo.mundo._cilindro(c.x, c.z, 1.0, 5.0)
 	if feito:
-		_raio_de_luz(n)
+		raio_de_luz(n)
 	else:
-		_barreiras[i] = _parede(c, RAIO, 7.0, BARREIRA, Color(0.7, 0.35, 1.0))
+		_barreiras[i] = parede(self, c, RAIO, 7.0, BARREIRA, Color(0.7, 0.35, 1.0))
 
 
-func _raio_de_luz(n: Node3D) -> void:
+static func raio_de_luz(n: Node3D, cor: Color = Futuro.CIANO) -> void:
 	var c := CylinderMesh.new()
 	c.top_radius = 0.4
 	c.bottom_radius = 0.4
@@ -146,7 +146,7 @@ func _raio_de_luz(n: Node3D) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = c
 	mi.position.y = 32.0
-	mi.material_override = Mundo.luz(Futuro.CIANO, 1.1, 0.35)
+	mi.material_override = Mundo.luz(cor, 1.1, 0.35)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(mi)
 
@@ -224,7 +224,7 @@ func _liga(i: int, n: Node3D) -> void:
 	jogo.perto_de = null
 	(_barreiras[i] as Node3D).queue_free()
 	_barreiras.erase(i)
-	_raio_de_luz(n)
+	raio_de_luz(n)
 	Som.toca("nucleo")
 	Efeito.faisca(jogo, n.position + Vector3(0, 1.8, 0), Futuro.CIANO, 46)
 	jogo.camera.treme(0.25)

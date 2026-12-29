@@ -69,6 +69,10 @@ func _ready() -> void:
 		_malhas.append(m as MeshInstance3D)
 	if _branco == null:
 		_branco = Mundo.luz(Color(1, 0.9, 1), 1.0, 0.8)
+	_faz_raios(Futuro.ROSA, Futuro.CIANO)
+
+
+func _faz_raios(cor: Color, cor_onda: Color) -> void:
 	_eixo.top_level = true
 	add_child(_eixo)
 	for i in 3:
@@ -79,7 +83,7 @@ func _ready() -> void:
 		c.radial_segments = 8
 		var mi := MeshInstance3D.new()
 		mi.mesh = c
-		mi.material_override = Mundo.luz(Futuro.ROSA, 1.6, 0.9)
+		mi.material_override = Mundo.luz(cor, 1.6, 0.9)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var braco := Node3D.new()
 		braco.add_child(mi)
@@ -88,7 +92,7 @@ func _ready() -> void:
 		_eixo.add_child(braco)
 		_raios.append(mi)
 	_sombra_chao = _aro(0.0, 1.0, Color(1.0, 0.25, 0.4), 0.4)
-	_onda_no = _aro(0.9, 1.0, Futuro.CIANO, 0.85)
+	_onda_no = _aro(0.9, 1.0, cor_onda, 0.85)
 
 
 func _aro(dentro: float, fora: float, cor: Color, alfa: float) -> MeshInstance3D:

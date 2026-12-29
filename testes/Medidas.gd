@@ -509,5 +509,83 @@ func _ready() -> void:
 			break
 	Controle.limpa()
 	ok("escudo devolve o plasma e derruba o Guardião", g.estado == "tonta" and h.vida == Heroi.VIDA_MAX, g.estado)
+	# ---- Torre
+	j.queue_free()
+	await quadros(3)
+	Jogo.destino = {"ir": "torre", "heroi": "nara", "continua": false}
+	j = (load("res://cenas/Jogo.tscn") as PackedScene).instantiate() as Jogo
+	add_child(j)
+	h = j.heroi
+	for x in j.sombras:
+		if x != j.chefe:
+			x.queue_free()
+	j.sombras.assign([j.chefe])
+	await quadros(3)
+	j.estado = "jogo"
+	j.hud.falas.clear()
+	j.fase = Jogo.SELOS
+	h.livre = true
+	ok("torre começa sem escada e com 4 selos fechados", not Torre.escada and j.subida.pegos() == 0 and Mundo.altura(0, -20) < -5.0, Mundo.altura(0, -20))
+	h.global_position = Torre.selo(2) + Vector3(0, 0.3, 4)
+	await quadros(30)
+	Controle.aperta("escudo")
+	await quadros(30)
+	Controle.solta("escudo")
+	ok("luz do escudo abre o selo do Deserto", j.selos == 4, j.selos)
+	h.global_position = Torre.selo(1) + Vector3(0, 0.3, 3)
+	await quadros(20)
+	j.bateu_no_chao(h.global_position)
+	ok("golpe no chão abre o selo do Vale", j.selos == 6, j.selos)
+	h.global_position = Torre.selo(0) + Vector3(0, 0.3, 0)
+	await quadros(30)
+	ok("selo do Norte não abre do chão", j.selos == 6, j.selos)
+	h.global_position = Torre.selo(0) + Vector3(0, 5.2, 0)
+	await quadros(4)
+	ok("voando se alcança o selo do Norte", j.selos == 7, j.selos)
+	h.global_position = Torre.selo(3) + Vector3(0, 0.3, 0)
+	await quadros(4)
+	ok("quatro selos erguem a escada", j.fase == Jogo.RAINHA and j.selos == 15, j.selos)
+	for i in 700: # cena da escada
+		await get_tree().physics_frame
+		if j.estado != "cena":
+			break
+	j.estado = "jogo"
+	j.hud.falas.clear()
+	h.livre = true
+	h.global_position = Torre.PE + Vector3(0, 0.4, 0.5)
+	h.velocity = Vector3.ZERO
+	Subida.viu = true
+	j.camera.giro = 0.0
+	for i in 900:
+		Controle.mover_toque = Vector2(0, -1)
+		await get_tree().physics_frame
+		if h.global_position.z < Torre.TOPO.z - 2.0:
+			break
+	Controle.limpa()
+	ok("dá para subir a escada andando", h.global_position.y > 9.5 and h.global_position.z < Torre.TOPO.z - 1.0, h.global_position)
+	var q := j.chefe as Rainha
+	q.set_physics_process(false)
+	q.global_position = q.casa
+	h.vida = Heroi.VIDA_MAX
+	q._muda("fecha")
+	q.t = 0.7
+	h.global_position = q.casa + Vector3(0, 0.2, 7)
+	h.velocity = Vector3.ZERO
+	q._physics_process(0.016)
+	ok("Rainha ergue a cúpula", q.estado == "cupula" and q.cupula != null, q.estado)
+	q.apanha(5, Vector3.ZERO)
+	ok("dentro da cúpula ela não apanha", q.vida == q.vida_max, q.vida)
+	h.global_position = q.casa + Vector3(0, 0.2, 2.0)
+	q._physics_process(0.016)
+	ok("atravessar a cúpula derruba a Rainha", q.estado == "tonta" and q.cupula == null, q.estado)
+	q.apanha(5, Vector3.ZERO)
+	ok("tonta ela leva golpe dobrado", q.vida == q.vida_max - 10, q.vida)
+	h._protegido = 0.0
+	h.vida = Heroi.VIDA_MAX
+	q._muda("chuva")
+	q._faz_caco(h.global_position)
+	for i in 80:
+		q._cai_chuva(0.016, h)
+	ok("caco do céu acerta quem fica parado", h.vida == Heroi.VIDA_MAX - 1 and q._chuva.is_empty(), h.vida)
 	print("MEDIDA total de erros: ", erros)
 	get_tree().quit(1 if erros > 0 else 0)

@@ -4,7 +4,7 @@ extends Node3D
 
 const QUANTAS: int = 90
 const DURA: float = 14.0
-const FORCA: Array[float] = [0.75, 1.0, 0.75, 1.0, 0.0] # por lugar: vila, neve, selva, deserto, ilhas
+const FORCA: Array[float] = [0.75, 1.0, 0.75, 1.0, 0.0, 0.5] # por lugar: vila, neve, selva, deserto, ilhas, torre
 var jogo: Jogo
 var _marcas: MultiMesh
 var _sombras: MultiMesh
@@ -38,9 +38,9 @@ func _folha(n: int, ordem: int) -> MultiMesh:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://assets/shaders/marca.gdshader") as Shader
 	m.render_priority = ordem - 2
-	m.set_shader_parameter("cor", [Color(0.12, 0.09, 0.05), Color(0.3, 0.4, 0.68), Color(0.1, 0.08, 0.04), Color(0.36, 0.18, 0.08), Color(0.1, 0.1, 0.2)][Mundo.regiao])
-	m.set_shader_parameter("brilho", [Color(0.8, 0.75, 0.55), Color(1, 1, 1), Color(0.7, 0.7, 0.45), Color(1.0, 0.86, 0.6), Color.WHITE][Mundo.regiao])
-	m.set_shader_parameter("relevo", [0.25, 0.85, 0.2, 0.6, 0.0][Mundo.regiao])
+	m.set_shader_parameter("cor", [Color(0.12, 0.09, 0.05), Color(0.3, 0.4, 0.68), Color(0.1, 0.08, 0.04), Color(0.36, 0.18, 0.08), Color(0.1, 0.1, 0.2), Color(0.1, 0.1, 0.2)][Mundo.regiao])
+	m.set_shader_parameter("brilho", [Color(0.8, 0.75, 0.55), Color(1, 1, 1), Color(0.7, 0.7, 0.45), Color(1.0, 0.86, 0.6), Color.WHITE, Color.WHITE][Mundo.regiao])
+	m.set_shader_parameter("relevo", [0.25, 0.85, 0.2, 0.6, 0.0, 0.0][Mundo.regiao])
 	q.material = m
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -60,6 +60,12 @@ func _folha(n: int, ordem: int) -> MultiMesh:
 ## Que chão é este? "pedra" em praça, ponte, pedra e ilha calçada.
 static func chao(p: Vector3) -> String:
 	var q := Vector2(p.x, p.z)
+	if Mundo.regiao == 5: # cada ilha tem o chão da sua época
+		var i: int = 0
+		for k in Torre.ILHAS.size():
+			if q.distance_to(Vector2(Torre.ILHAS[k].x, Torre.ILHAS[k].y)) < Torre.ILHAS[k].z:
+				i = k
+		return ["pedra", "pedra", "neve", "grama", "areia", "grama", "pedra"][i]
 	if Mundo.regiao == 4:
 		return "pedra" if Mundo.perto_caminho(q) < 1.9 or q.distance_to(Futuro.ARENA) < 17.0 or q.distance_to(Mundo.PRACA) < 7.0 else "grama"
 	if Mundo.regiao == 0 and p.y < -1.0 or Mundo.regiao == 3 and p.y < -0.1:

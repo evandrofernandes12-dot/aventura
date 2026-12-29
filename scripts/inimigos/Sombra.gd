@@ -13,6 +13,7 @@ var tamanho: float = 1.0
 var vida: int = 4
 var vida_max: int = 4
 var indice: int = 0
+var ilha := Vector4.ZERO # na torre: não sai deste pedaço de chão
 var estado: String = "ronda"
 var t: float = 0.0
 var casa := Vector3.ZERO
@@ -120,6 +121,8 @@ func _physics_process(dt: float) -> void:
 	var d: float = para.length()
 	var alvo := Vector3.ZERO
 	var pode: bool = h.livre and h.vida > 0 and h.global_position.distance_to(casa) < 24.0 and (Mundo.regiao == 0 or h.global_position.z < 16.5) # a aldeia é segura
+	if ilha.z > 0.0:
+		pode = h.livre and h.vida > 0 and Vector2(h.global_position.x - ilha.x, h.global_position.z - ilha.y).length() < ilha.z + 1.0
 	match estado:
 		"ronda":
 			if t > 2.6:
@@ -210,6 +213,9 @@ func _physics_process(dt: float) -> void:
 
 ## Até onde este bicho pode ir.
 func limita(p: Vector3) -> Vector3:
+	if ilha.z > 0.0:
+		var c := Vector2(p.x - ilha.x, p.z - ilha.y).limit_length(ilha.z - 1.0)
+		return Vector3(ilha.x + c.x, p.y, ilha.y + c.y)
 	if Mundo.regiao == 0:
 		p.z = minf(p.z, -2.0) # não passa do riacho: a vila é segura
 	else:

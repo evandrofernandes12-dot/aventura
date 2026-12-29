@@ -59,6 +59,12 @@ const VISUAIS: Dictionary = {
 	"lumi": {"pele": Color(0.9, 0.72, 0.62), "cabelo": Color(1.0, 0.45, 0.75), "penteado": "neon", "roupa": Color(1.0, 0.82, 0.25),
 		"manga": Color(0.95, 0.95, 1.0), "calca": Color(0.25, 0.6, 0.75), "bota": Color(0.95, 0.95, 1.0), "olho": Color(0.2, 0.6, 0.5),
 		"cilios": true, "sardas": true, "saia": Color(1.0, 0.82, 0.25), "tamanho": 0.72, "detalhe": Color(1.0, 0.82, 0.25)},
+	"rainha": {"pele": Color(0.86, 0.8, 0.93), "cabelo": Color(0.3, 0.1, 0.45), "penteado": "rainha", "roupa": Color(0.27, 0.12, 0.46),
+		"manga": Color(0.36, 0.17, 0.58), "calca": Color(0.2, 0.1, 0.34), "bota": Color(0.86, 0.62, 0.26), "olho": Color(0.75, 0.3, 1.0),
+		"cilios": true, "brava": true, "vestido": Color(0.27, 0.12, 0.46), "detalhe": Color(0.7, 0.12, 0.4), "tamanho": 1.75},
+	"aurora": {"pele": Color(0.72, 0.5, 0.36), "cabelo": Color(0.93, 0.93, 1.0), "penteado": "idosa", "roupa": Color(0.62, 0.42, 0.78),
+		"manga": Color(0.62, 0.42, 0.78), "calca": Color(0.4, 0.28, 0.5), "bota": Color(0.4, 0.26, 0.2), "olho": Color(0.45, 0.3, 0.6),
+		"cilios": true, "vestido": Color(0.62, 0.42, 0.78), "detalhe": Color(0.95, 0.8, 0.45), "tamanho": 0.94},
 }
 
 var visual: Dictionary
@@ -111,6 +117,8 @@ func monta(id: String, qual: String = "guerreiro") -> void:
 	_cabeca()
 	if visual.has("heroi"):
 		_equipa()
+	elif quem == "rainha":
+		_faz_cetro()
 	for n in find_children("*", "MeshInstance3D", true, false):
 		_malhas.append(n as MeshInstance3D)
 
@@ -135,7 +143,13 @@ func _corpo() -> void:
 	var bota: Color = v["bota"]
 	var f := Forma.new()
 	f.caixa(Vector3(0.39, 0.2, 0.28), Vector3(0, 0, 0), calca, Vector3.ZERO, 0.08)
-	if v.has("saia"):
+	if v.has("vestido"): # saia comprida em camadas, com barra dourada
+		var pano: Color = v["vestido"]
+		f.cil(0.34, 0.2, 0.34, Vector3(0, -0.12, 0), pano.lightened(0.05), Vector3.ZERO, Forma.FOSCO, 24)
+		f.cil(0.5, 0.31, 0.46, Vector3(0, -0.48, 0.02), pano, Vector3.ZERO, Forma.FOSCO, 24)
+		f.anel(0.45, 0.525, Vector3(0, -0.7, 0.02), v["detalhe"] if quem == "aurora" else LATAO, Vector3.ZERO, Forma.FOSCO if quem == "aurora" else Forma.METAL)
+		f.anel(0.3, 0.355, Vector3(0, -0.28, 0.01), v["detalhe"] if quem == "aurora" else LATAO, Vector3.ZERO, Forma.FOSCO if quem == "aurora" else Forma.METAL)
+	elif v.has("saia"):
 		f.cil(0.36, 0.2, 0.42, Vector3(0, -0.14, 0), v["saia"], Vector3.ZERO, Forma.FOSCO, 20)
 		f.anel(0.33, 0.385, Vector3(0, -0.34, 0), (v["saia"] as Color).lightened(0.25))
 	else:
@@ -170,6 +184,16 @@ func _corpo() -> void:
 		for i in 11:
 			var a: float = TAU * i / 11.0
 			f.bola(0.1, Vector3(cos(a) * 0.18, 0.46, sin(a) * 0.14), Color(0.86, 0.82, 0.78).darkened(0.1 * (i % 2)))
+	elif quem == "rainha": # gola alta em leque e um relógio sem ponteiros no peito
+		for i in 9:
+			var a: float = -1.35 + 2.7 * i / 8.0
+			var pe := Vector3(sin(a) * 0.15, 0.44, 0.03 + cos(a) * 0.13)
+			f.osso(pe, pe + Vector3(sin(a) * 0.2, 0.36, cos(a) * 0.14), 0.05, 0.012, VIOLETA.lerp(v["detalhe"], 0.5 * (i % 2)))
+		for sx: float in [-1.0, 1.0]:
+			f.bola(0.115, Vector3(sx * 0.25, 0.43, 0), LATAO, Vector3(1.1, 0.7, 1.1), Vector3(0, 0, sx * -18), Forma.METAL)
+			f.osso(Vector3(sx * 0.27, 0.47, 0), Vector3(sx * 0.44, 0.62, 0.02), 0.05, 0.008, LATAO, Forma.METAL)
+		f.cil(0.095, 0.095, 0.03, Vector3(0, 0.28, -0.155), LATAO, Vector3(90, 0, 0), Forma.METAL, 20)
+		f.cil(0.075, 0.075, 0.036, Vector3(0, 0.28, -0.158), VIOLETA.lightened(0.35), Vector3(90, 0, 0), Forma.BRILHO, 20)
 	elif quem == "cora":
 		f.caixa(Vector3(0.05, 0.4, 0.31), Vector3(-0.1, 0.27, 0), roupa.lightened(0.2), Vector3.ZERO, 0.02)
 		f.caixa(Vector3(0.05, 0.4, 0.31), Vector3(0.1, 0.27, 0), roupa.lightened(0.2), Vector3.ZERO, 0.02)
@@ -227,18 +251,24 @@ func _cabeca() -> void:
 		f.bola(0.06, Vector3(sx * 0.285, -0.02, 0.01), pele, Vector3(0.55, 1.0, 0.8))
 		f.bola(0.045, Vector3(sx * 0.16, -0.095, -0.209), pele.lerp(Color(0.95, 0.35, 0.3), 0.28), Vector3(1.0, 0.62, 0.2), Vector3(0, -sx * 35, 0)) # bochecha
 		var bravo: float = 7.0 if v.has("heroi") else -8.0 # herói decidido, aldeão simpático
-		if v["penteado"] not in ["gorro"]:
+		if v.has("brava"): # sobrancelha caída para o meio
+			f.osso(Vector3(sx * 0.045, 0.088, -0.279), Vector3(sx * 0.125, 0.128, -0.258), 0.013, 0.016, cab)
+			f.osso(Vector3(sx * 0.125, 0.128, -0.258), Vector3(sx * 0.195, 0.162, -0.205), 0.016, 0.006, cab)
+		elif v["penteado"] not in ["gorro"]:
 			f.caixa(Vector3(0.105, 0.024, 0.03), Vector3(sx * 0.112, 0.122, -0.247), cab if v["penteado"] != "idosa" else Color(0.7, 0.7, 0.74), Vector3(14, -sx * 22, sx * bravo), 0.01)
 	f.bola(0.031, Vector3(0, -0.05, -0.283), pele.lightened(0.05), Vector3(1.0, 0.85, 0.9))
 	# sorriso leve desenhado sobre a pele
 	var ant := Vector3.ZERO
 	for i in 7:
 		var x: float = -0.05 + 0.1 * i / 6.0
-		var y: float = -0.135 + 0.018 * pow(x / 0.05, 2.0)
+		var y: float = -0.135 + 0.018 * pow(x / 0.05, 2.0) * (-1.0 if v.has("brava") else 1.0)
 		var p := Vector3(x, y, -0.95 * sqrt(0.0841 - x * x - y * y) - 0.002)
 		if i > 0:
-			f.osso(ant, p, 0.007, 0.007, Color(0.42, 0.13, 0.12))
+			f.osso(ant, p, 0.007, 0.007, Color(0.42, 0.13, 0.12) if not v.has("brava") else Color(0.55, 0.05, 0.35))
 		ant = p
+	if v.has("brava"): # sombra nos olhos
+		for sx: float in [-1.0, 1.0]:
+			f.bola(0.082, Vector3(sx * 0.112, 0.022, -0.222), Color(0.48, 0.2, 0.62), Vector3(0.95, 1.1, 0.5), Vector3(0, -sx * 20, 0))
 	if v.has("sardas"):
 		for s: Vector2 in [Vector2(-0.13, -0.05), Vector2(-0.17, -0.06), Vector2(-0.15, -0.08), Vector2(0.13, -0.05), Vector2(0.17, -0.06), Vector2(0.15, -0.08)]:
 			f.bola(0.008, Vector3(s.x, s.y, -0.95 * sqrt(0.0841 - s.x * s.x - s.y * s.y) - 0.002), Color(0.72, 0.42, 0.28))
@@ -372,6 +402,22 @@ func _cabelo(f: Forma, estilo: String, cor: Color) -> void:
 				f.osso(Vector3(-0.18 + i * 0.06, 0.24, -0.16), Vector3(-0.2 + i * 0.066, 0.15, -0.235), 0.05, 0.035, cor)
 			f.anel(0.27, 0.32, Vector3(0, 0.2, 0.02), LATAO, Vector3(-8, 0, 0), Forma.METAL)
 			f.bola(0.05, Vector3(0, 0.27, -0.27), Color(0.1, 0.75, 0.7), Vector3(0.8, 1.3, 0.6))
+		"rainha": # cabelo comprido de prata e coroa de pontas
+			for i in 13:
+				var a: float = 0.1 + (PI - 0.2) * i / 12.0
+				var d := Vector3(cos(a) * 0.24, 0.08, sin(a) * 0.22 + 0.04)
+				f.osso(d, Vector3(d.x * 1.25, -0.42, d.z * 1.35 + 0.02), 0.085, 0.06, cor.darkened(0.07 * (i % 2)))
+				f.osso(Vector3(d.x * 1.25, -0.42, d.z * 1.35 + 0.02), Vector3(d.x * 1.15, -0.78 + 0.08 * (i % 3), d.z * 1.6), 0.06, 0.012, cor.darkened(0.07 * (i % 2)))
+			for i in 9:
+				var a: float = PI * i / 8.0
+				f.bola(0.075, Vector3(cos(a) * 0.22, 0.13 + sin(a) * 0.09, -0.1 - sin(a) * 0.06), cor)
+			for i in 9:
+				var a: float = TAU * i / 9.0 - PI * 0.5
+				var d := Vector3(cos(a), 0, sin(a))
+				var alto: float = 0.36 if i == 0 else 0.26 if i % 2 == 0 else 0.18
+				f.osso(Vector3(0, 0.23, 0.02) + d * 0.235, Vector3(0, 0.23 + alto, 0.02) + d * 0.3, 0.045, 0.006, LATAO, Forma.METAL)
+			f.anel(0.2, 0.275, Vector3(0, 0.23, 0.02), LATAO, Vector3.ZERO, Forma.METAL)
+			f.bola(0.045, Vector3(0, 0.27, -0.25), VIOLETA.lightened(0.3), Vector3(0.8, 1.3, 0.6), Vector3.ZERO, Forma.BRILHO)
 		"idosa":
 			for i in 12:
 				var a: float = PI * i / 11.0
@@ -519,6 +565,42 @@ func _faz_cajado() -> void:
 	f.cil(0.082, 0.0, 0.15, Vector3(0, 0.075, 0), Color(0.8, 0.45, 1.0), Vector3.ZERO, Forma.BRILHO, 6)
 	f.cil(0.0, 0.082, 0.12, Vector3(0, -0.06, 0), Color(0.62, 0.3, 1.0), Vector3.ZERO, Forma.BRILHO, 6)
 	f.no(_pedra, false)
+
+
+## Cetro da Rainha: o ponteiro grande que ela arrancou do relógio. Atrás dela flutua o mostrador, vazio.
+var mostrador: Node3D
+
+
+func _faz_cetro() -> void:
+	espada = Node3D.new()
+	espada.position = Vector3(0, -0.045, -0.02)
+	(j["maoD"] as Node3D).add_child(espada)
+	var f := Forma.new()
+	f.osso(Vector3(0, -0.62, 0), Vector3(0, 0.8, 0), 0.022, 0.026, LATAO, Forma.METAL)
+	f.anel(0.09, 0.13, Vector3(0, 0.93, 0), LATAO, Vector3(90, 0, 0), Forma.METAL)
+	for sx: float in [-1.0, 1.0]:
+		f.osso(Vector3(sx * 0.02, 1.06, 0), Vector3(sx * 0.13, 1.15, 0), 0.03, 0.02, LATAO, Forma.METAL)
+		f.osso(Vector3(sx * 0.13, 1.15, 0), Vector3(0, 1.48, 0), 0.03, 0.006, LATAO, Forma.METAL)
+	f.no(espada)
+	_pedra = Node3D.new()
+	_pedra.position = Vector3(0, 0.93, 0)
+	espada.add_child(_pedra)
+	f = Forma.new()
+	f.bola(0.075, Vector3.ZERO, Color(0.85, 0.5, 1.0), Vector3.ONE, Vector3.ZERO, Forma.BRILHO)
+	f.no(_pedra, false)
+	mostrador = Node3D.new()
+	mostrador.position = Vector3(0, 0.62, 0.42)
+	(j["tronco"] as Node3D).add_child(mostrador)
+	f = Forma.new()
+	f.anel(0.74, 0.8, Vector3.ZERO, LATAO, Vector3(90, 0, 0), Forma.METAL)
+	f.anel(0.56, 0.585, Vector3.ZERO, VIOLETA.lightened(0.2), Vector3(90, 0, 0), Forma.BRILHO)
+	for i in 12:
+		var a: float = TAU * i / 12.0
+		f.caixa(Vector3(0.05, 0.16 if i % 3 == 0 else 0.09, 0.03), Vector3(sin(a), cos(a), 0) * 0.67, Color(1.0, 0.85, 0.5), Vector3(0, 0, -rad_to_deg(a)), 0.0, Forma.BRILHO)
+		f.cil(0.035, 0.0, 0.2 if i % 3 == 0 else 0.11, Vector3(sin(a), cos(a), 0) * 0.87, LATAO, Vector3(0, 0, -rad_to_deg(a)), Forma.METAL, 5)
+	f.no(mostrador, false)
+	_pano(Vector3(0, 0.44, 0.17), 0.52, 0.27, 4, visual["detalhe"], Vector3.ZERO)
+	classe = "mago" # segura o cetro sempre em pé
 
 
 ## Chapéu de pano com aba larga e a ponta caída.

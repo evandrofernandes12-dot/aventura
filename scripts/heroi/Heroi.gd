@@ -195,7 +195,7 @@ func _physics_process(dt: float) -> void:
 	global_position.x = clampf(global_position.x, Mundo.LIMITE.position.x, Mundo.LIMITE.end.x)
 	global_position.z = clampf(global_position.z, Mundo.LIMITE.position.y, Mundo.LIMITE.end.y)
 	var chao: float = Mundo.altura(global_position.x, global_position.z)
-	if global_position.y < chao - 1.5 and Mundo.regiao != 4: # nunca deixa cair para baixo do mundo
+	if global_position.y < chao - 1.5 and Mundo.regiao < 4: # nunca deixa cair para baixo do mundo
 		global_position.y = chao + 0.3
 		velocity.y = 0.0
 	if global_position.y < Mundo.PERIGO_Y and acao != "caiu":
@@ -569,10 +569,11 @@ func _espada_voando(dt: float) -> void:
 
 func _clarao() -> void:
 	var s: Sombra = jogo.mais_perto(global_position, 7.0)
-	if s == null: # só gasta quando tem alguém para ofuscar
+	var selo: Vector3 = jogo.selo_do_sol(global_position)
+	if s == null and selo == Vector3.INF: # só gasta quando tem alguém para ofuscar
 		return
 	sol = SOL_ESPERA
-	olha(s.global_position - global_position)
+	olha((s.global_position if s != null else selo) - global_position)
 	Som.toca("sol", -3.0)
 	Efeito.faisca(jogo, global_position + Vector3(0, 1.1, 0) + frente() * 0.7, Color(1.0, 0.88, 0.45), 46)
 	jogo.clarao(global_position, frente())

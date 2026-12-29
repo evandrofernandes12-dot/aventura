@@ -7,6 +7,7 @@ var dono: Sombra
 var vel := Vector3.ZERO
 var raio: float = 0.3
 var areia: bool = false
+var _tom := Neve.GELO
 var _t: float = 0.0
 var _devolvida: bool = false
 
@@ -24,11 +25,15 @@ static func atira(j: Jogo, quem: Sombra, de: Vector3, rapidez: float, r: float, 
 
 
 func _ready() -> void:
+	if Mundo.regiao == 4 or dono is Drone:
+		_tom = Futuro.CIANO
+	elif Mundo.regiao == 5 and dono.nome_chefe != "":
+		_tom = Boneco.LATAO
 	var f := Forma.new()
 	for i in 6:
 		var a: float = i * 1.9
 		f.cil(raio * 0.4, 0.0, raio * 1.9, Vector3(cos(a), sin(a * 1.7), sin(a)) * raio * 0.45, _cor(), Vector3(i * 61, i * 37, i * 83), Forma.METAL, 5)
-	f.bola(raio * 0.62, Vector3.ZERO, Color(1.0, 0.6, 0.2) if areia else Color(0.45, 0.8, 1.0) if Mundo.regiao != 4 else Futuro.ROSA, Vector3.ONE, Vector3.ZERO, Forma.BRILHO)
+	f.bola(raio * 0.62, Vector3.ZERO, Color(1.0, 0.6, 0.2) if areia else Color(0.45, 0.8, 1.0) if Mundo.regiao < 4 or dono.nome_chefe == "" and not dono is Drone else Boneco.VIOLETA if Mundo.regiao == 5 and not dono is Drone else Futuro.ROSA, Vector3.ONE, Vector3.ZERO, Forma.BRILHO)
 	f.no(self)
 
 
@@ -56,7 +61,7 @@ func _physics_process(dt: float) -> void:
 
 
 func _cor() -> Color:
-	return Deserto.OURO if areia else Neve.GELO if Mundo.regiao != 4 else Futuro.CIANO
+	return Deserto.OURO if areia else _tom
 
 
 func _quebra() -> void:

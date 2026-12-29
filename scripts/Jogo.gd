@@ -1,8 +1,8 @@
 class_name Jogo
 extends Node3D
-## Cena principal: menu, Vila do Presente (parte 1), Montanhas do Norte (parte 2), Vale dos Dentes (parte 3) Império do Sol Parado (parte 4) e Ilhas do Amanhã (parte 5), ligados por portais.
+## Cena principal: menu, Vila do Presente (parte 1), Montanhas do Norte (parte 2), Vale dos Dentes (parte 3) Império do Sol Parado (parte 4) Ilhas do Amanhã (parte 5) e Torre da Rainha (parte 6), ligados por portais.
 ## Atalhos de teste (não aparecem para o jogador): no computador `-- ir=campo`, no navegador `?ir=campo`.
-##   ir = menu | vila | campo | circulo | norte | runas | gigante | vale | ovos | muro | rex | deserto | espelhos | templo | futuro | ilhas | guardiao · heroi = nara | teo · classe = guerreiro | arqueiro | mago · toque = 1 · robo = 1 · foto = arquivo.png
+##   ir = menu | vila | campo | circulo | norte | runas | gigante | vale | ovos | muro | rex | deserto | espelhos | templo | futuro | ilhas | guardiao | torre | rainha | festa · heroi = nara | teo · classe = guerreiro | arqueiro | mago · toque = 1 · robo = 1 · foto = arquivo.png
 
 const SOMBRAS: Array[Vector3] = [Vector3(-14, 0, -24), Vector3(17, 0, -34), Vector3(-7, 0, -50)]
 const INICIO := Vector3(0, 0.2, 47)
@@ -36,9 +36,17 @@ const ALDEOES_FUTURO: Array = [
 	["zeca", "Zeca-9", Vector3(-10.7, 0, 34.0), 270.0],
 	["lumi", "Lumi", Vector3(1.9, 0, 22.6), 170.0],
 ]
-const LUGARES: Dictionary = {"norte": 1, "runas": 1, "gigante": 1, "volta_norte": 1, "vale": 2, "ovos": 2, "muro": 2, "rex": 2, "volta_vale": 2, "deserto": 3, "espelhos": 3, "templo": 3, "volta_deserto": 3, "futuro": 4, "ilhas": 4, "guardiao": 4}
+const INICIO_TORRE := Vector3(0, 1.2, 47)
+const VISITAS: Array = [ # depois do fim, gente de todas as épocas vem para a festa na vila
+	["aurora", "Aurora", Vector3(-6.3, 0, 38.6), 120.0],
+	["astrid", "Astrid", Vector3(6.4, 0, 39.6), 60.0],
+	["kira", "Kira", Vector3(-6.9, 0, 42.6), 200.0],
+	["zahra", "Zahra", Vector3(6.6, 0, 43.4), 20.0],
+	["iris", "Íris", Vector3(-3.4, 0, 45.4), 200.0],
+]
+const LUGARES: Dictionary = {"norte": 1, "runas": 1, "gigante": 1, "volta_norte": 1, "vale": 2, "ovos": 2, "muro": 2, "rex": 2, "volta_vale": 2, "deserto": 3, "espelhos": 3, "templo": 3, "volta_deserto": 3, "futuro": 4, "ilhas": 4, "guardiao": 4, "volta_futuro": 4, "torre": 5, "rainha": 5}
 # a ordem fica gravada no progresso: só acrescentar no fim
-enum { CONHECER, CACAR, FECHAR, LIVRE, CHEGAR, RUNAS, GIGANTE, FIM, CHEGAR_VALE, OVOS, MURO, REX, FIM_VALE, CHEGAR_DESERTO, ESPELHOS, TEMPLO, FIM_DESERTO, CHEGAR_FUTURO, NUCLEOS, GUARDIAO, FIM_FUTURO }
+enum { CONHECER, CACAR, FECHAR, LIVRE, CHEGAR, RUNAS, GIGANTE, FIM, CHEGAR_VALE, OVOS, MURO, REX, FIM_VALE, CHEGAR_DESERTO, ESPELHOS, TEMPLO, FIM_DESERTO, CHEGAR_FUTURO, NUCLEOS, GUARDIAO, FIM_FUTURO, CHEGAR_TORRE, SELOS, RAINHA, FIM_JOGO }
 
 static var destino: Dictionary = {} # para onde ir quando a cena recomeça (portal)
 var runas: int = 0 # cada bit é uma runa já pega
@@ -47,6 +55,8 @@ var ovos: int = 0 # cada bit é um ovo já resgatado
 var trovoada: Trovoada
 var imperio: Imperio # só no deserto
 var amanha: Amanha # só no futuro
+var subida: Subida # só na torre
+var selos: int = 0 # cada bit é um Selo do Tempo aberto
 var nucleos: int = 0 # cada bit é um Núcleo do Tempo ligado
 var _filhotes: Array[Trovoada] = []
 var _ovos_no: Array[Node3D] = []
@@ -102,11 +112,13 @@ func _ready() -> void:
 	_resolucao()
 	var ir: String = arg("ir") if destino.is_empty() else (destino["ir"] as String)
 	Mundo.prepara(int(LUGARES.get(ir, 0)))
-	Som.lugar(["musica_vila", "musica_neve", "musica_vale", "musica_deserto", "musica_futuro"][Mundo.regiao], "musica_luta")
+	var do_salvo: bool = destino["continua"] if not destino.is_empty() else ir in ["", "menu"]
+	Mundo.salvo = ir == "festa" or do_salvo and int(Save.le("fase", 0)) >= FIM_JOGO
+	Som.lugar(["musica_vila", "musica_neve", "musica_vale", "musica_deserto", "musica_futuro", "musica_torre"][Mundo.regiao] if not Mundo.salvo or Mundo.regiao not in [0, 5] else "musica_fim", "musica_luta")
 	add_child(mundo)
 	add_child(camera)
 	camera.make_current()
-	for a: Array in [ALDEOES, ALDEOES_NORTE, ALDEOES_VALE, ALDEOES_DESERTO, ALDEOES_FUTURO][Mundo.regiao]:
+	for a: Array in [ALDEOES, ALDEOES_NORTE, ALDEOES_VALE, ALDEOES_DESERTO, ALDEOES_FUTURO, []][Mundo.regiao] + (VISITAS if Mundo.salvo and Mundo.regiao == 0 else []):
 		var b := Boneco.new()
 		add_child(b)
 		b.monta(a[0])
@@ -165,7 +177,11 @@ func _abre_menu(tela: CanvasLayer) -> void:
 			Save.grava("heroi", menu.escolhido)
 			Save.grava("classe", menu.classe)
 			menu.visible = false
-			viaja(["vila", "norte", "vale", "deserto", "futuro"][int(Save.le("regiao", 0))], true)
+			viaja(["vila", "norte", "vale", "deserto", "futuro", "torre"][int(Save.le("regiao", 0))], true)
+		elif not continua and Mundo.salvo: # começar de novo: o céu volta a ter a Fenda
+			Save.grava("classe", menu.classe)
+			menu.visible = false
+			viaja("vila", false)
 		else:
 			_comeca(continua, "vila"))
 	camera.solta = true
@@ -213,12 +229,15 @@ func _comeca(continua: bool, lugar: String) -> void:
 		elif Mundo.regiao == 4:
 			mortas = int(Save.le("mortas_futuro", 0))
 			nucleos = int(Save.le("nucleos", 0))
+		elif Mundo.regiao == 5:
+			mortas = int(Save.le("mortas_torre", 0))
+			selos = int(Save.le("selos", 0))
 	else:
-		fase = {"campo": CACAR, "circulo": FECHAR, "norte": CHEGAR, "runas": RUNAS, "gigante": GIGANTE, "vale": CHEGAR_VALE, "ovos": OVOS, "muro": MURO, "rex": REX, "deserto": CHEGAR_DESERTO, "espelhos": ESPELHOS, "templo": TEMPLO, "futuro": CHEGAR_FUTURO, "ilhas": NUCLEOS, "guardiao": GUARDIAO}.get(lugar, CONHECER)
+		fase = {"campo": CACAR, "circulo": FECHAR, "norte": CHEGAR, "runas": RUNAS, "gigante": GIGANTE, "vale": CHEGAR_VALE, "ovos": OVOS, "muro": MURO, "rex": REX, "deserto": CHEGAR_DESERTO, "espelhos": ESPELHOS, "templo": TEMPLO, "futuro": CHEGAR_FUTURO, "ilhas": NUCLEOS, "guardiao": GUARDIAO, "torre": CHEGAR_TORRE, "rainha": RAINHA, "festa": FIM_JOGO}.get(lugar, CONHECER)
 		runas = 7 if lugar == "gigante" or Mundo.regiao >= 2 else 0
 		ovos = 7 if lugar in ["muro", "rex"] or Mundo.regiao >= 3 else 0
-		espelhos = 3 if lugar == "templo" or Mundo.regiao == 4 else 0
-		nucleos = 7 if lugar == "guardiao" else 0
+		espelhos = 3 if lugar == "templo" or Mundo.regiao >= 4 else 0
+		nucleos = 7 if lugar == "guardiao" or Mundo.regiao == 5 else 0
 	if Mundo.regiao == 1:
 		fase = maxi(fase, CHEGAR)
 	elif Mundo.regiao == 2:
@@ -227,10 +246,14 @@ func _comeca(continua: bool, lugar: String) -> void:
 		fase = maxi(fase, CHEGAR_DESERTO)
 	elif Mundo.regiao == 4:
 		fase = maxi(fase, CHEGAR_FUTURO)
-	if lugar == "circulo":
+	elif Mundo.regiao == 5:
+		fase = maxi(fase, CHEGAR_TORRE)
+	if lugar in ["circulo", "festa"]:
 		mortas = 7
 	elif lugar == "guardiao":
 		mortas = 63
+	elif lugar == "rainha":
+		mortas = 255
 	cacos = 0
 	heroi = Heroi.new()
 	heroi.jogo = self
@@ -240,7 +263,7 @@ func _comeca(continua: bool, lugar: String) -> void:
 	heroi.tem_voo = fase >= RUNAS
 	heroi.tem_sol = fase >= ESPELHOS
 	heroi.tem_impulso = fase >= NUCLEOS
-	var onde_s: Array[Vector3] = [SOMBRAS, SOMBRAS_NORTE, [] as Array[Vector3], [] as Array[Vector3], [] as Array[Vector3]][Mundo.regiao]
+	var onde_s: Array[Vector3] = [SOMBRAS, SOMBRAS_NORTE, [] as Array[Vector3], [] as Array[Vector3], [] as Array[Vector3], [] as Array[Vector3]][Mundo.regiao]
 	for i in onde_s.size():
 		if mortas & (1 << i):
 			cacos += 1
@@ -264,7 +287,9 @@ func _comeca(continua: bool, lugar: String) -> void:
 		_monta_deserto(mortas)
 	elif Mundo.regiao == 4:
 		_monta_futuro(mortas)
-	var onde: Vector3 = {"vila": INICIO, "norte": INICIO_NORTE, "runas": Vector3(3, 0, 20), "gigante": Vector3(0, 0, -46), "volta": Vector3(0, 0, -64), "volta_norte": Vector3(0, 0, -62), "vale": INICIO_VALE, "ovos": Vector3(-3, 0, 19), "muro": Vector3(6, 0, 22), "rex": Vector3(0, 0, -53), "volta_vale": Vector3(0, 0, -57), "deserto": INICIO_DESERTO, "espelhos": Vector3(-3, 0, 16), "templo": Vector3(0, 0, -24), "volta_deserto": Vector3(0, 0, -57), "futuro": INICIO_FUTURO, "ilhas": Vector3(0, 0, 9), "guardiao": Vector3(2.8, 0, -31), "campo": Vector3(-7, 0, -13), "circulo": Vector3(0, 0, -60)}.get(lugar, INICIO)
+	elif Mundo.regiao == 5:
+		_monta_torre(mortas)
+	var onde: Vector3 = {"vila": INICIO, "norte": INICIO_NORTE, "runas": Vector3(3, 0, 20), "gigante": Vector3(0, 0, -46), "volta": Vector3(0, 0, -64), "volta_norte": Vector3(0, 0, -62), "vale": INICIO_VALE, "ovos": Vector3(-3, 0, 19), "muro": Vector3(6, 0, 22), "rex": Vector3(0, 0, -53), "volta_vale": Vector3(0, 0, -57), "deserto": INICIO_DESERTO, "espelhos": Vector3(-3, 0, 16), "templo": Vector3(0, 0, -24), "volta_deserto": Vector3(0, 0, -57), "futuro": INICIO_FUTURO, "ilhas": Vector3(0, 0, 9), "guardiao": Vector3(2.8, 0, -31), "volta_futuro": Vector3(0, 0, -62), "torre": INICIO_TORRE, "rainha": Vector3(0, 0, 4), "festa": Vector3(0, 0, 45.5), "campo": Vector3(-7, 0, -13), "circulo": Vector3(0, 0, -60)}.get(lugar, INICIO)
 	heroi.global_position = Vector3(onde.x, maxf(0.0, Mundo.altura(onde.x, onde.z)) + 0.2, onde.z)
 	camera.alvo = heroi
 	camera.solta = false
@@ -285,6 +310,21 @@ func _comeca(continua: bool, lugar: String) -> void:
 	_atualiza_objetivo()
 	if Mundo.regiao > 0:
 		_grava()
+	if lugar == "festa":
+		_grava()
+		if not Save.le("epilogo", false): # só na primeira vez
+			_festa()
+	if fase == CHEGAR_TORRE and Mundo.regiao == 5:
+		_fala([["Tico", "Bzzt... Aqui os meus ponteiros não sabem para onde ir. É o lugar onde o tempo parou."],
+			["Rainha Sem Hora", "Então você veio mesmo. Olhe em volta. Guardei um pedacinho de cada época. Só os bonitos."],
+			["Rainha Sem Hora", "A escada até mim está trancada por quatro Selos. Um em cada pedaço. Boa sorte, criança."],
+			["Tico", "Cada selo parece pedir uma coisa que a gente JÁ sabe fazer: voar, quebrar, brilhar e atravessar!"]],
+			func() -> void:
+				fase = SELOS
+				Som.toca("missao")
+				_atualiza_objetivo()
+				hud.avisa("Voe até as quatro ilhas e abra os Selos", 4.0)
+				_grava())
 	if fase == CHEGAR_FUTURO and Mundo.regiao == 4:
 		_fala([["Tico", "Bzzt! BZZT! Carros que voam! Ilhas que voam! Até EU me sinto antigo aqui!"],
 			["Tico", "Não chegue muito na beirada: lá embaixo só tem nuvem. Vamos falar com a moça de cabelo azul?"]])
@@ -322,7 +362,79 @@ func _abre_portal_futuro() -> void:
 	mundo.abre_portal(Mundo.no_chao(8.5, -66.0), "futuro", "ILHAS DO AMANHÃ")
 
 
+func _abre_portal_torre() -> void:
+	mundo.abre_portal(Mundo.no_chao(0, -78.0), "torre", "TORRE DA RAINHA")
+
+
+func _monta_torre(mortas: int) -> void:
+	if fase >= RAINHA:
+		selos = 15
+	subida = Subida.new()
+	subida.jogo = self
+	add_child(subida)
+	subida.monta(mortas)
+	cacos = subida.pegos()
+	if fase >= FIM_JOGO:
+		mundo.abre_portal(Mundo.no_chao(0, 36.0), "festa", "VILA DO PRESENTE")
+	_flocos = Neve.flocos() # areia dourada do tempo, subindo
+	(_flocos.mesh as SphereMesh).material = Mundo.luz(Color(1.0, 0.78, 0.4), 1.4)
+	_flocos.amount = 44
+	_flocos.direction = Vector3(0.1, 1, 0.1)
+	_flocos.spread = 40.0
+	_flocos.initial_velocity_min = 0.3
+	_flocos.initial_velocity_max = 1.0
+	add_child(_flocos)
+
+
+## Espelho escuro do Selo do Deserto, se der para limpar com a luz do escudo (INF = não).
+func selo_do_sol(p: Vector3) -> Vector3:
+	return subida.espelho(p) if subida != null else Vector3.INF
+
+
+func _venceu_rainha() -> void:
+	fase = FIM_JOGO
+	hud.muda_objetivo("")
+	_grava()
+	Som.lugar("musica_fim", "musica_luta")
+	Controle.limpa()
+	subida.despedida()
+
+
+## Festa na vila: a última cena e os créditos.
+func _festa() -> void:
+	var c := Vector3(Mundo.PRACA.x, 0, Mundo.PRACA.y)
+	heroi.gesto = "vitoria"
+	heroi.boneco.rotation.y = PI
+	var linhas: Array = [[1.0, "O relógio da vila voltou a bater", ""], [5.4, "Ninguém ficou parado no tempo", ""], [10.0, "FENDA", "A RAINHA SEM HORA"], [15.2, "FIM", "Obrigado por jogar!"]]
+	var quando: Array = []
+	for l: Array in linhas:
+		quando.append([l[0], func() -> void:
+			hud._titulo_t = 0.0
+			hud.titulo = l[1]
+			hud.subtitulo = l[2]])
+	quando.append([1.2, func() -> void: Som.toca("selo", -2.0, 0.6)])
+	for k in 6:
+		quando.append([10.4 + k * 1.3, func() -> void:
+			Efeito.faisca(self, c + Vector3(-9.0 + 3.6 * k, 8.0 + 2.0 * (k % 3), -4.0), Torre.LUZ[k % 4], 50)
+			Som.toca("estouro", -12.0, 1.4 + 0.1 * k)])
+	quando.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	Cena.roda(self, [
+		{"dur": 5.0, "de": c + Vector3(3.0, 5.2, 7.0), "ate": c + Vector3(1.4, 6.6, 5.4), "olha": c + Vector3(0, 6.4, 0), "olha2": c + Vector3(0, 7.0, 0), "fov": 50.0},
+		{"dur": 4.6, "de": c + Vector3(-11.0, 2.4, 5.0), "ate": c + Vector3(-8.4, 2.0, 6.6), "olha": c + Vector3(-4.5, 1.2, 0.0), "olha2": c + Vector3(-3.0, 1.2, 2.5), "fov": 52.0},
+		{"dur": 5.2, "de": c + Vector3(0, 2.6, 13.6), "ate": c + Vector3(0, 4.0, 17.0), "olha": c + Vector3(0, 2.6, 0), "olha2": c + Vector3(0, 4.0, 0), "fov": 60.0},
+		{"dur": 4.8, "de": c + Vector3(0, 9.0, 21.0), "ate": c + Vector3(0, 16.0, 27.0), "olha": c + Vector3(0, 6.0, -6.0), "olha2": c + Vector3(0, 12.0, -40.0), "fov": 62.0},
+	], quando, func() -> void:
+		heroi.gesto = ""
+		hud.subtitulo = ""
+		Save.grava("epilogo", true)
+		_fala([["Tico", "Conseguimos. Bzzt! E olhe quem veio para a festa: gente de TODAS as épocas!"],
+			["Tico", "Os portais ficaram mansinhos. Dá para visitar todo mundo quando quiser. Vamos falar com a Aurora?"]],
+			func() -> void: hud.avisa("Converse com todos e explore à vontade!", 6.0)), null)
+
+
 func _monta_futuro(mortas: int) -> void:
+	if fase >= FIM_FUTURO:
+		_abre_portal_torre()
 	amanha = Amanha.new()
 	amanha.jogo = self
 	if fase >= GUARDIAO:
@@ -353,6 +465,8 @@ func _monta_deserto(mortas: int) -> void:
 
 ## Escudo do Sol: ofusca quem está na frente.
 func clarao(p: Vector3, dir: Vector3) -> void:
+	if selo_do_sol(p) != Vector3.INF:
+		subida.pega(2)
 	for s in sombras:
 		if is_instance_valid(s) and s.viva():
 			var d: Vector3 = s.global_position - p
@@ -767,7 +881,11 @@ func _venceu_guardiao() -> void:
 		["Rainha Sem Hora", "Chega de épocas. Você sabe onde eu moro, criança. A torre no meio de todos os tempos."],
 		["Rainha Sem Hora", "Suba, se tiver coragem. Lá em cima não existe ontem nem amanhã. Só EU."],
 		["Tico", "A torre dela... a gente viu essa torre no horizonte desde o começo. É a última parada."]],
-		func() -> void: hud.avisa("Fim da quinta parte · continue explorando!", 6.0))
+		func() -> void:
+			_abre_portal_torre()
+			_atualiza_objetivo()
+			Som.toca("portal")
+			hud.avisa("O último portal se abriu na arena!", 5.0))
 
 
 func _venceu_gigante() -> void:
@@ -793,18 +911,27 @@ func _venceu_gigante() -> void:
 
 func _atualiza_objetivo() -> void:
 	if fase >= LIVRE and Mundo.regiao == 0:
-		hud.muda_objetivo("Entre no portal do Círculo de Pedra" if fase < FIM_FUTURO else "")
+		hud.muda_objetivo("Entre no portal do Círculo de Pedra" if fase < FIM_JOGO else "")
 		return
 	if fase >= FIM and Mundo.regiao == 1:
-		hud.muda_objetivo("Entre no portal da arena do Gigante" if fase < FIM_FUTURO else "")
+		hud.muda_objetivo("Entre no portal da arena do Gigante" if fase < FIM_JOGO else "")
 		return
 	if fase >= FIM_VALE and Mundo.regiao == 2:
-		hud.muda_objetivo("Entre no portal da arena do Rei Dentada" if fase < FIM_FUTURO else "")
+		hud.muda_objetivo("Entre no portal da arena do Rei Dentada" if fase < FIM_JOGO else "")
 		return
 	if fase >= FIM_DESERTO and Mundo.regiao == 3:
-		hud.muda_objetivo("Entre no portal da arena da Naja" if fase < FIM_FUTURO else "")
+		hud.muda_objetivo("Entre no portal da arena da Naja" if fase < FIM_JOGO else "")
+		return
+	if fase >= FIM_FUTURO and Mundo.regiao == 4:
+		hud.muda_objetivo("Entre no portal da arena do Guardião" if fase < FIM_JOGO else "")
 		return
 	match fase:
+		CHEGAR_TORRE, SELOS:
+			hud.muda_objetivo("Abra os Selos do Tempo nas ilhas  (%d de 4)" % cacos)
+		RAINHA:
+			hud.muda_objetivo("Suba a escada das horas e enfrente a Rainha")
+		FIM_JOGO:
+			hud.muda_objetivo("Volte para a vila pelo portal" if Mundo.regiao == 5 else "")
 		CHEGAR:
 			hud.muda_objetivo("Fale com Astrid na aldeia")
 		RUNAS:
@@ -831,8 +958,6 @@ func _atualiza_objetivo() -> void:
 			hud.muda_objetivo("Ligue os Núcleos do Tempo nas ilhas  (%d de 3)" % cacos)
 		GUARDIAO:
 			hud.muda_objetivo("Siga a ponte de luz e vença o Guardião")
-		FIM_FUTURO:
-			hud.muda_objetivo("")
 		CONHECER:
 			hud.muda_objetivo("Fale com a Vovó Odila na praça")
 		CACAR:
@@ -844,12 +969,12 @@ func _atualiza_objetivo() -> void:
 
 
 func _grava() -> void:
-	var mortas: int = [7, 15, 63, 63, 63][Mundo.regiao]
+	var mortas: int = [7, 15, 63, 63, 63, 255][Mundo.regiao]
 	for s in sombras:
 		if is_instance_valid(s) and s.viva() and s.nome_chefe == "":
 			mortas &= ~(1 << s.indice)
 	Save.grava("fase", fase)
-	Save.grava(["mortas", "mortas_norte", "mortas_vale", "mortas_deserto", "mortas_futuro"][Mundo.regiao], mortas)
+	Save.grava(["mortas", "mortas_norte", "mortas_vale", "mortas_deserto", "mortas_futuro", "mortas_torre"][Mundo.regiao], mortas)
 	Save.grava("runas", runas)
 	if Mundo.regiao == 2:
 		Save.grava("ovos", ovos)
@@ -866,6 +991,12 @@ func _grava() -> void:
 	elif fase < CHEGAR_FUTURO:
 		Save.grava("nucleos", 0)
 		Save.grava("mortas_futuro", 0)
+	if Mundo.regiao == 5:
+		Save.grava("selos", selos)
+	elif fase < CHEGAR_TORRE:
+		Save.grava("selos", 0)
+		Save.grava("mortas_torre", 0)
+		Save.grava("epilogo", false)
 	Save.grava("regiao", Mundo.regiao)
 	if fase < CHEGAR:
 		Save.grava("mortas_norte", 0)
@@ -874,14 +1005,20 @@ func _grava() -> void:
 ## Lugar para onde o mapa aponta.
 func meta() -> Vector3:
 	if fase >= LIVRE and Mundo.regiao == 0:
-		return mundo.portal("norte").position if mundo.portal("norte") != null and fase < FIM_FUTURO else Vector3.INF
+		return mundo.portal("norte").position if mundo.portal("norte") != null and fase < FIM_JOGO else Vector3.INF
 	if fase >= FIM and Mundo.regiao == 1:
-		return mundo.portal("vale").position if mundo.portal("vale") != null and fase < FIM_FUTURO else Vector3.INF
+		return mundo.portal("vale").position if mundo.portal("vale") != null and fase < FIM_JOGO else Vector3.INF
 	if fase >= FIM_VALE and Mundo.regiao == 2:
-		return mundo.portal("deserto").position if mundo.portal("deserto") != null and fase < FIM_FUTURO else Vector3.INF
+		return mundo.portal("deserto").position if mundo.portal("deserto") != null and fase < FIM_JOGO else Vector3.INF
 	if fase >= FIM_DESERTO and Mundo.regiao == 3:
-		return mundo.portal("futuro").position if mundo.portal("futuro") != null and fase < FIM_FUTURO else Vector3.INF
+		return mundo.portal("futuro").position if mundo.portal("futuro") != null and fase < FIM_JOGO else Vector3.INF
+	if fase >= FIM_FUTURO and Mundo.regiao == 4:
+		return mundo.portal("torre").position if mundo.portal("torre") != null and fase < FIM_JOGO else Vector3.INF
 	match fase:
+		SELOS:
+			return subida.proximo().position if subida.proximo() != null else Vector3.INF
+		FIM_JOGO:
+			return mundo.portal("festa").position if Mundo.regiao == 5 and mundo.portal("festa") != null else Vector3.INF
 		NUCLEOS:
 			return amanha.proximo().position if amanha.proximo() != null else Vector3.INF
 		ESPELHOS:
@@ -896,7 +1033,7 @@ func meta() -> Vector3:
 			return m
 		MURO:
 			return trovoada.position if heroi.montaria == null else Vector3(0, 1, Vale.MURO_Z)
-		REX, TEMPLO, GUARDIAO:
+		REX, TEMPLO, GUARDIAO, RAINHA:
 			return Vector3(Mundo.CIRCULO.x, 3.0, Mundo.CIRCULO.y)
 		CHEGAR, CHEGAR_VALE, CHEGAR_DESERTO, CHEGAR_FUTURO:
 			return aldeoes[0].position
@@ -953,6 +1090,15 @@ func _conversa_com(b: Boneco) -> void:
 	var n: String = b.get_meta("nome")
 	var nome: String = "Nara" if heroi.quem == "nara" else "Téo"
 	var arma: Dictionary = Classe.DADOS[heroi.classe]
+	if fase >= FIM_JOGO and Finais.FALAS.has(b.quem):
+		var l: Array = []
+		for x: String in Finais.FALAS[b.quem]:
+			l.append([n, x])
+		_fala(l, func() -> void:
+			if heroi.vida < Heroi.VIDA_MAX:
+				heroi.cura(10)
+				Som.toca("coracao"))
+		return
 	match b.quem:
 		"odila":
 			if fase == CONHECER:
@@ -1154,6 +1300,9 @@ func sombra_sumiu(s: Sombra) -> void:
 	if s is Naja:
 		_venceu_naja()
 		return
+	if s is Rainha: # antes do Guardião: ela é feita em cima dele
+		_venceu_rainha()
+		return
 	if s is Guardiao:
 		_venceu_guardiao()
 		return
@@ -1221,6 +1370,8 @@ func _pegou_caco() -> void:
 func bateu_no_chao(p: Vector3) -> void:
 	if fase == FECHAR and Vector2(p.x, p.z).distance_to(Mundo.CIRCULO) < 7.5:
 		_fecha_fenda()
+	if subida != null:
+		subida.bateu(p)
 
 
 func _fecha_fenda() -> void:
@@ -1277,6 +1428,8 @@ func heroi_caiu() -> void:
 		var z: float = heroi.global_position.z
 		p = INICIO_FUTURO if z > 16.0 else Mundo.no_chao(0, 9) if z > -36.0 else Mundo.no_chao(0, -53.5)
 		p.y += 0.3
+	elif Mundo.regiao == 5:
+		p = (Mundo.no_chao(0, -40.5) if heroi.global_position.y > 8.5 and heroi.global_position.z < -30.0 else Mundo.no_chao(0, 17)) + Vector3(0, 0.3, 0)
 	elif heroi.global_position.z < -46.0:
 		p = Mundo.no_chao(4.0, -39.0) + Vector3(0, 0.2, 0)
 	heroi.renasce(p)
@@ -1356,6 +1509,11 @@ func _quadro(dt: float) -> void:
 		amanha.anima(dt)
 		if is_instance_valid(chefe) and chefe.alerta():
 			Som.lugar("musica_futuro", "musica_guardiao")
+	elif Mundo.regiao == 5:
+		_flocos.global_position = camera.global_position - camera.global_basis.z * 9.0 - Vector3(0, 1, 0)
+		subida.anima(dt)
+		if is_instance_valid(chefe) and chefe.alerta():
+			Som.lugar("musica_torre", "musica_rainha")
 	if estado == "jogo" and heroi.livre and heroi.vida > 0 and heroi.montaria == null:
 		var ir: String = mundo.portal_em(heroi.global_position)
 		if ir != "":
@@ -1376,10 +1534,20 @@ func _mostra_cena() -> void:
 	elif arg("cena") == "naja" and imperio != null and imperio.fechada():
 		imperio.acesos = 3
 		imperio._abre_porta()
+	elif arg("cena") == "rainha" and subida != null and chefe != null:
+		subida._entrada()
+	elif arg("cena") == "ceu" and subida != null:
+		chefe.visible = false
+		subida._ceu_abre()
+	elif arg("cena") == "fim" and subida != null and chefe != null:
+		chefe.global_position = (chefe as Rainha).casa
+		chefe.estado = "vencida"
+		_venceu_rainha()
 
 
 func _foto() -> void:
 	var quando: int = int(arg("quadros")) if arg("quadros") != "" else 60
+	Subida.viu = arg("chefe") != "" # foto de golpe: pula a entrada da Rainha
 	if arg("pos") != "": # pos=x,y,z,giro
 		var v: PackedStringArray = arg("pos").split(",")
 		heroi.global_position = Vector3(float(v[0]), float(v[1]), float(v[2]))

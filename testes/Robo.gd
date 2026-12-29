@@ -71,11 +71,11 @@ func _physics_process(dt: float) -> void:
 	_pausa -= dt
 	var h: Heroi = j.heroi
 	var p: Vector3 = h.global_position
-	if not is_finite(p.x + p.y + p.z) or p.y < (Mundo.altura(p.x, p.z) - 2.0 if Mundo.regiao != 4 else -14.0) or p.y > 60.0:
+	if not is_finite(p.x + p.y + p.z) or p.y < (Mundo.altura(p.x, p.z) - 2.0 if Mundo.regiao < 4 else -14.0) or p.y > 60.0:
 		return _erro("herói fora do mundo")
 	if j.arg("conta") != "" and fmod(t, 5.0) < dt:
-		print("ROBO ", snappedf(t, 1), " fase ", j.fase, " pos ", p.snapped(Vector3.ONE * 0.1), " ", h.acao, " vida ", h.vida, " ", j.estado, " núcleos ", j.nucleos, " chefe ", (str(j.chefe.vida) + " " + j.chefe.estado) if is_instance_valid(j.chefe) else "-")
-	if t > 1300.0:
+		print("ROBO ", snappedf(t, 1), " fase ", j.fase, " pos ", p.snapped(Vector3.ONE * 0.1), " ", h.acao, " vida ", h.vida, " ", j.estado, " núcleos ", j.nucleos, " selos ", j.selos, " chefe ", (str(j.chefe.vida) + " " + j.chefe.estado) if is_instance_valid(j.chefe) else "-")
+	if t > 1800.0:
 		return _erro("demorou demais")
 	if h.vida <= 0 and _vivo:
 		_mortes += 1
@@ -214,9 +214,35 @@ func _physics_process(dt: float) -> void:
 			_guardiao()
 		Jogo.FIM_FUTURO:
 			_livre_t += dt
-			if j.hud.objetivo != "":
+			if _livre_t > 25.0:
+				return _erro("portal da torre não abriu")
+			var pt: Node3D = j.mundo.portal("torre")
+			if pt != null:
+				if p.z > -52.0: # jogador antigo: volta da praça até a arena
+					_livre_t = 0.0
+					_guardiao()
+				else:
+					_anda(pt.position)
+		Jogo.SELOS:
+			_selos(dt)
+		Jogo.RAINHA:
+			_rainha()
+		Jogo.FIM_JOGO:
+			_livre_t += dt
+			if Mundo.regiao == 5:
+				if _livre_t > 30.0:
+					_erro("não voltou para a vila")
+				return
+			if j.hud.objetivo != "" or j.aldeoes.size() != 8 or not Mundo.salvo:
 				return _erro("fim incompleto")
-			if _livre_t > 1.0:
+			if not _fez.has("aurora") and _livre_t < 20.0:
+				if _anda(j.aldeoes[3].position) < 2.4: # conversa com a Aurora
+					Controle.mover_toque = Vector2.ZERO
+					if _pausa <= 0.0 and h.is_on_floor():
+						_fez["aurora"] = 1
+						_clica("falar")
+						_livre_t = 0.0
+			elif _livre_t > 1.0:
 				_fim()
 
 
@@ -224,7 +250,7 @@ func _physics_process(dt: float) -> void:
 func _ilha() -> int:
 	var p: Vector3 = j.heroi.global_position
 	for i in 6:
-		var q: Vector4 = Futuro.ILHAS[i]
+		var q: Vector4 = Mundo.ilhas()[i]
 		if Vector2(p.x - q.x, p.z - q.y).length() < q.z and p.y > q.w - 0.5:
 			return i
 	return -1
@@ -237,19 +263,19 @@ var _para: int = 1 # ilha para onde está indo
 func _viaja_ilha(alvo: int) -> bool:
 	var h: Heroi = j.heroi
 	var p: Vector3 = h.global_position
-	if p.z > 14.0:
+	var aqui: int = _ilha()
+	if p.z > 14.0 if Mundo.regiao == 4 else (aqui == 0 or (p.z > 22.5 and absf(p.x) < 4.0)):
 		_segue(-999.0)
 		return false
-	var aqui: int = _ilha()
 	if h.is_on_floor() and aqui >= 0:
 		if aqui == alvo:
 			return true
 		_para = alvo if aqui == 1 else 1
-	var q: Vector4 = Futuro.ILHAS[_para]
+	var q: Vector4 = Mundo.ilhas()[_para]
 	var m := Vector3(q.x, q.w, q.y)
 	var sai: bool = true
 	if aqui >= 0:
-		var a: Vector4 = Futuro.ILHAS[aqui]
+		var a: Vector4 = Mundo.ilhas()[aqui]
 		sai = Vector2(p.x - a.x, p.z - a.y).length() > a.z - 1.6 and h.folego > 3.0
 		if h.is_on_floor() and not sai:
 			var d := Vector2(p.x - a.x, p.z - a.y)
@@ -311,7 +337,77 @@ func _guardiao() -> void:
 		else:
 			_viaja_ilha(4)
 		return
-	var g: Guardiao = j.chefe as Guardiao
+	_contra(j.chefe as Guardiao)
+
+
+## Selos da torre: voar, quebrar com o golpe no chão, iluminar com o escudo e atravessar com o Impulso.
+func _selos(dt: float) -> void:
+	var h: Heroi = j.heroi
+	var p: Vector3 = h.global_position
+	var n: Node3D = j.subida.proximo()
+	if n == null:
+		return
+	var i: int = n.get_meta("i")
+	if _ilha() != i + 2:
+		_viaja_ilha(i + 2)
+		return
+	if j.subida.guardas(i):
+		if h.acao == "voa":
+			_anda(n.position)
+			return
+		return _luta(dt)
+	var d: float = _anda(n.position)
+	match i:
+		0:
+			if d < 1.0:
+				Controle.mover_toque *= 0.2
+				if h.is_on_floor() and h.folego > 3.0:
+					_fez["voar"] = 1
+					Controle.aperta("pular")
+				elif not h.is_on_floor() and h.acao == "" and h.velocity.y < 1.0:
+					Controle.solta("pular")
+					Controle.aperta("pular")
+		1:
+			if d < 3.6:
+				Controle.mover_toque = Vector2.ZERO
+				if h.is_on_floor() and _pausa <= 0.0 and h.acao == "":
+					_clica("pular")
+					_pausa = 1.4
+				elif not h.is_on_floor() and h.velocity.y < 1.5 and h.acao == "":
+					_clica("atacar")
+		2:
+			if d < 4.5 and _pausa <= 0.0:
+				_fez["espelho"] = 1
+				_clica("escudo")
+				_pausa = 0.4
+		3:
+			if h.is_on_floor() and d < 5.2 and _pausa <= 0.0:
+				_clica("pular")
+				_pausa = 0.8
+			elif not h.is_on_floor() and h.acao == "" and h.velocity.y < 6.0 and d < 5.2:
+				_fez["impulso"] = 1
+				_clica("rolar")
+
+
+func _rainha() -> void:
+	var p: Vector3 = j.heroi.global_position
+	if p.z < -38.0 and p.y > 9.0:
+		var r := j.chefe as Rainha
+		if is_instance_valid(r) and r.estado == "dorme":
+			_anda(r.casa)
+			return
+		return _contra(r)
+	if absf(p.x) < 2.2 and p.z < 1.0:
+		_anda(Vector3(0, 0, p.z - 4.0))
+	elif _ilha() == 1:
+		_anda(Vector3(0, 0, 0.0))
+	else:
+		_viaja_ilha(1)
+
+
+func _contra(g: Guardiao) -> void:
+	var h: Heroi = j.heroi
+	var p: Vector3 = h.global_position
 	if not is_instance_valid(g) or not g.viva():
 		return
 	var fora: Vector3 = p - g.global_position
@@ -345,6 +441,19 @@ func _guardiao() -> void:
 				var falta: float = angle_difference(g._ang + TAU * i / g._n, meu) * g._sentido # raio ainda vem vindo
 				if falta > 0.0 and falta < 0.32 and h.is_on_floor() and g.t > 0.8:
 					_clica("pular")
+		"chuva":
+			_anda(p + (fora.cross(Vector3.UP) if fmod(t, 6.0) < 3.0 else -fora.cross(Vector3.UP)) + (g.casa - p) * 0.5)
+			if _pausa <= 0.0 and h.is_on_floor():
+				_clica("rolar")
+				_pausa = 0.75
+		"cupula":
+			_anda(g.global_position)
+			if h.is_on_floor() and d < 5.3 and _pausa <= 0.0:
+				_clica("pular")
+				_pausa = 0.8
+			elif not h.is_on_floor() and h.acao == "" and h.velocity.y < 6.0 and d < 5.3:
+				_fez["impulso"] = 1
+				_clica("rolar")
 		"sobe":
 			if d < 6.0:
 				_anda(p + (fora if d > 0.1 else Vector3.RIGHT))
@@ -611,12 +720,12 @@ func _luta(_dt: float) -> void:
 
 func _fim() -> void:
 	set_physics_process(false)
-	for a: String in (["atacar", "pular", "rolar", "escudo", "lancar", "falar", "voar", "montar", "girar", "ligar", "impulso"] if j.arg("ir") == "vila" else (["continuar"] if j.arg("ir") == "menu" else (["girar", "ligar", "impulso"] if j.arg("ir") == "deserto" else (["ligar", "impulso"] if j.arg("ir") == "futuro" else ["voar", "montar", "girar", "ligar"])))):
+	for a: String in (["atacar", "pular", "rolar", "escudo", "lancar", "falar", "voar", "montar", "girar", "ligar", "impulso"] if j.arg("ir") == "vila" else (["continuar"] if j.arg("ir") == "menu" else (["aurora", "espelho"] if j.arg("ir") == "torre" else ["aurora"] if j.arg("ir") == "rainha" else ["girar", "ligar", "impulso"] if j.arg("ir") == "deserto" else (["ligar", "impulso"] if j.arg("ir") == "futuro" else ["voar", "montar", "girar", "ligar"])))):
 		if not _fez.has(a):
 			return _erro("nunca usou " + a)
 	var c := ConfigFile.new()
 	c.load(Save.ARQUIVO)
-	if int(c.get_value("jogo", "fase", -1)) != Jogo.FIM_FUTURO or (int(c.get_value("jogo", "ovos", 0)) != 7 and j.arg("ir") not in ["deserto", "futuro"]) or int(c.get_value("jogo", "regiao", 0)) != 4 or int(c.get_value("jogo", "nucleos", 0)) != 7:
+	if int(c.get_value("jogo", "fase", -1)) != Jogo.FIM_JOGO or (int(c.get_value("jogo", "ovos", 0)) != 7 and j.arg("ir") not in ["deserto", "futuro", "torre", "rainha"]) or int(c.get_value("jogo", "regiao", 0)) != 0 or not bool(c.get_value("jogo", "epilogo", false)) or int(c.get_value("jogo", "selos", 0)) != 15 or int(c.get_value("jogo", "nucleos", 0)) != 7 and j.arg("ir") not in ["torre", "rainha"]:
 		return _erro("progresso não foi salvo")
 	print("ROBO TERMINOU ", j.heroi.quem, " ", j.heroi.classe, " em ", snappedf(t, 0.1), " s de jogo (", Time.get_ticks_msec() - _tempo_real, " ms), vida ", j.heroi.vida, ", quedas ", _mortes, ", usou ", _fez)
 	get_tree().quit(0)

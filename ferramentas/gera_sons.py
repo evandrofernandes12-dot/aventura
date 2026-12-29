@@ -179,3 +179,47 @@ t = T(.3); salva("flecha", np.sin(fase(150 + 260 * np.exp(-t * 30))) * env(.3, .
 t = T(.42); salva("magia", (np.sin(fase(520 + 900 * t / .42)) + .5 * np.sin(fase(1040 + 1900 * t / .42)) + .3 * np.sin(fase(785 + 1300 * t / .42) + 3 * np.sin(2 * np.pi * 23 * t))) * env(.42, .012, 8), .42)
 t = T(.5); salva("estouro", passa_baixa(ruido(.5), 14) * env(.5, .002, 9) + .7 * np.sin(fase(95 * np.exp(-t * 5) + 45)) * env(.5, .002, 8) + .2 * np.sin(fase(1500 - 1400 * t)) * env(.5, .002, 14), .6)
 t = T(.9); salva("relampago", ruido(.9) * (rng.uniform(0, 1, len(t)) > .55) * env(.9, .001, 11) + .8 * passa_baixa(ruido(.9), 40) * env(.9, .02, 4) + .35 * np.sign(np.sin(fase(110 + 60 * np.sin(2 * np.pi * 31 * t)))) * env(.9, .001, 9), .75)
+
+# ---- parte 6: Torre da Rainha
+t = T(1.1); salva("rainha", sum(np.sin(fase(f * (1 + .012 * np.sin(2 * np.pi * 5.5 * t)) + 26 * np.sin(np.pi * t / 1.1))) / (i + 1) for i, f in enumerate([330, 392, 660, 988])) * np.sin(np.pi * t / 1.1) ** .7 * (.65 + .35 * np.sin(2 * np.pi * 9 * t)) + .12 * passa_baixa(ruido(1.1), 5) * np.sin(np.pi * t / 1.1), .5)
+t = T(1.5); salva("para_tempo", np.sin(fase(700 * np.exp(-t * 2.4) + 60)) * env(1.5, .01, 3) + sum((np.sin(fase(np.full(len(t), 1700.))) * np.exp(-((t - k) / .012) ** 2)) for k in (.1, .28, .5, .78, 1.15)) * .6, .6)
+t = T(1.5); x = np.zeros(len(t))
+for k, m in enumerate([76, 83, 88, 95]):
+    s = harpa(m, 1.1); i = int(k * .09 * R); x[i:i + len(s)] += s[:len(x) - i]
+salva("selo", x + .25 * np.sin(fase(200 + 500 * t)) * env(1.5, .02, 6), .55)
+t = T(1.8); x = ruido(1.8) * env(1.8, .001, 26) * .8
+for k in range(16):
+    i = int((rng.uniform(0, 1) ** 1.6) * .9 * R); d = .6; u = T(d); f = rng.uniform(1300, 4200)
+    x[i:i + len(u)] += np.sin(2 * np.pi * f * u) * env(d, .001, 8) * rng.uniform(.2, .6)
+salva("coroa", x + .7 * np.sin(fase(80 * np.exp(-t * 3) + 40)) * env(1.8, .002, 5), .75)
+torre = [(38, [62, 65, 69]), (46, [62, 65, 70]), (43, [62, 67, 70]), (45, [61, 64, 69]), (38, [62, 65, 69]), (41, [60, 65, 69]), (43, [62, 67, 70]), (45, [61, 64, 67])]
+ev = [] # Torre: o tema da vila em sombra, com um tique-taque que falha
+for i, (b, ns) in enumerate(torre):
+    ev += [(i * 3, pad(b, 4.1), .24), (i * 3, pad(b + 12, 4.1), .08)] + [(i * 3, pad(n, 4.1), .05) for n in ns]
+    for k in range(6):
+        ev.append((i * 3 + k * .5, harpa([ns[0], ns[1], ns[2], ns[1] + 12, ns[2], ns[1]][k] - (12 if i % 2 else 0), 2.2), .15))
+        if not (i % 4 == 3 and k > 2): ev.append((i * 3 + k * .5, nota(1500 if k % 2 else 1900, .05, 9), .07))
+    ev.append((i * 3, tambor(44, .9), .3))
+for ini, m, d in [(0, 74, 1.4), (1.5, 77, .9), (2.5, 76, .5), (3, 74, 2.6), (6, 70, 1.4), (7.5, 74, 1.4), (9, 73, 2.6), (12, 81, 1.4), (13.5, 79, .9), (14.5, 77, .5), (15, 76, 2.6), (18, 74, 1.4), (19.5, 70, 1.4), (21, 73, 2.6)]: ev.append((ini, flauta(m, d), .13))
+salva("musica_torre", mistura(L, ev), .68)
+ev = [] # Rainha: o mesmo tema correndo, com coro e sinos
+for i, (b, ns) in enumerate(torre):
+    ev += [(i * 3, pad(b, 3.6), .3)] + [(i * 3, pad(n + 12, 3.6), .05) for n in ns]
+    for k in range(12):
+        ev.append((i * 3 + k * .25, synth(b + (12 if k % 4 == 3 else 0), .24), .36))
+        ev.append((i * 3 + k * .25, tambor(46 if k % 4 == 0 else 60 if k % 4 == 3 else 170, .3), [.9, .15, .22, .5][k % 4]))
+        ev.append((i * 3 + k * .25, harpa(ns[[0, 1, 2, 0, 2, 1, 0, 1, 2, 2, 1, 0][k]] + (12 if k % 3 == 0 else 0), .7), .15))
+        ev.append((i * 3 + k * .25, nota(1900 if k % 2 else 1500, .05, 9), .08))
+    ev.append((i * 3, nota(midi(ns[0] - 12), 2.6, 3), .22))
+for ini, m, d in [(0, 74, 1.4), (1.5, 77, .9), (2.5, 76, .5), (3, 74, 2.6), (6, 82, 1.4), (7.5, 81, 1.4), (9, 73, 2.6), (12, 86, 1.4), (13.5, 84, .9), (14.5, 82, .5), (15, 81, 2.6), (18, 79, 1.4), (19.5, 77, 1.4), (21, 76, 2.6)]: ev.append((ini, flauta(m, d), .2)); ev.append((ini, synth(m - 12, d), .1))
+salva("musica_rainha", mistura(L, ev), .8)
+festa = [(50, [66, 69, 74]), (47, [66, 71, 74]), (43, [67, 71, 74]), (45, [64, 69, 73]), (50, [66, 69, 74]), (54, [66, 69, 73]), (43, [67, 71, 74]), (45, [64, 69, 73])]
+ev = [] # Fim: o tema da vila em tom alegre, com o relógio andando certinho
+for i, (b, ns) in enumerate(festa):
+    ev += [(i * 3, pad(b, 4.1), .16)] + [(i * 3, pad(n - 12, 4.1), .06) for n in ns]
+    for k in range(6):
+        ev.append((i * 3 + k * .5, harpa([ns[0], ns[1], ns[2], ns[0] + 12, ns[2], ns[1]][k], 1.8), .2))
+        ev.append((i * 3 + k * .5, nota(1500 if k % 2 else 1900, .05, 9), .05))
+        if k % 3 == 0: ev.append((i * 3 + k * .5, tambor(70, .35), .22))
+for ini, m, d in [(0, 74, 1.4), (1.5, 78, .9), (2.5, 76, .5), (3, 74, 2.4), (6, 71, 1.4), (7.5, 78, 1.4), (9, 76, 2.6), (12, 81, 1.4), (13.5, 79, .9), (14.5, 78, .5), (15, 81, 2.4), (18, 79, 1.4), (19.5, 76, 1.4), (21, 74, 2.6)]: ev.append((ini, flauta(m, d), .17)); ev.append((ini, harpa(m + 12, d + .6), .1))
+salva("musica_fim", mistura(L, ev), .7)

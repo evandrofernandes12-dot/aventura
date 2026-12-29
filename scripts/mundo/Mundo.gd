@@ -10,7 +10,9 @@ const MADEIRA := Color(0.42, 0.26, 0.16)
 const PEDRA := Color(0.56, 0.54, 0.62)
 
 # medidas do lugar atual; `prepara` troca tudo antes de montar
-static var regiao: int = 0 # 0 = Vila do Presente, 1 = Montanhas do Norte, 2 = Vale dos Dentes, 3 = Império do Sol Parado, 4 = Ilhas do Amanhã
+static var regiao: int = 0 # 0 = Vila do Presente, 1 = Montanhas do Norte, 2 = Vale dos Dentes, 3 = Império do Sol Parado, 4 = Ilhas do Amanhã, 5 = Torre da Rainha
+var mar: ShaderMaterial # nuvens embaixo da torre
+static var salvo: bool = false # a Rainha foi vencida: a Fenda sumiu do céu
 static var CAMINHO: Array[Vector2] = CAMINHO_VILA
 static var CASAS: Array = CASAS_VILA
 static var PRACA := Vector2(0, 34)
@@ -25,6 +27,9 @@ var _portais: Dictionary = {} # destino -> anel
 var sol_parado: Node3D # só no deserto
 var obstaculos: Array[Vector3] = [] # x, z, raio
 var fenda_ceu: Node3D
+var _ponteiros: Array[Node3D] = []
+var _fechando: bool = false
+var _ceu: ShaderMaterial
 var fenda_chao: Node3D
 var corpo := StaticBody3D.new()
 var ambiente := Environment.new()
@@ -32,17 +37,24 @@ var ambiente := Environment.new()
 
 static func prepara(r: int) -> void:
 	regiao = r
-	CAMINHO = [CAMINHO_VILA, Neve.CAMINHO, Vale.CAMINHO, Deserto.CAMINHO, Futuro.CAMINHO][r]
-	CASAS = [CASAS_VILA, Neve.CASAS, Vale.CASAS, Deserto.CASAS, Futuro.CASAS][r]
-	PRACA = [Vector2(0, 34), Neve.PRACA, Vale.PRACA, Deserto.PRACA, Futuro.PRACA][r]
-	CIRCULO = [Vector2(0, -70), Neve.ARENA, Vale.ARENA, Deserto.ARENA, Futuro.ARENA][r]
-	RAIO_CIRCULO = [8.4, 15.0, 15.0, 15.0, 15.0][r]
-	LIMITE = [Rect2(-42, -82, 90, 141), Rect2(-44, -84, 88, 143), Rect2(-44, -84, 88, 143), Rect2(-44, -86, 88, 145), Rect2(-46, -90, 92, 154)][r]
-	PERIGO_Y = [-99.0, -5.0, -0.5, -99.0, -9.0][r]
-	MARGEM = [0.0, 9.6, 6.0, 0.0, 0.0][r]
+	CAMINHO = [CAMINHO_VILA, Neve.CAMINHO, Vale.CAMINHO, Deserto.CAMINHO, Futuro.CAMINHO, Torre.CAMINHO][r]
+	CASAS = [CASAS_VILA, Neve.CASAS, Vale.CASAS, Deserto.CASAS, Futuro.CASAS, Torre.CASAS][r]
+	PRACA = [Vector2(0, 34), Neve.PRACA, Vale.PRACA, Deserto.PRACA, Futuro.PRACA, Torre.PRACA][r]
+	CIRCULO = [Vector2(0, -70), Neve.ARENA, Vale.ARENA, Deserto.ARENA, Futuro.ARENA, Torre.ARENA][r]
+	RAIO_CIRCULO = [8.4, 15.0, 15.0, 15.0, 15.0, 18.0][r]
+	LIMITE = [Rect2(-42, -82, 90, 141), Rect2(-44, -84, 88, 143), Rect2(-44, -84, 88, 143), Rect2(-44, -86, 88, 145), Rect2(-46, -90, 92, 154), Rect2(-46, -80, 92, 146)][r]
+	PERIGO_Y = [-99.0, -5.0, -0.5, -99.0, -9.0, -9.0][r]
+	MARGEM = [0.0, 9.6, 6.0, 0.0, 0.0, 0.0][r]
+
+
+## Discos de chão, nos lugares feitos só de ilhas (x, z, raio, altura).
+static func ilhas() -> Array[Vector4]:
+	return Futuro.ILHAS if regiao == 4 else Torre.ILHAS
 
 
 static func altura(x: float, z: float) -> float:
+	if regiao == 5:
+		return Torre.altura(x, z)
 	if regiao == 4:
 		return Futuro.altura(x, z)
 	if _r1 == null:
@@ -100,6 +112,10 @@ func _ready() -> void:
 		_longe()
 		Futuro.monta(self)
 		return
+	if regiao == 5:
+		_longe()
+		Torre.monta(self)
+		return
 	_relevo()
 	if regiao > 0:
 		_circulo()
@@ -145,6 +161,17 @@ func _luz() -> void:
 		m.set_shader_parameter("alto", Color(0.1, 0.1, 0.52))
 		m.set_shader_parameter("baixo", Color(1.0, 0.6, 0.72))
 		m.set_shader_parameter("nuvens", 0.5)
+	elif regiao == 5 and not salvo:
+		m.set_shader_parameter("alto", Color(0.07, 0.03, 0.26))
+		m.set_shader_parameter("baixo", Color(0.95, 0.34, 0.5))
+		m.set_shader_parameter("nuvens", 0.7)
+	elif salvo: # céu limpo de novo
+		m.set_shader_parameter("alto", Color(0.08, 0.4, 0.98))
+		m.set_shader_parameter("baixo", Color(1.0, 0.84, 0.62))
+		m.set_shader_parameter("nuvens", 0.12)
+	if salvo:
+		m.set_shader_parameter("fenda", 0.0)
+	_ceu = m
 	var ceu := Sky.new()
 	ceu.sky_material = m
 	ceu.radiance_size = Sky.RADIANCE_SIZE_32
@@ -170,6 +197,10 @@ func _luz() -> void:
 	elif regiao == 4:
 		env.fog_light_color = Color(0.8, 0.58, 0.82)
 		env.ambient_light_color = Color(0.7, 0.68, 0.98)
+	elif regiao == 5:
+		env.fog_light_color = Color(0.62, 0.32, 0.6) if not salvo else Color(0.95, 0.8, 0.76)
+		env.ambient_light_color = Color(0.7, 0.6, 1.0)
+		env.ambient_light_energy = 0.7
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -270,6 +301,24 @@ func _cilindro(x: float, z: float, r: float, alto: float = 4.0) -> void:
 	s.height = alto
 	_colisor(s, Transform3D(Basis.IDENTITY, Vector3(x, altura(x, z) + alto * 0.5 - 0.3, z)))
 	obstaculos.append(Vector3(x, z, r))
+
+
+## A Fenda do céu se fecha e o dia volta, aos poucos.
+func fecha_ceu(dur: float) -> void:
+	var pinta: Callable = func(k: float) -> void: # tempestade vira mar de nuvens claras
+		_ceu.set_shader_parameter("nuvens", lerpf(0.7, 0.12, k))
+		if mar != null:
+			mar.set_shader_parameter("clara", Color(0.72, 0.3, 0.72).lerp(Color(1.0, 0.8, 0.8), k))
+			mar.set_shader_parameter("escura", Color(0.12, 0.07, 0.3).lerp(Color(0.5, 0.5, 0.85), k))
+			mar.set_shader_parameter("longe", Color(0.92, 0.36, 0.5).lerp(Color(1.0, 0.8, 0.62), k))
+	create_tween().tween_method(pinta, 0.0, 1.0, dur)
+	_fechando = true
+	var t: Tween = create_tween().set_parallel()
+	t.tween_property(fenda_ceu, "scale", Vector3(0.0, 1.25, 1.0), dur * 0.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+	t.tween_property(_ceu, "shader_parameter/alto", Color(0.08, 0.4, 0.98), dur)
+	t.tween_property(_ceu, "shader_parameter/baixo", Color(1.0, 0.84, 0.62), dur)
+	t.tween_method(func(v: float) -> void: _ceu.set_shader_parameter("fenda", v), 1.0, 0.0, dur)
+	t.tween_property(ambiente, "fog_light_color", Color(0.95, 0.8, 0.76), dur)
 
 
 func _agua() -> void:
@@ -426,11 +475,23 @@ func _torre_relogio() -> void:
 		var g: float = 90.0 * i
 		f.cil(0.78, 0.78, 0.12, b * Vector3(0, 6.95, -0.98), Boneco.LATAO, Vector3(90, g, 0), Forma.METAL, 24)
 		f.cil(0.66, 0.66, 0.14, b * Vector3(0, 6.95, -0.99), Color(0.85, 0.78, 0.62), Vector3(90, g, 0), Forma.BRILHO, 24)
+		if salvo: # os ponteiros voltaram a andar
+			for k in 2:
+				var eixo := Node3D.new()
+				eixo.position = Vector3(PRACA.x, 6.95, PRACA.y) + b * Vector3(0, 0, -1.08)
+				eixo.rotation.y = PI * 0.5 * i
+				add_child(eixo)
+				var pf := Forma.new()
+				pf.caixa(Vector3(0.09 + k * 0.02, 0.5 - k * 0.14, 0.05), Vector3(0, 0.22 - k * 0.07, 0), Color(0.12, 0.08, 0.16), Vector3.ZERO, 0.01)
+				pf.no(eixo, false)
+				eixo.set_meta("rapidez", [0.5, 0.042][k])
+				_ponteiros.append(eixo)
+			continue
 		f.caixa(Vector3(0.09, 0.5, 0.05), b * Vector3(0.0, 7.17, -1.08), Color(0.12, 0.08, 0.16), Vector3(0, g, 0), 0.01)
 		f.caixa(Vector3(0.08, 0.38, 0.05), b * Vector3(0.13, 6.85, -1.08), Color(0.12, 0.08, 0.16), Vector3(0, g, 52), 0.01)
 	# rachadura do tempo subindo pela torre
 	var r: Array[Vector3] = [Vector3(-0.5, 0.8, -0.84), Vector3(-0.1, 1.7, -0.84), Vector3(-0.4, 2.5, -0.84), Vector3(0.2, 3.6, -0.84), Vector3(-0.05, 4.4, -0.84), Vector3(0.4, 5.6, -0.84)]
-	for i in 5:
+	for i in (5 if not salvo else 0):
 		f.osso(r[i], r[i + 1], 0.045, 0.045, Boneco.VIOLETA, Forma.BRILHO)
 		f.osso(r[i] * Vector3(-1, 1, -1), r[i + 1] * Vector3(-1, 1, -1), 0.045, 0.045, Boneco.VIOLETA, Forma.BRILHO)
 	f.no(self).position = Vector3(PRACA.x, 0, PRACA.y)
@@ -584,16 +645,18 @@ static func luz(cor: Color, forca: float, alfa: float = 1.0) -> StandardMaterial
 
 ## Ao fundo: a Fenda no céu, a torre da Rainha e ilhas flutuantes (os próximos lugares).
 func _longe() -> void:
-	fenda_ceu = _fenda(Vector3(-52, 78, -215), 112.0, 3.4, 9)
+	fenda_ceu = _fenda(Vector3(-52, 78, -215) if regiao != 5 else Vector3(0, 74, -190), 112.0, 3.4 if regiao != 5 else 6.0, 9)
+	fenda_ceu.visible = not salvo
 	var f := _forma()
 	var roxo := Color(0.2, 0.15, 0.33)
-	f.cil(11.0, 6.0, 50.0, Vector3(-52, 20, -205), roxo, Vector3.ZERO, Forma.FOSCO, 8)
-	f.cil(8.5, 7.0, 6.0, Vector3(-52, 47, -205), roxo.lightened(0.06), Vector3.ZERO, Forma.FOSCO, 8)
-	for i in 5:
-		var a: float = TAU * i / 5.0
-		f.cil(2.0, 0.1, 17.0, Vector3(-52 + cos(a) * 6.5, 56, -205 + sin(a) * 6.5), roxo, Vector3.ZERO, Forma.FOSCO, 6)
-	for i in 6:
-		f.caixa(Vector3(1.0, 3.0, 0.5), Vector3(-56 + i * 1.7, 22 + (i * 7) % 20, -196.5), Boneco.VIOLETA, Vector3.ZERO, 0.0, Forma.BRILHO)
+	if regiao != 5 and not salvo: # a torre da Rainha no horizonte
+		f.cil(11.0, 6.0, 50.0, Vector3(-52, 20, -205), roxo, Vector3.ZERO, Forma.FOSCO, 8)
+		f.cil(8.5, 7.0, 6.0, Vector3(-52, 47, -205), roxo.lightened(0.06), Vector3.ZERO, Forma.FOSCO, 8)
+		for i in 5:
+			var a: float = TAU * i / 5.0
+			f.cil(2.0, 0.1, 17.0, Vector3(-52 + cos(a) * 6.5, 56, -205 + sin(a) * 6.5), roxo, Vector3.ZERO, Forma.FOSCO, 6)
+		for i in 6:
+			f.caixa(Vector3(1.0, 3.0, 0.5), Vector3(-56 + i * 1.7, 22 + (i * 7) % 20, -196.5), Boneco.VIOLETA, Vector3.ZERO, 0.0, Forma.BRILHO)
 	for p: Array in [[-84.0, 40.0, -128.0, 9.0], [58.0, 52.0, -135.0, 11.0], [-88.0, 60.0, -90.0, 7.0], [84.0, 34.0, -70.0, 6.0]]:
 		var c := Vector3(p[0], p[1], p[2])
 		var r: float = p[3]
@@ -807,7 +870,10 @@ static func _flor() -> ArrayMesh:
 
 func _process(_dt: float) -> void:
 	var t: float = Time.get_ticks_msec() * 0.001
-	fenda_ceu.scale.x = 1.0 + 0.1 * sin(t * 1.3)
+	if not _fechando:
+		fenda_ceu.scale.x = 1.0 + 0.1 * sin(t * 1.3)
+	for p in _ponteiros:
+		p.rotation.z = t * float(p.get_meta("rapidez"))
 	if sol_parado != null: # treme, mas não sai do lugar
 		sol_parado.rotation.z = 0.02 * sin(t * 9.0) * maxf(0.0, sin(t * 0.7))
 	for portal: Node3D in _portais.values():
