@@ -121,8 +121,8 @@ func anel(dentro: float, fora: float, pos: Vector3, cor: Color, rot: Vector3 = V
 		var m := TorusMesh.new()
 		m.inner_radius = dentro
 		m.outer_radius = fora
-		m.rings = 20
-		m.ring_segments = 8
+		m.rings = 20 if fora < 3.0 else 64
+		m.ring_segments = 8 if fora < 3.0 else 4
 		_prim[ch] = _de_malha(m)
 	_poe(_prim[ch], _gira(pos, rot), cor, grupo)
 

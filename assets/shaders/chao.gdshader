@@ -8,6 +8,7 @@ uniform sampler2D rocha : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D calcada : source_color, repeat_enable, filter_linear_mipmap;
 uniform vec3 tom1 = vec3(0.85, 1.25, 0.55);
 uniform vec3 tom_rocha = vec3(0.95, 0.85, 1.12);
+uniform vec3 tom_calcada = vec3(1.15, 1.02, 0.95);
 uniform vec3 tom2 = vec3(1.55, 1.65, 0.62);
 varying vec3 mundo;
 
@@ -23,7 +24,7 @@ void fragment() {
 	vec3 t = texture(terra, p * 0.2).rgb * vec3(1.45, 1.12, 0.85);
 	vec3 a = texture(areia, p * 0.16).rgb * vec3(1.15, 1.02, 0.85);
 	vec3 r = texture(rocha, vec2(p.x + p.y, mundo.y * 1.3 + p.y * 0.4) * 0.1).rgb * tom_rocha;
-	vec3 c = texture(calcada, p * 0.24).rgb * vec3(1.15, 1.02, 0.95);
+	vec3 c = texture(calcada, p * 0.24).rgb * tom_calcada;
 	float borda = (g.g - 0.3) * 0.7; // a borda entre os pisos segue o desenho da grama
 	vec3 cor = mix(g, t, smoothstep(0.35, 0.65, COLOR.r - borda));
 	cor = mix(cor, a, smoothstep(0.3, 0.7, COLOR.g));

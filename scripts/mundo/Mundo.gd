@@ -10,7 +10,7 @@ const MADEIRA := Color(0.42, 0.26, 0.16)
 const PEDRA := Color(0.56, 0.54, 0.62)
 
 # medidas do lugar atual; `prepara` troca tudo antes de montar
-static var regiao: int = 0 # 0 = Vila do Presente, 1 = Montanhas do Norte, 2 = Vale dos Dentes, 3 = Império do Sol Parado
+static var regiao: int = 0 # 0 = Vila do Presente, 1 = Montanhas do Norte, 2 = Vale dos Dentes, 3 = Império do Sol Parado, 4 = Ilhas do Amanhã
 static var CAMINHO: Array[Vector2] = CAMINHO_VILA
 static var CASAS: Array = CASAS_VILA
 static var PRACA := Vector2(0, 34)
@@ -32,17 +32,19 @@ var ambiente := Environment.new()
 
 static func prepara(r: int) -> void:
 	regiao = r
-	CAMINHO = [CAMINHO_VILA, Neve.CAMINHO, Vale.CAMINHO, Deserto.CAMINHO][r]
-	CASAS = [CASAS_VILA, Neve.CASAS, Vale.CASAS, Deserto.CASAS][r]
-	PRACA = [Vector2(0, 34), Neve.PRACA, Vale.PRACA, Deserto.PRACA][r]
-	CIRCULO = [Vector2(0, -70), Neve.ARENA, Vale.ARENA, Deserto.ARENA][r]
-	RAIO_CIRCULO = [8.4, 15.0, 15.0, 15.0][r]
-	LIMITE = [Rect2(-42, -82, 90, 141), Rect2(-44, -84, 88, 143), Rect2(-44, -84, 88, 143), Rect2(-44, -86, 88, 145)][r]
-	PERIGO_Y = [-99.0, -5.0, -0.5, -99.0][r]
-	MARGEM = [0.0, 9.6, 6.0, 0.0][r]
+	CAMINHO = [CAMINHO_VILA, Neve.CAMINHO, Vale.CAMINHO, Deserto.CAMINHO, Futuro.CAMINHO][r]
+	CASAS = [CASAS_VILA, Neve.CASAS, Vale.CASAS, Deserto.CASAS, Futuro.CASAS][r]
+	PRACA = [Vector2(0, 34), Neve.PRACA, Vale.PRACA, Deserto.PRACA, Futuro.PRACA][r]
+	CIRCULO = [Vector2(0, -70), Neve.ARENA, Vale.ARENA, Deserto.ARENA, Futuro.ARENA][r]
+	RAIO_CIRCULO = [8.4, 15.0, 15.0, 15.0, 15.0][r]
+	LIMITE = [Rect2(-42, -82, 90, 141), Rect2(-44, -84, 88, 143), Rect2(-44, -84, 88, 143), Rect2(-44, -86, 88, 145), Rect2(-46, -90, 92, 154)][r]
+	PERIGO_Y = [-99.0, -5.0, -0.5, -99.0, -9.0][r]
+	MARGEM = [0.0, 9.6, 6.0, 0.0, 0.0][r]
 
 
 static func altura(x: float, z: float) -> float:
+	if regiao == 4:
+		return Futuro.altura(x, z)
 	if _r1 == null:
 		_r1 = FastNoiseLite.new()
 		_r1.seed = 21
@@ -73,7 +75,7 @@ static func riacho(x: float) -> float: # no Norte é o meio do abismo; no Vale, 
 		return Neve.abismo(x)
 	if regiao == 2:
 		return Vale.lava(x)
-	if regiao == 3: # aqui não há rio
+	if regiao >= 3: # aqui não há rio
 		return 999.0
 	return 5.0 + sin(x * 0.07) * 3.5
 
@@ -94,6 +96,10 @@ func _ready() -> void:
 	corpo.collision_mask = 0
 	add_child(corpo)
 	_luz()
+	if regiao == 4: # só ilhas: não há relevo
+		_longe()
+		Futuro.monta(self)
+		return
 	_relevo()
 	if regiao > 0:
 		_circulo()
@@ -135,6 +141,10 @@ func _luz() -> void:
 		m.set_shader_parameter("alto", Color(0.01, 0.2, 0.62))
 		m.set_shader_parameter("nuvens", 0.25)
 		m.set_shader_parameter("baixo", Color(1.0, 0.8, 0.5))
+	elif regiao == 4:
+		m.set_shader_parameter("alto", Color(0.1, 0.1, 0.52))
+		m.set_shader_parameter("baixo", Color(1.0, 0.6, 0.72))
+		m.set_shader_parameter("nuvens", 0.5)
 	var ceu := Sky.new()
 	ceu.sky_material = m
 	ceu.radiance_size = Sky.RADIANCE_SIZE_32
@@ -157,6 +167,9 @@ func _luz() -> void:
 	elif regiao == 3:
 		env.fog_light_color = Color(0.98, 0.78, 0.52)
 		env.ambient_light_color = Color(0.72, 0.68, 0.86)
+	elif regiao == 4:
+		env.fog_light_color = Color(0.8, 0.58, 0.82)
+		env.ambient_light_color = Color(0.7, 0.68, 0.98)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)

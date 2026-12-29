@@ -50,6 +50,15 @@ const VISUAIS: Dictionary = {
 	"ziza": {"pele": Color(0.5, 0.32, 0.2), "cabelo": Color(0.09, 0.06, 0.08), "penteado": "egipcio", "roupa": Color(0.95, 0.5, 0.25),
 		"manga": Color(0.5, 0.32, 0.2), "calca": Color(0.95, 0.85, 0.62), "bota": Color(0.7, 0.48, 0.24), "olho": Color(0.4, 0.25, 0.1),
 		"cilios": true, "saia": Color(0.95, 0.5, 0.25), "tamanho": 0.72},
+	"iris": {"pele": Color(0.62, 0.42, 0.3), "cabelo": Color(0.1, 0.5, 0.95), "penteado": "neon", "roupa": Color(0.95, 0.95, 1.0),
+		"manga": Color(0.95, 0.95, 1.0), "calca": Color(0.3, 0.24, 0.5), "bota": Color(1.0, 0.35, 0.65), "olho": Color(0.5, 0.25, 0.8),
+		"cilios": true, "avental": Color(1.0, 0.35, 0.65), "tamanho": 1.05, "detalhe": Color(0.2, 0.92, 1.0)},
+	"zeca": {"pele": Color(0.86, 0.9, 0.98), "cabelo": Color(0.4, 0.42, 0.55), "penteado": "robo", "roupa": Color(0.3, 0.62, 0.72),
+		"manga": Color(0.7, 0.74, 0.84), "calca": Color(0.42, 0.44, 0.56), "bota": Color(0.3, 0.3, 0.42), "olho": Color(0.1, 0.8, 0.95),
+		"avental": Color(1.0, 0.96, 0.9), "tamanho": 1.14, "detalhe": Color(1.0, 0.7, 0.2)},
+	"lumi": {"pele": Color(0.9, 0.72, 0.62), "cabelo": Color(1.0, 0.45, 0.75), "penteado": "neon", "roupa": Color(1.0, 0.82, 0.25),
+		"manga": Color(0.95, 0.95, 1.0), "calca": Color(0.25, 0.6, 0.75), "bota": Color(0.95, 0.95, 1.0), "olho": Color(0.2, 0.6, 0.5),
+		"cilios": true, "sardas": true, "saia": Color(1.0, 0.82, 0.25), "tamanho": 0.72, "detalhe": Color(1.0, 0.82, 0.25)},
 }
 
 var visual: Dictionary
@@ -267,8 +276,30 @@ func _cabelo(f: Forma, estilo: String, cor: Color) -> void:
 		f.bola(0.05, Vector3(0, 0.2, -0.31), Color(0.1, 0.75, 0.7), Vector3(1, 1.2, 0.6))
 		f.osso(Vector3(0, 0.24, -0.3), Vector3(0.03, 0.5, -0.24), 0.035, 0.01, Color(0.98, 0.95, 0.85))
 		return
+	if estilo == "robo": # tampa de metal, antena e fones
+		f.bola(0.3, Vector3(0, 0.06, 0.05), cor, Vector3(1.0, 0.96, 0.95), Vector3.ZERO, Forma.METAL)
+		f.anel(0.27, 0.325, Vector3(0, 0.15, 0.03), visual["detalhe"], Vector3(-6, 0, 0))
+		f.osso(Vector3(0, 0.33, 0.04), Vector3(0, 0.55, 0.04), 0.02, 0.014, cor, Forma.METAL)
+		f.bola(0.055, Vector3(0, 0.58, 0.04), Futuro.ROSA, Vector3.ONE, Vector3.ZERO, Forma.BRILHO)
+		for sx: float in [-1.0, 1.0]:
+			f.cil(0.1, 0.1, 0.09, Vector3(sx * 0.31, 0.0, 0.02), visual["detalhe"], Vector3(0, 0, 90))
+			f.cil(0.05, 0.05, 0.11, Vector3(sx * 0.32, 0.0, 0.02), Futuro.CIANO, Vector3(0, 0, 90), Forma.BRILHO)
+		return
 	f.bola(0.3, Vector3(0, 0.055, 0.05), cor, Vector3(1.0, 0.96, 0.95))
 	match estilo:
+		"neon": # topete jogado para o lado, com fones de luz
+			for i in 9:
+				var t: float = i / 8.0
+				var d := Vector3(-0.2 + 0.4 * t, 0.24 + 0.06 * sin(t * PI), -0.13 + 0.05 * absf(t - 0.5))
+				f.osso(d, d + Vector3(0.13, 0.13 - 0.12 * t, 0.02), 0.095, 0.02, cor.lightened(0.1 * (i % 3)))
+			for i in 7:
+				var a: float = 0.25 + (PI - 0.5) * i / 6.0
+				var d := Vector3(cos(a) * 0.24, 0.0, sin(a) * 0.23 + 0.05)
+				f.osso(d, Vector3(d.x * 1.2, -0.23, d.z * 1.25), 0.1, 0.03, cor.darkened(0.08 * (i % 2)))
+			f.anel(0.305, 0.345, Vector3(0, 0.03, 0.03), Color(0.95, 0.95, 1.0), Vector3(90, 0, 0))
+			for sx: float in [-1.0, 1.0]:
+				f.cil(0.095, 0.095, 0.08, Vector3(sx * 0.315, 0.0, 0.02), Color(0.95, 0.95, 1.0), Vector3(0, 0, 90))
+				f.cil(0.06, 0.06, 0.1, Vector3(sx * 0.32, 0.0, 0.02), visual["detalhe"], Vector3(0, 0, 90), Forma.BRILHO)
 		"elmo":
 			f.bola(0.315, Vector3(0, 0.075, 0.025), ACO.darkened(0.12), Vector3(1.0, 0.97, 0.98), Vector3.ZERO, Forma.METAL)
 			f.anel(0.255, 0.335, Vector3(0, 0.14, 0.01), LATAO, Vector3(-8, 0, 0), Forma.METAL)
@@ -582,6 +613,18 @@ func anima(dt: float, vel: float, no_chao: bool, vy: float, acao: String = "", t
 		"espera": # mão estendida esperando a espada voltar
 			p["bracoD"] = Vector3(96, -12, 6)
 			p["anteD"] = Vector3(8, 0, 0)
+		"impulso": # cometa: corpo esticado, punho na frente
+			rigidez = 34.0
+			p["quadril"] = Vector3(-74, 0, 0)
+			p["tronco"] = Vector3(-6, 0, 0)
+			p["cabeca"] = Vector3(62, 0, 0)
+			p["bracoD"] = Vector3(168, 0, 4)
+			p["bracoE"] = Vector3(-24, 0, -10)
+			p["anteD"] = Vector3(4, 0, 0)
+			p["coxaE"] = Vector3(-6, 0, -3)
+			p["coxaD"] = Vector3(10, 0, 3)
+			p["canelaE"] = Vector3(-6, 0, 0)
+			p["canelaD"] = Vector3(-34, 0, 0)
 		"voa":
 			rigidez = 9.0
 			p["quadril"] = Vector3(-22.0 - 30.0 * k, 0, sin(_tempo * 2.2) * 5.0)

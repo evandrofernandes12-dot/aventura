@@ -71,9 +71,11 @@ func _physics_process(dt: float) -> void:
 	_pausa -= dt
 	var h: Heroi = j.heroi
 	var p: Vector3 = h.global_position
-	if not is_finite(p.x + p.y + p.z) or p.y < Mundo.altura(p.x, p.z) - 2.0 or p.y > 60.0:
+	if not is_finite(p.x + p.y + p.z) or p.y < (Mundo.altura(p.x, p.z) - 2.0 if Mundo.regiao != 4 else -14.0) or p.y > 60.0:
 		return _erro("herói fora do mundo")
-	if t > 1100.0:
+	if j.arg("conta") != "" and fmod(t, 5.0) < dt:
+		print("ROBO ", snappedf(t, 1), " fase ", j.fase, " pos ", p.snapped(Vector3.ONE * 0.1), " ", h.acao, " vida ", h.vida, " ", j.estado, " núcleos ", j.nucleos, " chefe ", (str(j.chefe.vida) + " " + j.chefe.estado) if is_instance_valid(j.chefe) else "-")
+	if t > 1300.0:
 		return _erro("demorou demais")
 	if h.vida <= 0 and _vivo:
 		_mortes += 1
@@ -185,7 +187,7 @@ func _physics_process(dt: float) -> void:
 					_gigante()
 				else:
 					_anda(pd.position)
-		Jogo.CHEGAR_DESERTO:
+		Jogo.CHEGAR_DESERTO, Jogo.CHEGAR_FUTURO:
 			if _anda(j.aldeoes[0].position) < 2.4:
 				Controle.mover_toque = Vector2.ZERO
 				if _pausa <= 0.0:
@@ -197,10 +199,159 @@ func _physics_process(dt: float) -> void:
 			_avenida()
 		Jogo.FIM_DESERTO:
 			_livre_t += dt
+			if _livre_t > 25.0:
+				return _erro("portal do futuro não abriu")
+			var pf: Node3D = j.mundo.portal("futuro")
+			if pf != null:
+				if p.z > -54.6: # jogador antigo: volta do oásis até a arena
+					_livre_t = 0.0
+					_avenida()
+				else:
+					_anda(pf.position)
+		Jogo.NUCLEOS:
+			_nucleos(dt)
+		Jogo.GUARDIAO:
+			_guardiao()
+		Jogo.FIM_FUTURO:
+			_livre_t += dt
 			if j.hud.objetivo != "":
 				return _erro("fim incompleto")
 			if _livre_t > 1.0:
 				_fim()
+
+
+## Em qual ilha grande o herói está pisando (-1 = nenhuma).
+func _ilha() -> int:
+	var p: Vector3 = j.heroi.global_position
+	for i in 6:
+		var q: Vector4 = Futuro.ILHAS[i]
+		if Vector2(p.x - q.x, p.z - q.y).length() < q.z and p.y > q.w - 0.5:
+			return i
+	return -1
+
+
+var _para: int = 1 # ilha para onde está indo
+
+
+## Vai até a ilha `alvo` passando sempre pela ilha do meio. Devolve true quando chegou.
+func _viaja_ilha(alvo: int) -> bool:
+	var h: Heroi = j.heroi
+	var p: Vector3 = h.global_position
+	if p.z > 14.0:
+		_segue(-999.0)
+		return false
+	var aqui: int = _ilha()
+	if h.is_on_floor() and aqui >= 0:
+		if aqui == alvo:
+			return true
+		_para = alvo if aqui == 1 else 1
+	var q: Vector4 = Futuro.ILHAS[_para]
+	var m := Vector3(q.x, q.w, q.y)
+	var sai: bool = true
+	if aqui >= 0:
+		var a: Vector4 = Futuro.ILHAS[aqui]
+		sai = Vector2(p.x - a.x, p.z - a.y).length() > a.z - 1.6 and h.folego > 3.0
+		if h.is_on_floor() and not sai:
+			var d := Vector2(p.x - a.x, p.z - a.y)
+			if d.length() < 4.5 and aqui != 1: # contorna o núcleo
+				var lado: Vector2 = d.orthogonal().normalized()
+				var rumo: Vector2 = Vector2(m.x - p.x, m.z - p.z).normalized()
+				if d.normalized().dot(rumo) < 0.5:
+					_anda(p + Vector3(lado.x, 0, lado.y) + Vector3(d.x, 0, d.y).normalized() * 0.6)
+					return false
+			if Vector2(p.x - a.x, p.z - a.y).length() > a.z - 1.7: # espera o fôlego na beirada
+				return false
+			_anda(m)
+			return false
+	_voa_para(m, sai)
+	return false
+
+
+func _nucleos(dt: float) -> void:
+	var h: Heroi = j.heroi
+	var p: Vector3 = h.global_position
+	var n: Node3D = j.amanha.proximo()
+	if n == null:
+		return
+	var i: int = n.get_meta("i")
+	var alvo: int = Futuro.NUCLEOS[i]
+	if _ilha() != alvo:
+		_viaja_ilha(alvo)
+		return
+	if j.amanha.guardas(i):
+		if h.acao == "voa":
+			_anda(n.position)
+			return
+		return _luta(dt)
+	var d: float = Vector2(p.x - n.position.x, p.z - n.position.z).length()
+	if d < Amanha.RAIO - 0.3:
+		if j.perto_de == n and _pausa <= 0.0:
+			_fez["ligar"] = 1
+			_clica("falar")
+			_pausa = 0.6
+		return
+	_anda(n.position)
+	if h.is_on_floor() and d < 5.2 and _pausa <= 0.0:
+		_clica("pular")
+		_pausa = 0.8
+	elif not h.is_on_floor() and h.acao == "" and h.velocity.y < 6.0 and d < 5.2:
+		_fez["impulso"] = 1
+		_clica("rolar")
+
+
+func _guardiao() -> void:
+	var h: Heroi = j.heroi
+	var p: Vector3 = h.global_position
+	if p.z > -52.0:
+		if p.z < -35.0 and absf(p.x) < 1.9:
+			_anda(Vector3(0, 0, p.z - 4.0))
+		elif _ilha() == 4:
+			_anda(Vector3(3.2, 0, -31) if p.z > -30.0 and p.x > 2.0 else Vector3(3.4, 0, -26) if p.z > -30.0 else Vector3(0, 0, -36))
+		else:
+			_viaja_ilha(4)
+		return
+	var g: Guardiao = j.chefe as Guardiao
+	if not is_instance_valid(g) or not g.viva():
+		return
+	var fora: Vector3 = p - g.global_position
+	fora.y = 0
+	var d: float = fora.length()
+	if g._onda > 0.0 and h.is_on_floor():
+		var o: float = Vector2(p.x - g._onda_c.x, p.z - g._onda_c.z).length() - g._onda
+		if o > 0.0 and o < 2.2:
+			_clica("pular")
+			return
+	for n in j.get_children():
+		if n is Gelo and not (n as Gelo)._devolvida and (n as Gelo).global_position.distance_to(p) < 6.0 and h.acao == "":
+			_clica("escudo")
+			return
+	match g.estado:
+		"dorme":
+			_anda(g.global_position)
+		"tonta", "preso":
+			if d > 2.9:
+				_anda(g.global_position)
+			elif _pausa <= 0.0:
+				_clica("atacar")
+				_pausa = 0.2
+		"ponteiros":
+			if d < 5.0:
+				_anda(p + fora)
+			elif d > 7.0:
+				_anda(g.global_position)
+			var meu: float = atan2(-fora.x, -fora.z)
+			for i in g._n:
+				var falta: float = angle_difference(g._ang + TAU * i / g._n, meu) * g._sentido # raio ainda vem vindo
+				if falta > 0.0 and falta < 0.32 and h.is_on_floor() and g.t > 0.8:
+					_clica("pular")
+		"sobe":
+			if d < 6.0:
+				_anda(p + (fora if d > 0.1 else Vector3.RIGHT))
+		_:
+			if d < 5.5:
+				_anda(p + fora)
+			elif d > 9.0:
+				_anda(g.global_position)
 
 
 func _espelhos(dt: float) -> void:
@@ -454,12 +605,12 @@ func _luta(_dt: float) -> void:
 
 func _fim() -> void:
 	set_physics_process(false)
-	for a: String in (["atacar", "pular", "rolar", "escudo", "lancar", "falar", "voar", "montar", "girar"] if j.arg("ir") == "vila" else (["continuar"] if j.arg("ir") == "menu" else (["girar"] if j.arg("ir") == "deserto" else ["voar", "montar", "girar"]))):
+	for a: String in (["atacar", "pular", "rolar", "escudo", "lancar", "falar", "voar", "montar", "girar", "ligar", "impulso"] if j.arg("ir") == "vila" else (["continuar"] if j.arg("ir") == "menu" else (["girar", "ligar", "impulso"] if j.arg("ir") == "deserto" else (["ligar", "impulso"] if j.arg("ir") == "futuro" else ["voar", "montar", "girar", "ligar"])))):
 		if not _fez.has(a):
 			return _erro("nunca usou " + a)
 	var c := ConfigFile.new()
 	c.load(Save.ARQUIVO)
-	if int(c.get_value("jogo", "fase", -1)) != Jogo.FIM_DESERTO or (int(c.get_value("jogo", "ovos", 0)) != 7 and j.arg("ir") != "deserto") or int(c.get_value("jogo", "regiao", 0)) != 3 or int(c.get_value("jogo", "espelhos", 0)) != 3:
+	if int(c.get_value("jogo", "fase", -1)) != Jogo.FIM_FUTURO or (int(c.get_value("jogo", "ovos", 0)) != 7 and j.arg("ir") not in ["deserto", "futuro"]) or int(c.get_value("jogo", "regiao", 0)) != 4 or int(c.get_value("jogo", "nucleos", 0)) != 7:
 		return _erro("progresso não foi salvo")
 	print("ROBO TERMINOU ", j.heroi.quem, " em ", snappedf(t, 0.1), " s de jogo (", Time.get_ticks_msec() - _tempo_real, " ms), vida ", j.heroi.vida, ", quedas ", _mortes, ", usou ", _fez)
 	get_tree().quit(0)

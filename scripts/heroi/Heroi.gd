@@ -8,7 +8,8 @@ const PULO: float = 8.7
 const QUEDA: float = 24.0
 const VOO: float = 8.0
 const VOO_TEMPO: float = 3.2
-const DURACAO: Dictionary = {"rolar": 0.56, "corte1": 0.36, "corte2": 0.36, "corte3": 0.54, "impacto": 0.62, "lancar": 0.36, "dano": 0.42}
+const COMETA: float = 17.0
+const DURACAO: Dictionary = {"rolar": 0.56, "corte1": 0.36, "corte2": 0.36, "corte3": 0.54, "impacto": 0.62, "lancar": 0.36, "dano": 0.42, "impulso": 0.34}
 const SOL_ESPERA: float = 5.0
 const VIDA_MAX: int = 10 # cada coração vale 2
 
@@ -29,6 +30,8 @@ var tem_voo: bool = false # magia das Asas do Vento
 var folego: float = VOO_TEMPO
 var tem_sol: bool = false # Escudo do Sol: levantar o escudo solta um clarão
 var sol: float = 0.0 # segundos até o próximo clarão
+var tem_impulso: bool = false # Impulso Cometa: ROLAR no ar
+var _impulsou: bool = false # um por salto
 var _seguro := Vector3.ZERO # último chão firme, para voltar de um abismo
 var _seguro_t: float = 0.0
 var _bateu: bool = false
@@ -50,7 +53,7 @@ var _voo_acertos: Array = []
 
 func _ready() -> void:
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 13
 	floor_max_angle = deg_to_rad(52)
 	floor_snap_length = 0.45
 	var c: CapsuleShape3D = _forma
@@ -79,7 +82,7 @@ func olha(d: Vector3) -> void:
 
 
 func invulneravel() -> bool:
-	return _protegido > 0.0 or (acao == "rolar" and tempo < 0.44) or acao == "caiu"
+	return _protegido > 0.0 or (acao == "rolar" and tempo < 0.44) or acao in ["caiu", "impulso"]
 
 
 func tem_espada() -> bool:
@@ -129,6 +132,9 @@ func _physics_process(dt: float) -> void:
 			var f: float = tempo / float(DURACAO[acao])
 			alvo = _dir * (4.2 if f > 0.15 and f < 0.5 else 0.0)
 			acel = 60.0
+		"impulso":
+			alvo = _dir * COMETA
+			acel = 400.0
 		"queda":
 			alvo = Vector3.ZERO
 		"voa":
@@ -144,6 +150,11 @@ func _physics_process(dt: float) -> void:
 	if is_on_floor():
 		velocity.y = maxf(velocity.y, -1.0)
 	velocity.y -= QUEDA * dt
+	if acao == "impulso":
+		velocity.y = 0.0
+		if fmod(tempo, 0.06) < dt:
+			Efeito.faisca(jogo, global_position + Vector3(0, 0.9, 0), Futuro.CIANO, 7)
+	collision_mask = 9 if acao == "impulso" else 13 # atravessa barreira de energia
 	if acao == "queda":
 		velocity.y = minf(velocity.y, -15.0) if tempo > 0.16 else 1.5
 	if acao == "voa": # segurar PULAR sobe; soltar plana
@@ -153,13 +164,14 @@ func _physics_process(dt: float) -> void:
 			acao = ""
 	elif is_on_floor():
 		folego = minf(VOO_TEMPO, folego + dt * 4.0)
+		_impulsou = false
 	var vy: float = velocity.y
 	var no_ar: bool = not is_on_floor()
 	move_and_slide()
 	global_position.x = clampf(global_position.x, Mundo.LIMITE.position.x, Mundo.LIMITE.end.x)
 	global_position.z = clampf(global_position.z, Mundo.LIMITE.position.y, Mundo.LIMITE.end.y)
 	var chao: float = Mundo.altura(global_position.x, global_position.z)
-	if global_position.y < chao - 1.5: # nunca deixa cair para baixo do mundo
+	if global_position.y < chao - 1.5 and Mundo.regiao != 4: # nunca deixa cair para baixo do mundo
 		global_position.y = chao + 0.3
 		velocity.y = 0.0
 	if global_position.y < Mundo.PERIGO_Y and acao != "caiu":
@@ -199,6 +211,13 @@ func _comandos(d: Vector3) -> void:
 	defende = Controle.segurando("escudo") and acao == "" and is_on_floor()
 	if defende and not antes and tem_sol and sol <= 0.0:
 		_clarao()
+	if acao in ["", "voa"] and tem_impulso and not _impulsou and not is_on_floor() and _coiote <= 0.0 and Controle.usou("rolar"):
+		_impulsou = true
+		olha(d if d.length() > 0.2 else frente())
+		_comeca("impulso")
+		velocity = _dir * COMETA
+		Som.toca("impulso", -1.0)
+		return
 	if acao in ["", "lancar"] or (golpe and _bateu):
 		if is_on_floor() and Controle.usou("rolar"):
 			olha(d if d.length() > 0.2 else frente())
@@ -410,7 +429,7 @@ func _espada_voando(dt: float) -> void:
 			Som.toca("lanca", -7.0, 1.2)
 	else:
 		_voo.global_position = _voo.global_position.move_toward(mao, (9.0 + (_voo_t - 0.55) * 34.0) * dt)
-	if not _voo_volta: # acompanha o relevo
+	if not _voo_volta and Mundo.altura(_voo.global_position.x, _voo.global_position.z) > -20.0: # acompanha o relevo
 		var c: float = Mundo.altura(_voo.global_position.x, _voo.global_position.z) + 1.0
 		_voo.global_position.y = lerpf(_voo.global_position.y, maxf(c, _voo.global_position.y - 2.0), 1.0 - exp(-10.0 * dt))
 	for s: Sombra in jogo.sombras:

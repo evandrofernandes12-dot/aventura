@@ -300,5 +300,122 @@ func _ready() -> void:
 			break
 	Controle.solta("escudo")
 	ok("escudo devolve o olhar da Naja", naja.estado == "tonta" and h.vida == Heroi.VIDA_MAX, naja.estado)
+	# ---- Futuro
+	j.queue_free()
+	await quadros(3)
+	Jogo.destino = {"ir": "ilhas", "heroi": "nara", "continua": false}
+	j = (load("res://cenas/Jogo.tscn") as PackedScene).instantiate() as Jogo
+	add_child(j)
+	h = j.heroi
+	for x in j.sombras:
+		x.set_physics_process(false)
+	await quadros(40)
+	ok("chegou nas ilhas com Impulso", h.tem_impulso and h.is_on_floor(), h.global_position)
+	h.global_position = Vector3(6, 1.2, 9)
+	await quadros(20)
+	j.camera.giro = 0.0
+	h.olha(Vector3.LEFT)
+	Controle.aperta("pular")
+	await quadros(14)
+	ok("botão vira IMPULSO no ar", j.toque.botoes()["rolar"][2] == "IMPULSO")
+	p0 = h.global_position
+	Controle.aperta("rolar")
+	await quadros(22)
+	Controle.limpa()
+	var foi: float = p0.distance_to(h.global_position)
+	ok("impulso no ar", foi > 4.5 and foi < 7.5 and absf(h.global_position.y - p0.y) < 0.5, snappedf(foi, 0.01))
+	var n0: Vector3 = Futuro.nucleo(0)
+	h.global_position = n0 + Vector3(0, 0.3, 6)
+	h.velocity = Vector3.ZERO
+	await quadros(20)
+	var menor: float = 99.0
+	for i in 80:
+		j.camera.giro = 0.0
+		Controle.mover_toque = Vector2(0, -1)
+		await get_tree().physics_frame
+		menor = minf(menor, Vector2(h.global_position.x - n0.x, h.global_position.z - n0.z).length())
+	ok("barreira segura quem anda", menor > Amanha.RAIO and menor < Amanha.RAIO + 1.0, snappedf(menor, 0.01))
+	Controle.mover_toque = Vector2.ZERO
+	h.global_position = n0 + Vector3(0, 0.3, 4.6)
+	h.velocity = Vector3.ZERO
+	h.olha(Vector3.FORWARD)
+	await quadros(20)
+	Controle.aperta("pular")
+	await quadros(14)
+	Controle.aperta("rolar")
+	await quadros(60)
+	Controle.limpa()
+	ok("impulso atravessa a barreira", Vector2(h.global_position.x - n0.x, h.global_position.z - n0.z).length() < Amanha.RAIO - 0.3, Vector2(h.global_position.x - n0.x, h.global_position.z - n0.z).length())
+	await quadros(3)
+	ok("drones trancam o núcleo", j.perto_de == null and j.amanha.guardas(0))
+	for x: Sombra in j.sombras.duplicate():
+		if x is Drone:
+			j.sombras.erase(x)
+			x.queue_free()
+	for i in 3:
+		h.global_position = Futuro.nucleo(i) + Vector3(0, 0.3, 2.1)
+		await quadros(20)
+		ok("botão vira LIGAR no núcleo %d" % (i + 1), j.toque.botoes().has("falar") and j.toque.botoes()["falar"][2] == "LIGAR")
+		if i == 2:
+			ok("arena fechada antes dos três", not Futuro.ponte and j.amanha._cupula != null)
+		Controle.aperta("falar")
+		await quadros(4)
+		Controle.limpa()
+	ok("três núcleos abrem a ponte de luz", j.fase == Jogo.GUARDIAO and Futuro.ponte and j.nucleos == 7, j.nucleos)
+	for i in 12:
+		j.hud.avanca()
+		await quadros(14)
+	h.global_position = Vector3(0, 5.3, -35.0)
+	j.camera.giro = 0.0
+	await quadros(70)
+	Controle.mover_toque = Vector2(0, -1)
+	await quadros(200)
+	Controle.mover_toque = Vector2.ZERO
+	ok("atravessa a ponte de luz a pé", h.global_position.z < -52.0 and h.is_on_floor(), h.global_position)
+	h.vida = Heroi.VIDA_MAX
+	h.global_position = Vector3(0, 1.2, 12.5)
+	await quadros(30)
+	h.global_position = Vector3(18, 0.5, 22)
+	await quadros(100)
+	ok("cair das ilhas devolve para o chão", h.vida == Heroi.VIDA_MAX - 1 and h.global_position.y > 0.9, h.global_position)
+	var g := j.chefe as Guardiao
+	h.vida = Heroi.VIDA_MAX
+	h.global_position = g.global_position + Vector3(0, 0.2, 6)
+	await quadros(20)
+	h._protegido = 0.0
+	g._muda("ponteiros")
+	g.t = 1.0
+	g._n = 2
+	g._sentido = 1.0
+	g._ang = PI - 0.45
+	g.set_physics_process(true)
+	await quadros(60)
+	ok("ponteiro de luz acerta quem fica parado", h.vida == Heroi.VIDA_MAX - 2, h.vida)
+	g.set_physics_process(false)
+	await quadros(80)
+	h.vida = Heroi.VIDA_MAX
+	h._protegido = 0.0
+	h.global_position = g.global_position + Vector3(0, 0.2, 6)
+	h.velocity = Vector3.ZERO
+	await quadros(15)
+	g._ang = PI - 0.32
+	g.t = 1.0
+	g.set_physics_process(true)
+	Controle.aperta("pular")
+	await quadros(42)
+	Controle.limpa()
+	ok("pular escapa do ponteiro", h.vida == Heroi.VIDA_MAX, h.vida)
+	g._muda("plasma")
+	g._tiros = 2
+	g.t = 1.45
+	h.global_position = g.global_position + Vector3(0, 0.2, 7)
+	h.olha(Vector3.FORWARD)
+	Controle.aperta("escudo")
+	for i in 110:
+		await get_tree().physics_frame
+		if g.estado == "tonta":
+			break
+	Controle.limpa()
+	ok("escudo devolve o plasma e derruba o Guardião", g.estado == "tonta" and h.vida == Heroi.VIDA_MAX, g.estado)
 	print("MEDIDA total de erros: ", erros)
 	get_tree().quit(1 if erros > 0 else 0)

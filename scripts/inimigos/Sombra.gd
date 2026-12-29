@@ -200,15 +200,21 @@ func _physics_process(dt: float) -> void:
 		ate = ate.normalized() * longe
 		p.x = h.global_position.x + ate.x
 		p.z = h.global_position.z + ate.y
-	if Mundo.regiao == 0:
-		p.z = minf(p.z, -2.0) # não passa do riacho: a vila é segura
-	else:
-		p.z = clampf(p.z, -23.0, 13.0)
+	p = limita(p)
 	p.y = Mundo.altura(p.x, p.z)
 	global_position = p
 	if estado == "ronda" and _rumo.length() > 0.1:
 		_vira(_rumo, dt, 3.0)
 	_anima(dt)
+
+
+## Até onde este bicho pode ir.
+func limita(p: Vector3) -> Vector3:
+	if Mundo.regiao == 0:
+		p.z = minf(p.z, -2.0) # não passa do riacho: a vila é segura
+	else:
+		p.z = clampf(p.z, -23.0, 13.0)
+	return p
 
 
 func _vira(d: Vector3, dt: float, r: float) -> void:
