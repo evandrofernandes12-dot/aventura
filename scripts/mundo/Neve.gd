@@ -36,7 +36,6 @@ static func monta(m: Mundo) -> void:
 	_ilhas(m)
 	_abismo(m)
 	_natureza(m)
-	m.abre_portal(Mundo.no_chao(0, 58), "volta", "VILA DO PRESENTE")
 
 
 static func _casa(m: Mundo, x: float, z: float, giro: float, cor: Color) -> void:

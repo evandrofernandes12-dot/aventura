@@ -42,6 +42,8 @@ func _ready() -> void:
 				var b := Boneco.new()
 				add_child(b)
 				b.monta(q[0].get_slice("/", 0), q[0].get_slice("/", 1) if "/" in q[0] else "guerreiro")
+				if q[0].count("/") > 1: # nível do equipamento
+					b.melhora(int(q[0].get_slice("/", 2)), int(q[0].get_slice("/", 2)))
 				b.position.x = (a.size() - 3) * 0.65 - i * 1.3
 				b.rotation_degrees.y = float(q[2]) if q.size() > 2 else 0.0
 				for k in 30:

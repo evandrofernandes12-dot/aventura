@@ -69,6 +69,8 @@ var _viajando: bool = false
 
 var cena: Cena # cena de cinema acontecendo agora
 var pegadas: Pegadas
+var jornada := Jornada.new() # etapas compridas de cada época, vasos e baús
+var forja: Forja
 var estado: String = "menu"
 var fase: int = CONHECER
 var cacos: int = 0
@@ -126,6 +128,7 @@ func _ready() -> void:
 		b.rotation_degrees.y = a[3]
 		b.set_meta("nome", a[1])
 		b.set_meta("giro", b.rotation.y)
+		b.set_meta("giro_casa", b.rotation.y)
 		b.set_meta("lugar", b.position)
 		for m in b.find_children("*", "MeshInstance3D", true, false):
 			(m as MeshInstance3D).visibility_range_end = 48.0
@@ -249,6 +252,8 @@ func _comeca(continua: bool, lugar: String) -> void:
 		fase = maxi(fase, CHEGAR_FUTURO)
 	elif Mundo.regiao == 5:
 		fase = maxi(fase, CHEGAR_TORRE)
+	if not continua and lugar == "vila":
+		Melhoria.zera()
 	if lugar in ["circulo", "festa"]:
 		mortas = 7
 	elif lugar == "guardiao":
@@ -256,6 +261,9 @@ func _comeca(continua: bool, lugar: String) -> void:
 	elif lugar == "rainha":
 		mortas = 255
 	cacos = 0
+	jornada.jogo = self
+	jornada.le(continua)
+	add_child(jornada)
 	heroi = Heroi.new()
 	heroi.jogo = self
 	heroi.quem = quem
@@ -292,6 +300,9 @@ func _comeca(continua: bool, lugar: String) -> void:
 		_monta_torre(mortas)
 	var onde: Vector3 = {"vila": INICIO, "norte": INICIO_NORTE, "runas": Vector3(3, 0, 20), "gigante": Vector3(0, 0, -46), "volta": Vector3(0, 0, -64), "volta_norte": Vector3(0, 0, -62), "vale": INICIO_VALE, "ovos": Vector3(-3, 0, 19), "muro": Vector3(6, 0, 22), "rex": Vector3(0, 0, -53), "volta_vale": Vector3(0, 0, -57), "deserto": INICIO_DESERTO, "espelhos": Vector3(-3, 0, 16), "templo": Vector3(0, 0, -24), "volta_deserto": Vector3(0, 0, -57), "futuro": INICIO_FUTURO, "ilhas": Vector3(0, 0, 9), "guardiao": Vector3(2.8, 0, -31), "volta_futuro": Vector3(0, 0, -62), "torre": INICIO_TORRE, "rainha": Vector3(0, 0, 4), "festa": Vector3(0, 0, 45.5), "campo": Vector3(-7, 0, -13), "circulo": Vector3(0, 0, -60)}.get(lugar, INICIO)
 	heroi.global_position = Vector3(onde.x, maxf(0.0, Mundo.altura(onde.x, onde.z)) + 0.2, onde.z)
+	if Chegada.tem() and jornada.na_trilha() and lugar in ["norte", "vale", "deserto", "futuro"]:
+		heroi.global_position = jornada.nasce()
+	jornada.monta()
 	camera.alvo = heroi
 	camera.solta = false
 	camera.encaixa()
@@ -328,16 +339,16 @@ func _comeca(continua: bool, lugar: String) -> void:
 				_grava())
 	if fase == CHEGAR_FUTURO and Mundo.regiao == 4:
 		_fala([["Tico", "Bzzt! BZZT! Carros que voam! Ilhas que voam! Até EU me sinto antigo aqui!"],
-			["Tico", "Não chegue muito na beirada: lá embaixo só tem nuvem. Vamos falar com a moça de cabelo azul?"]])
+			["Tico", "Não chegue muito na beirada: lá embaixo só tem nuvem. Pule de ilha em ilha até a cidade!"]])
 	if fase == CHEGAR_DESERTO and Mundo.regiao == 3:
 		_fala([["Tico", "Bzzt! Areia! Eu avisei! Areia nas asas, areia nas engrenagens..."],
-			["Tico", "Olhe o céu: aquele sol é um relógio sem ponteiros. Ele parou! Vamos perguntar para a moça de tiara dourada."]])
+			["Tico", "Olhe o céu: aquele sol é um relógio sem ponteiros. Ele parou! Siga as tochas, tem um oásis no fim da trilha."]])
 	if fase == CHEGAR_VALE and Mundo.regiao == 2:
 		_fala([["Tico", "Bzzt! Que calor! Olha essas plantas... e aquele vulcão! Chegamos ao Vale dos Dentes!"],
-			["Tico", "Tem um acampamento ali na frente. Vamos falar com a moça de cabelo vermelho?"]])
+			["Tico", "Estou vendo fumaça de acampamento lá no fim da trilha. Cuidado com a lava no caminho!"]])
 	if fase == CHEGAR and Mundo.regiao == 1:
 		_fala([["Tico", "Brrr-zzt! Que frio! Pulamos para as Montanhas do Norte, na época dos vikings!"],
-			["Tico", "Tem uma aldeia logo à frente. Aquela moça de elmo parece ser a chefe."]])
+			["Tico", "Tem uma aldeia no fim desta trilha. Quebre os vasos no caminho: as Lascas do Tempo melhoram o seu equipamento!"]])
 	if arg("cena") != "" and arg("foto") == "" and not continua: # atalho para rever: ?ir=muro&cena=rex ou ?ir=espelhos&cena=naja
 		_mostra_cena()
 	if lugar == "vila" and not continua:
@@ -912,6 +923,9 @@ func _venceu_gigante() -> void:
 
 
 func _atualiza_objetivo() -> void:
+	if jornada.objetivo() != "":
+		hud.muda_objetivo(jornada.objetivo())
+		return
 	if fase >= LIVRE and Mundo.regiao == 0:
 		hud.muda_objetivo("Entre no portal do Círculo de Pedra" if fase < FIM_JOGO else "")
 		return
@@ -973,7 +987,7 @@ func _atualiza_objetivo() -> void:
 func _grava() -> void:
 	var mortas: int = [7, 15, 63, 63, 63, 255][Mundo.regiao]
 	for s in sombras:
-		if is_instance_valid(s) and s.viva() and s.nome_chefe == "":
+		if is_instance_valid(s) and s.viva() and s.nome_chefe == "" and not s.extra:
 			mortas &= ~(1 << s.indice)
 	Save.grava("fase", fase)
 	Save.grava(["mortas", "mortas_norte", "mortas_vale", "mortas_deserto", "mortas_futuro", "mortas_torre"][Mundo.regiao], mortas)
@@ -1000,12 +1014,15 @@ func _grava() -> void:
 		Save.grava("mortas_torre", 0)
 		Save.grava("epilogo", false)
 	Save.grava("regiao", Mundo.regiao)
+	jornada.grava()
 	if fase < CHEGAR:
 		Save.grava("mortas_norte", 0)
 
 
 ## Lugar para onde o mapa aponta.
 func meta() -> Vector3:
+	if jornada.objetivo() != "":
+		return jornada.meta()
 	if fase >= LIVRE and Mundo.regiao == 0:
 		return mundo.portal("norte").position if mundo.portal("norte") != null and fase < FIM_JOGO else Vector3.INF
 	if fase >= FIM and Mundo.regiao == 1:
@@ -1086,6 +1103,11 @@ func _fala(lista: Array, depois: Callable = Callable()) -> void:
 
 
 func _conversa_com(b: Boneco) -> void:
+	if jornada.fala_chefe(b):
+		_falando_com = b
+		camera.foco = b
+		heroi.olha(b.global_position - heroi.global_position)
+		return
 	_falando_com = b
 	camera.foco = b
 	heroi.olha(b.global_position - heroi.global_position)
@@ -1097,8 +1119,8 @@ func _conversa_com(b: Boneco) -> void:
 		for x: String in Finais.FALAS[b.quem]:
 			l.append([n, x])
 		_fala(l, func() -> void:
-			if heroi.vida < Heroi.VIDA_MAX:
-				heroi.cura(10)
+			if heroi.vida < heroi.vida_max():
+				heroi.cura(99)
 				Som.toca("coracao"))
 		return
 	match b.quem:
@@ -1124,8 +1146,8 @@ func _conversa_com(b: Boneco) -> void:
 		"bento":
 			_fala([[n, "Peixe fresco! Quer dizer... hoje pesquei um capacete viking e um ovo de dinossauro."], [n, "Desde que o céu rachou, o rio traz coisas de outros tempos. Tome cuidado lá fora!"]],
 				func() -> void:
-					if heroi.vida < Heroi.VIDA_MAX:
-						heroi.cura(10)
+					if heroi.vida < heroi.vida_max():
+						heroi.cura(99)
 						Som.toca("coracao")
 						hud.avisa("Bento dividiu o almoço: vida cheia!"))
 		"astrid":
@@ -1152,8 +1174,8 @@ func _conversa_com(b: Boneco) -> void:
 		"ulfo":
 			_fala([[n, "Sopa de peixe! Receita secreta: peixe. E sopa."], [n, "Meu barco veio parar no alto da montanha. Um dia eu descubro como descer."]],
 				func() -> void:
-					if heroi.vida < Heroi.VIDA_MAX:
-						heroi.cura(10)
+					if heroi.vida < heroi.vida_max():
+						heroi.cura(99)
 						Som.toca("coracao")
 						hud.avisa("A sopa esquentou você: vida cheia!"))
 		"liv":
@@ -1208,8 +1230,8 @@ func _conversa_com(b: Boneco) -> void:
 		"habib":
 			_fala([[n, "Tâmaras! Tapetes! Tapetes com cheiro de tâmara! Para você, a primeira é de graça."], [n, "É meio-dia há tanto tempo que já almocei quarenta vezes hoje. Não reclamo."]],
 				func() -> void:
-					if heroi.vida < Heroi.VIDA_MAX:
-						heroi.cura(10)
+					if heroi.vida < heroi.vida_max():
+						heroi.cura(99)
 						Som.toca("coracao")
 						hud.avisa("Habib dividiu as tâmaras: vida cheia!"))
 		"ziza":
@@ -1245,8 +1267,8 @@ func _conversa_com(b: Boneco) -> void:
 		"zeca":
 			_fala([[n, "BIP. Cardápio de hoje: sopa azul, sopa rosa ou sopa. Recomendo a azul."], [n, "Zeca-9 cozinha há trezentos anos. Zeca-9 nunca provou. Zeca-9 confia."]],
 				func() -> void:
-					if heroi.vida < Heroi.VIDA_MAX:
-						heroi.cura(10)
+					if heroi.vida < heroi.vida_max():
+						heroi.cura(99)
 						Som.toca("coracao")
 						hud.avisa("A sopa azul brilhou na barriga: vida cheia!"))
 		"lumi":
@@ -1259,8 +1281,8 @@ func _conversa_com(b: Boneco) -> void:
 		"grum":
 			_fala([[n, "Grum fazer comida! Hoje: fruta. Ontem: fruta. Grum não come amigo dinossauro."], [n, "Pega fruta. Fruta boa."]],
 				func() -> void:
-					if heroi.vida < Heroi.VIDA_MAX:
-						heroi.cura(10)
+					if heroi.vida < heroi.vida_max():
+						heroi.cura(99)
 						Som.toca("coracao")
 						hud.avisa("Grum dividiu as frutas: vida cheia!"))
 		"pipo":
@@ -1281,6 +1303,7 @@ func _conversa_com(b: Boneco) -> void:
 
 ## Golpe em arco (cos_min = abertura; -1 = em volta toda).
 func golpe(de: Vector3, dir: Vector3, alcance: float, cos_min: float, dano: int, forca: float) -> void:
+	jornada.bate(de, dir, alcance, cos_min)
 	for s in sombras:
 		if not is_instance_valid(s) or not s.viva():
 			continue
@@ -1293,6 +1316,14 @@ func golpe(de: Vector3, dir: Vector3, alcance: float, cos_min: float, dano: int,
 
 
 func sombra_sumiu(s: Sombra) -> void:
+	if s.extra:
+		jornada.sumiu(s)
+		return
+	if s.nome_chefe != "":
+		jornada.premio(25, 1)
+	else:
+		for i in 3:
+			_solta_coleta("lasca", s.global_position + Vector3(0.6 * i - 0.6, 0, -0.5))
 	if s is Gigante:
 		_venceu_gigante()
 		return
@@ -1323,7 +1354,10 @@ func _solta_coleta(tipo: String, p: Vector3) -> void:
 	n.set_meta("tipo", tipo)
 	n.set_meta("t", 0.0)
 	var f := Forma.new()
-	if tipo == "caco":
+	if tipo == "lasca":
+		f.cil(0.0, 0.11, 0.2, Vector3(0, -0.1, 0), Color(1.0, 0.75, 0.25), Vector3.ZERO, Forma.BRILHO, 4)
+		f.cil(0.11, 0.0, 0.3, Vector3(0, 0.15, 0), Color(1.0, 0.9, 0.5), Vector3.ZERO, Forma.BRILHO, 4)
+	elif tipo == "caco":
 		f.cil(0.0, 0.2, 0.34, Vector3(0, -0.17, 0), Color(0.3, 0.9, 1.0), Vector3.ZERO, Forma.BRILHO, 5)
 		f.cil(0.2, 0.0, 0.42, Vector3(0, 0.21, 0), Color(0.65, 0.97, 1.0), Vector3.ZERO, Forma.BRILHO, 5)
 	else:
@@ -1342,13 +1376,17 @@ func _coleta(dt: float) -> void:
 		n.position.y += sin(t * 4.0) * dt * 0.3
 		var d: Vector3 = heroi.global_position + Vector3(0, 0.9, 0) - n.global_position
 		var caco: bool = n.get_meta("tipo") == "caco"
-		if t > 0.8 and (d.length() < 2.6 or caco): # o caco sempre vem até o herói
+		if t > 0.8 and (d.length() < 2.6 or caco or (n.get_meta("tipo") == "lasca" and d.length() < 7.0)): # o caco sempre vem até o herói
 			n.global_position += d.normalized() * minf(dt * (4.0 + t * 6.0), d.length())
 		if d.length() < 0.7 and t > 0.8:
 			_coletas.erase(n)
 			n.queue_free()
 			if caco:
 				_pegou_caco()
+			elif n.get_meta("tipo") == "lasca":
+				Melhoria.ganha(1)
+				hud.ganhou()
+				Som.toca("caco", -13.0, 1.5)
 			else:
 				heroi.cura(2)
 				Som.toca("coracao", -3.0)
@@ -1410,6 +1448,38 @@ func _fecha_fenda() -> void:
 				hud.avisa("Fim da primeira parte · entre no portal!", 5.0)))
 
 
+func pode_forja() -> bool:
+	if estado != "jogo" or heroi.vida <= 0 or not heroi.livre or not heroi.is_on_floor() or heroi.montaria != null or heroi.acao != "":
+		return false
+	for s in sombras:
+		if is_instance_valid(s) and s.alerta():
+			return false
+	return true
+
+
+func abre_forja() -> void:
+	if not pode_forja():
+		hud.avisa("A Forja só abre longe dos inimigos", 2.0)
+		return
+	estado = "forja"
+	heroi.livre = false
+	toque.solta_tudo()
+	toque.visible = false
+	hud.visible = false
+	forja = Forja.new()
+	forja.jogo = self
+	hud.get_parent().add_child(forja)
+
+
+func fechou_forja() -> void:
+	estado = "jogo"
+	heroi.livre = true
+	forja = null
+	hud.visible = true
+	toque.visible = true
+	Controle.limpa()
+
+
 func heroi_caiu() -> void:
 	Som.toca("derrota")
 	Controle.limpa()
@@ -1434,6 +1504,8 @@ func heroi_caiu() -> void:
 		p = (Mundo.no_chao(0, -40.5) if heroi.global_position.y > 8.5 and heroi.global_position.z < -30.0 else Mundo.no_chao(0, 17)) + Vector3(0, 0.3, 0)
 	elif heroi.global_position.z < -46.0:
 		p = Mundo.no_chao(4.0, -39.0) + Vector3(0, 0.2, 0)
+	if Chegada.tem() and heroi.global_position.z > 62.0:
+		p = jornada.nasce()
 	heroi.renasce(p)
 	camera.encaixa()
 
@@ -1441,6 +1513,12 @@ func heroi_caiu() -> void:
 # ------------------------------------------------------------------ cada quadro
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if estado == "jogo" and not toque.ativo and ev is InputEventMouseButton and ev.is_pressed() and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (ev as InputEventMouseButton).position.distance_to(HUD.onde_forja(hud.size)) < 44.0:
+		abre_forja()
+		return
+	if estado == "forja" and ev is InputEventKey and ev.is_pressed() and not ev.is_echo() and (ev as InputEventKey).physical_keycode in [KEY_F, KEY_ESCAPE] and forja != null:
+		forja.fecha()
+		return
 	if estado == "cena" and ev.is_pressed() and not ev.is_echo() and cena != null:
 		if (ev is InputEventMouseButton and hud.area_pular().grow(16.0).has_point((ev as InputEventMouseButton).position)) or (ev is InputEventKey and (ev as InputEventKey).keycode in [KEY_ESCAPE, KEY_ENTER]):
 			cena.pula()
@@ -1486,10 +1564,13 @@ func _quadro(dt: float) -> void:
 	perto_de = null
 	if estado == "jogo" and heroi.vida > 0:
 		for b in aldeoes:
-			if heroi.montaria == null and heroi.global_position.distance_to(b.global_position) < 3.0:
+			if heroi.montaria == null and not b.get_meta("preso", false) and heroi.global_position.distance_to(b.global_position) < 3.0:
 				perto_de = b
 		if perto_de != null and Controle.usou("falar"):
 			_conversa_com(perto_de as Boneco)
+	jornada.anima(dt)
+	if estado == "jogo" and Controle.usou("forja"):
+		abre_forja()
 	for b in aldeoes: # não deixa atravessar as pessoas
 		var d: Vector3 = heroi.global_position - b.global_position
 		d.y = 0
@@ -1554,6 +1635,19 @@ func _mostra_cena() -> void:
 
 func _foto() -> void:
 	var quando: int = int(arg("quadros")) if arg("quadros") != "" else 60
+	if arg("nivel") != "": # foto com equipamento melhorado: nivel=armadura,arma,golpes,lascas,engrenagens
+		var nv: PackedStringArray = arg("nivel").split(",")
+		for i in 5:
+			Save.grava(["nivel_armadura", "nivel_arma", "nivel_golpes", "lascas", "engrenagens"][i], int(nv[i]))
+		heroi.equipa()
+		heroi.vida = heroi.vida_max()
+	if arg("etapa") != "": # foto de uma etapa da Jornada
+		jornada.etapa = int(arg("etapa"))
+		if jornada.etapa == Jornada.COLETA:
+			jornada._monta_coisas()
+		elif jornada.etapa == Jornada.CAPITAO:
+			jornada._chama_capitao()
+		_atualiza_objetivo()
 	Subida.viu = arg("chefe") != "" # foto de golpe: pula a entrada da Rainha
 	if arg("pos") != "": # pos=x,y,z,giro
 		var v: PackedStringArray = arg("pos").split(",")
@@ -1578,6 +1672,11 @@ func _foto() -> void:
 			heroi.folego = 2.0
 			heroi.velocity = heroi.frente() * 5.0 + Vector3(0, 0.6, 0)
 		_quadro(1.0 / 60.0)
+		if arg("forja") != "" and i == quando - 40:
+			estado = "jogo"
+			abre_forja()
+		if arg("capitao") != "" and i == quando - int(arg("ha")):
+			jornada.capitao._muda(arg("capitao"))
 		if arg("faz") != "" and i == quando - (int(arg("antes")) if arg("antes") != "" else 14):
 			for a: String in arg("faz").split("+"):
 				Controle.aperta(a)

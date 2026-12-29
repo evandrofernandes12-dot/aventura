@@ -8,7 +8,8 @@ const ARENA := Vector2(0, -68)
 const CASAS: Array = [[-13.5, 44.0, -90.0, 1], [13.5, 45.0, 90.0, 4], [14.0, 30.0, 70.0, 2]]
 ## x, z, raio, altura do topo
 const ILHAS: Array[Vector4] = [Vector4(0, 40, 22, 1), Vector4(0, 4, 10, 1), Vector4(-27, 2, 10, 3), Vector4(27, -2, 10, 4), Vector4(0, -26, 10, 5), Vector4(0, -68, 17, 3),
-	Vector4(-13.4, 3, 1.9, 1.8), Vector4(13.4, 1, 1.9, 2.2), Vector4(0, -11, 2.2, 2.6)]
+	Vector4(-13.4, 3, 1.9, 1.8), Vector4(13.4, 1, 1.9, 2.2), Vector4(0, -11, 2.2, 2.6),
+	Vector4(0, 141, 9.5, 1), Vector4(0.8, 128.8, 1.45, 1.4), Vector4(-0.8, 124.8, 1.45, 1.4), Vector4(0, 109, 13, 1), Vector4(-0.8, 93.2, 1.45, 1.2), Vector4(0.8, 89.4, 1.45, 1.2), Vector4(0, 78, 8.5, 1), Vector4(0, 66, 1.7, 1.2)] # a segunda linha é a trilha de chegada
 const NUCLEOS: Array[int] = [2, 3, 4] # em quais ilhas ficam
 const VAZIO: float = -40.0
 const CIANO := Color(0.2, 0.92, 1.0)
@@ -57,7 +58,6 @@ static func monta(m: Mundo) -> void:
 	_arena(m)
 	_cidade(m)
 	_natureza(m)
-	m.abre_portal(Mundo.no_chao(0, 57.5), "volta_deserto", "IMPÉRIO DO SOL PARADO")
 
 
 static func _ilhas(m: Mundo) -> void:
@@ -233,7 +233,7 @@ static func _cidade(m: Mundo) -> void:
 		var a: float = rng.randf_range(-PI, PI)
 		var d: float = rng.randf_range(125, 235)
 		var p := Vector3(sin(a) * d, -30, -30 - cos(a) * d)
-		if p.distance_to(Vector3(-52, -30, -205)) < 34.0: # deixa a torre da Rainha à vista
+		if p.distance_to(Vector3(-52, -30, -205)) < 34.0 or (p.z > 50.0 and absf(p.x) < 60.0): # deixa a torre da Rainha à vista e a trilha livre
 			continue
 		var h: float = rng.randf_range(34, 96) * (1.0 if p.z < 0.0 else 0.7)
 		var r: float = rng.randf_range(4.0, 8.5)

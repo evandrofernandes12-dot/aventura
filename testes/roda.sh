@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 G=${GODOT:-godot}; T=$(mktemp -d); falhou=0
 roda() { # nome, argumentos...
 	local n=$1; shift
-	XDG_DATA_HOME="$T/$n" timeout 560 $G --headless --path . --fixed-fps 60 "$@" > "$T/$n.txt" 2>&1; echo $? > "$T/$n.fim"
+	XDG_DATA_HOME="$T/$n" timeout 900 $G --headless --path . --fixed-fps 60 "$@" > "$T/$n.txt" 2>&1; echo $? > "$T/$n.fim"
 }
 roda medidas res://testes/Medidas.tscn &
 roda nara -- robo=1 ir=vila heroi=nara &

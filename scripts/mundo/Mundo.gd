@@ -38,6 +38,7 @@ var ambiente := Environment.new()
 static func prepara(r: int) -> void:
 	regiao = r
 	CAMINHO = [CAMINHO_VILA, Neve.CAMINHO, Vale.CAMINHO, Deserto.CAMINHO, Futuro.CAMINHO, Torre.CAMINHO][r]
+	CAMINHO = Chegada.caminho() + CAMINHO
 	CASAS = [CASAS_VILA, Neve.CASAS, Vale.CASAS, Deserto.CASAS, Futuro.CASAS, Torre.CASAS][r]
 	PRACA = [Vector2(0, 34), Neve.PRACA, Vale.PRACA, Deserto.PRACA, Futuro.PRACA, Torre.PRACA][r]
 	CIRCULO = [Vector2(0, -70), Neve.ARENA, Vale.ARENA, Deserto.ARENA, Futuro.ARENA, Torre.ARENA][r]
@@ -45,6 +46,15 @@ static func prepara(r: int) -> void:
 	LIMITE = [Rect2(-42, -82, 90, 141), Rect2(-44, -84, 88, 143), Rect2(-44, -84, 88, 143), Rect2(-44, -86, 88, 145), Rect2(-46, -90, 92, 154), Rect2(-46, -80, 92, 146)][r]
 	PERIGO_Y = [-99.0, -5.0, -0.5, -99.0, -9.0, -9.0][r]
 	MARGEM = [0.0, 9.6, 6.0, 0.0, 0.0, 0.0][r]
+
+
+## Até onde o herói anda, já com a trilha de chegada.
+static func limite() -> Rect2:
+	return LIMITE.merge(Rect2(LIMITE.position.x, 60, LIMITE.size.x, Chegada.FIM - 60.0)) if Chegada.tem() else LIMITE
+
+
+static func perigo(p: Vector3) -> float:
+	return Chegada.PERIGO if p.z > 62.0 and Chegada.tem() and regiao != 4 else PERIGO_Y
 
 
 ## Discos de chão, nos lugares feitos só de ilhas (x, z, raio, altura).
@@ -67,11 +77,11 @@ static func altura(x: float, z: float) -> float:
 	var a: float = _r1.get_noise_2d(x, z)
 	var b: float = _r2.get_noise_2d(x, z)
 	if regiao == 1:
-		return Neve.altura(x, z, a, b)
+		return Chegada.altura(x, z, Neve.altura(x, z, a, b), a, b)
 	if regiao == 2:
-		return Vale.altura(x, z, a, b)
+		return Chegada.altura(x, z, Vale.altura(x, z, a, b), a, b)
 	if regiao == 3:
-		return Deserto.altura(x, z, a, b)
+		return Chegada.altura(x, z, Deserto.altura(x, z, a, b), a, b)
 	var h: float = maxf(a * 5.5 + b * 1.4 + 0.9, 0.05)
 	var plano: float = minf(smoothstep(23.0, 34.0, Vector2(x, z - 38).length()), smoothstep(8.0, 16.0, Vector2(x, z - 5).length()))
 	h *= plano
@@ -111,6 +121,7 @@ func _ready() -> void:
 	if regiao == 4: # só ilhas: não há relevo
 		_longe()
 		Futuro.monta(self)
+		Chegada.monta(self)
 		return
 	if regiao == 5:
 		_longe()
@@ -120,12 +131,15 @@ func _ready() -> void:
 	if regiao > 0:
 		_circulo()
 		_longe()
+		Chegada.ligada = false
 		if regiao == 1:
 			Neve.monta(self)
 		elif regiao == 2:
 			Vale.monta(self)
 		else:
 			Deserto.monta(self)
+		Chegada.ligada = true
+		Chegada.monta(self)
 		return
 	_agua()
 	_vila()
@@ -219,7 +233,7 @@ func _relevo() -> void:
 	var x0: float = -90.0
 	var z0: float = -126.0
 	var nx: int = 120
-	var nz: int = 150
+	var nz: int = 150 if not Chegada.tem() else 198
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
@@ -238,7 +252,7 @@ func _relevo() -> void:
 			v.append(p)
 			n.append(nn)
 			var q := Vector2(p.x, p.z)
-			var trilha: float = 1.0 - smoothstep(1.2, 3.2, perto_caminho(q)) if absf(p.x) < 16.0 else 0.0
+			var trilha: float = 1.0 - smoothstep(1.2, 3.2, perto_caminho(q)) if absf(p.x) < 16.0 and absf(p.z - Chegada.FOSSO) > 5.5 else 0.0
 			var praca: float = 1.0 - smoothstep(7.0, 9.5, q.distance_to(PRACA))
 			praca = maxf(praca, 1.0 - smoothstep(RAIO_CIRCULO - 0.9, RAIO_CIRCULO + 1.6, q.distance_to(CIRCULO)))
 			var areia: float = 1.0 - smoothstep(-0.7, -0.05, p.y)
@@ -797,6 +811,12 @@ static func _folha(foto: String, vento: float, forca: float) -> ShaderMaterial:
 
 
 func _copias(malha: Mesh, mat: Material, xfs: Array[Transform3D], cores: Array[Color], alcance: float, sombra: bool) -> void:
+	if Chegada.tem() and not Chegada.ligada: # tira o que cairia no meio da trilha nova
+		for i in range(xfs.size() - 1, -1, -1):
+			if Chegada.atrapalha(xfs[i].origin):
+				xfs.remove_at(i)
+				if i < cores.size():
+					cores.remove_at(i)
 	if xfs.is_empty():
 		return
 	var mm := MultiMesh.new()

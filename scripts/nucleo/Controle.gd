@@ -3,7 +3,7 @@ extends Node
 ## Teclado: WASD andar · Espaço pular · J/clique atacar · K escudo · L lançar espada · Shift rolar · E falar.
 
 const TECLAS: Dictionary = {
-	"atacar": [KEY_J], "pular": [KEY_SPACE], "rolar": [KEY_SHIFT], "escudo": [KEY_K], "lancar": [KEY_L], "falar": [KEY_E, KEY_ENTER],
+	"atacar": [KEY_J], "pular": [KEY_SPACE], "rolar": [KEY_SHIFT], "escudo": [KEY_K], "lancar": [KEY_L], "falar": [KEY_E, KEY_ENTER], "forja": [KEY_F],
 }
 const GUARDA: float = 0.18 # segundos em que um toque adiantado ainda vale
 

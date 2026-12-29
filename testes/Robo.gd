@@ -16,12 +16,22 @@ static var _mortes: int = 0
 var _vivo: bool = true
 var _livre_t: float = 0.0
 var _afasta: bool = false
+var _desvio: float = 0.0 # contornando uma árvore
+var _lado: float = 1.0
+var _marca := Vector3.ZERO
+var _voltas: int = 0
+var _parado: float = 0.0
 
 
 func _ready() -> void:
 	j = get_parent() as Jogo
 	Controle.robo = true
 	seed(int(j.arg("robo")))
+
+
+func _quem(p: Vector3) -> String:
+	var s: Sombra = j.mais_perto(p, 14.0)
+	return "ninguém" if s == null else "%d %s %s vida %d" % [s.indice, s.estado, s.global_position.snapped(Vector3.ONE * 0.1), s.vida]
 
 
 func _erro(m: String) -> void:
@@ -33,7 +43,7 @@ func _erro(m: String) -> void:
 func _anda(p: Vector3) -> float:
 	var d: Vector3 = p - j.heroi.global_position
 	d.y = 0
-	var v: Vector3 = d.normalized().rotated(Vector3.UP, -j.camera.giro)
+	var v: Vector3 = d.normalized().rotated(Vector3.UP, -j.camera.giro + (_lado * (2.3 if _voltas % 2 == 0 else 1.5) if _desvio > 0.0 else 0.0))
 	Controle.mover_toque = Vector2(v.x, v.z)
 	return d.length()
 
@@ -74,8 +84,8 @@ func _physics_process(dt: float) -> void:
 	if not is_finite(p.x + p.y + p.z) or p.y < (Mundo.altura(p.x, p.z) - 2.0 if Mundo.regiao < 4 else -14.0) or p.y > 60.0:
 		return _erro("herói fora do mundo")
 	if j.arg("conta") != "" and fmod(t, 5.0) < dt:
-		print("ROBO ", snappedf(t, 1), " fase ", j.fase, " pos ", p.snapped(Vector3.ONE * 0.1), " ", h.acao, " vida ", h.vida, " ", j.estado, " núcleos ", j.nucleos, " selos ", j.selos, " chefe ", (str(j.chefe.vida) + " " + j.chefe.estado) if is_instance_valid(j.chefe) else "-")
-	if t > 1800.0:
+		print("ROBO ", snappedf(t, 1), " fase ", j.fase, " pos ", p.snapped(Vector3.ONE * 0.1), " ", h.acao, " vida ", h.vida, " ", j.estado, " núcleos ", j.nucleos, " selos ", j.selos, " etapa ", j.jornada.etapa, " meta ", j.meta().snapped(Vector3.ONE * 0.1), " perto ", _quem(p), " chefe ", (str(j.chefe.vida) + " " + j.chefe.estado) if is_instance_valid(j.chefe) else "-")
+	if t > 3600.0:
 		return _erro("demorou demais")
 	if h.vida <= 0 and _vivo:
 		_mortes += 1
@@ -91,7 +101,18 @@ func _physics_process(dt: float) -> void:
 		if fmod(_falou, 0.3) < dt:
 			j.hud.avanca()
 		return
+	if j.estado == "forja":
+		if _pausa <= 0.0 and j.forja != null:
+			_pausa = 0.5
+			for i in 3:
+				j.forja.melhora(i)
+			j.forja.fecha()
+		return
 	if not h.livre or not _vivo:
+		return
+	if Melhoria.pode_algo() and j.pode_forja() and _pausa <= 0.0:
+		_clica("forja")
+		_pausa = 0.6
 		return
 	# preso? tenta pular
 	if p.distance_to(_ant) < 0.02 and _pausa <= 0.0 and h.acao == "":
@@ -102,6 +123,21 @@ func _physics_process(dt: float) -> void:
 	else:
 		_preso = 0.0
 	_ant = p
+	_desvio -= dt
+	if p.distance_to(_marca) > 5.0:
+		_voltas = 0
+	if p.distance_to(_marca) > 5.0 or _desvio > 0.0:
+		_marca = p if _desvio <= 0.0 else _marca
+		_parado = 0.0
+	elif j.mais_perto(p, 9.0) == null and j.jornada.etapa in [Jornada.CHEFE, Jornada.COLETA, Jornada.VOLTA]:
+		_parado += dt
+		if _parado > 3.0:
+			_parado = 0.0
+			_voltas += 1
+			_desvio = 0.7 * (1 + _voltas % 5)
+			_lado = -_lado
+	if j.jornada.objetivo() != "":
+		return _jornada(dt)
 	match j.fase:
 		Jogo.CONHECER:
 			var o: Vector3 = j.aldeoes[0].position
@@ -244,6 +280,166 @@ func _physics_process(dt: float) -> void:
 						_livre_t = 0.0
 			elif _livre_t > 1.0:
 				_fim()
+
+
+## Etapas compridas de cada época (ver Jornada.gd).
+func _jornada(dt: float) -> void:
+	var h: Heroi = j.heroi
+	var p: Vector3 = h.global_position
+	var g: Jornada = j.jornada
+	var c: Vector2 = Chegada.arena()
+	match g.etapa:
+		Jornada.TRILHA, Jornada.CERCO:
+			_fez["trilha"] = 1
+			if _salta_fosso():
+				return
+			if g._vivos() > 0 and j.mais_perto(p, 14.0) != null:
+				return _luta(dt)
+			if p.z > c.y + 6.0:
+				_segue(-999.0)
+			else:
+				_anda(Vector3(c.x, 0, c.y))
+		Jornada.SINOS:
+			if _salta_fosso():
+				return
+			var s: Node3D = g.sino_certo()
+			if p.z > Chegada.sinos().y + 7.0:
+				_segue(-999.0)
+			elif s != null:
+				if _anda(s.position) < 1.9 and _pausa <= 0.0 and h.acao == "" and h.is_on_floor():
+					_fez["sino"] = 1
+					_clica("atacar")
+					_pausa = 0.6
+		Jornada.CHEFE, Jornada.VOLTA:
+			if _salta_fosso():
+				return
+			var o: Vector3 = j.aldeoes[0].position
+			if Mundo.regiao == 4 and _volta_praca():
+				return
+			if p.z > 60.0:
+				_segue(-999.0)
+			elif _anda(o) < 2.4:
+				Controle.mover_toque = Vector2.ZERO
+				if _pausa <= 0.0:
+					_clica("falar")
+					_pausa = 0.5
+		Jornada.COLETA:
+			_fez["coleta"] = 1
+			var m: Vector3 = g.meta()
+			if j.mais_perto(p, 8.0) != null and h.acao != "voa":
+				return _luta(dt)
+			if Mundo.regiao != 4:
+				_anda(m)
+			elif m.z > 20.0:
+				if not _volta_praca():
+					_anda(m)
+			elif _ilha() != 1 and p.z > 14.0:
+				_viaja_ilha(1)
+			elif absf(m.x) < 9.0:
+				if _ilha() != 1:
+					_viaja_ilha(1)
+				else:
+					_anda(m)
+			elif _ilha() == 1 and Vector2(p.x, p.z - 4.0).length() < Mundo.ilhas()[1].z - 1.6:
+				_anda(m)
+			else:
+				_voa_para(m, true)
+		Jornada.CAPITAO:
+			_capitao(dt)
+
+
+## Das ilhas de trás de volta para a praça. Devolve true enquanto está no caminho.
+func _volta_praca() -> bool:
+	var p: Vector3 = j.heroi.global_position
+	if p.z > 22.0:
+		return false
+	if _ilha() == 1 or absf(p.x) < 1.6:
+		_anda(Vector3(0, 0, 11.0 if absf(p.x) > 1.4 else p.z + 4.0))
+		if _ilha() != 1 and p.z < 10.0:
+			_voa_para(Vector3(0, 1, 4), true)
+	else:
+		_viaja_ilha(1)
+	return true
+
+
+## Pula de pedra em pedra. Devolve true enquanto está no meio do salto.
+func _salta_fosso() -> bool:
+	var h: Heroi = j.heroi
+	var p: Vector3 = h.global_position
+	var alvos: Array[Vector3] = []
+	if Mundo.regiao == 4:
+		for i in range(9, Mundo.ilhas().size()):
+			var q: Vector4 = Mundo.ilhas()[i]
+			alvos.append(Vector3(q.x, q.w, q.y + (0.0 if q.z < 3.0 else q.z - 2.0)))
+		alvos.append(Vector3(0, 1, 60.0))
+		if p.z < 61.0 or (h.is_on_floor() and _ilha_grande(p)):
+			return false
+	else:
+		if p.z > 119.4 or p.z < 105.2:
+			return false
+		for i in 3:
+			alvos.append(Chegada.pedra(i))
+		alvos.append(Vector3(Chegada.eixo(104.0), 0.5, 104.0))
+	if h.is_on_floor():
+		for a in alvos:
+			if a.z < p.z - 1.0:
+				_pedra = a
+				break
+		if _anda(_pedra) > 0.5 and h.acao == "" and _pausa <= 0.0 and Mundo.altura(p.x, p.z - 0.8) < -1.0:
+			_clica("pular")
+			_pausa = 0.35
+	elif _anda(_pedra) < 0.35:
+		Controle.mover_toque = Vector2.ZERO
+	return true
+
+
+var _pedra := Vector3(0, 0, 118) # para qual pedra está pulando
+
+
+## No meio de uma ilha grande da trilha, longe da beirada da frente.
+func _ilha_grande(p: Vector3) -> bool:
+	for i in range(9, Mundo.ilhas().size()):
+		var q: Vector4 = Mundo.ilhas()[i]
+		if q.z > 5.0 and p.z > q.y - q.z + 2.2 and p.z < q.y + q.z:
+			return true
+	return false
+
+
+func _capitao(dt: float) -> void:
+	var h: Heroi = j.heroi
+	var p: Vector3 = h.global_position
+	var k: Capitao = j.jornada.capitao
+	if k == null or not k.viva():
+		return
+	var d: float = p.distance_to(k.global_position)
+	if Mundo.regiao == 4 and _ilha() != 1:
+		_viaja_ilha(1)
+		return
+	if d > 14.0:
+		if Mundo.regiao != 4 and p.z > 24.0:
+			return _segue(-999.0)
+		_anda(k.global_position)
+		return
+	_fez["capitao"] = 1
+	if k._onda > 0.0 and h.is_on_floor():
+		var o: float = Vector2(p.x - k._onda_c.x, p.z - k._onda_c.z).length() - k._onda
+		if o > 0.0 and o < 2.0:
+			_clica("pular")
+			return
+	if k.estado in ["carrega", "salto"]:
+		_anda(p + (p - k.global_position))
+		if k.estado == "salto" and k.t > 0.3 and d < 4.0 and _pausa <= 0.0 and h.is_on_floor():
+			_clica("rolar")
+			_pausa = 0.6
+		return
+	if k.aberto() and k._onda <= 0.0 or k.aberto() and d < k._onda:
+		if d > 2.6:
+			_anda(k.global_position)
+		elif _pausa <= 0.0:
+			_clica("atacar")
+			_pausa = 0.2
+		return
+	_luta(dt)
 
 
 ## Em qual ilha grande o herói está pisando (-1 = nenhuma).
@@ -720,7 +916,7 @@ func _luta(_dt: float) -> void:
 
 func _fim() -> void:
 	set_physics_process(false)
-	for a: String in (["atacar", "pular", "rolar", "escudo", "lancar", "falar", "voar", "montar", "girar", "ligar", "impulso"] if j.arg("ir") == "vila" else (["continuar"] if j.arg("ir") == "menu" else (["aurora", "espelho"] if j.arg("ir") == "torre" else ["aurora"] if j.arg("ir") == "rainha" else ["girar", "ligar", "impulso"] if j.arg("ir") == "deserto" else (["ligar", "impulso"] if j.arg("ir") == "futuro" else ["voar", "montar", "girar", "ligar"])))):
+	for a: String in (["atacar", "pular", "rolar", "escudo", "lancar", "falar", "voar", "montar", "girar", "ligar", "impulso", "trilha", "sino", "coleta", "capitao", "forja"] if j.arg("ir") == "vila" else (["continuar"] if j.arg("ir") == "menu" else (["aurora", "espelho"] if j.arg("ir") == "torre" else ["aurora"] if j.arg("ir") == "rainha" else ["girar", "ligar", "impulso"] if j.arg("ir") == "deserto" else (["ligar", "impulso"] if j.arg("ir") == "futuro" else ["voar", "montar", "girar", "ligar"])))):
 		if not _fez.has(a):
 			return _erro("nunca usou " + a)
 	var c := ConfigFile.new()

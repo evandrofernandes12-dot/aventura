@@ -87,6 +87,12 @@ func _physics_process(dt: float) -> void:
 			if not atravessa:
 				_fim()
 				return
+	if jogo.jornada.bate(global_position - Vector3(0, 0.8, 0), Vector3.ZERO, 0.45, -1.0) and not atravessa:
+		if magia:
+			_explode()
+		else:
+			_fim()
+		return
 	var chao: float = Mundo.altura(global_position.x, global_position.z)
 	if _andou > alcance or (chao > -20.0 and global_position.y < chao + 0.05):
 		if magia:

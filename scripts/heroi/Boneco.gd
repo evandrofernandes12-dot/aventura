@@ -256,8 +256,8 @@ func _enfeites() -> void:
 			f.osso(Vector3(0, 0.26, -0.31), Vector3(0.03, 0.52, -0.25), 0.035, 0.01, Color(0.98, 0.95, 0.85))
 			f.no(_topo)
 		"egipcio":
-			f.anel(0.27, 0.31, Vector3(0, 0.2, 0.02), LATAO, Vector3(-8, 0, 0), Forma.METAL)
-			f.bola(0.05, Vector3(0, 0.25, -0.29), Color(0.1, 0.75, 0.7), Vector3(0.8, 1.3, 0.6))
+			f.anel(0.255, 0.285, Vector3(0, 0.05, 0.02), LATAO, Vector3(-8, 0, 0), Forma.METAL)
+			f.bola(0.045, Vector3(0, 0.095, -0.265), Color(0.1, 0.75, 0.7), Vector3(0.8, 1.3, 0.6))
 			f.no(_topo)
 		"rainha":
 			for i in 9:
@@ -502,6 +502,62 @@ func _faz_asa(sx: float) -> void:
 static func _pena(f: Forma, p: Vector3, giro: float, comp: float, larg: float, cor: Color) -> void:
 	var d := Vector3(sin(deg_to_rad(giro)), -cos(deg_to_rad(giro)), 0.0)
 	f.bola(0.5, p + d * comp * 0.5, cor, Vector3(larg * 2.0, comp, 0.028), Vector3(0, 0, giro))
+
+
+var _extras: Array[Node3D] = []
+
+
+## Melhorias da Forja à mostra: ombreiras, braceletes, joelheiras e cinto; e a arma com lâmina de luz.
+func melhora(arma: int, armadura: int) -> void:
+	for n in _extras:
+		n.queue_free()
+	_extras.clear()
+	if armadura > 0:
+		var brilho: Color = Melhoria.TOM[armadura - 1]
+		var tom: Color = brilho.lerp(Color(0.34, 0.35, 0.42), 0.45) # metal escuro com um tom da cor
+		var g: int = Forma.METAL
+		for lado: String in ["E", "D"]:
+			var sx: float = -1.0 if lado == "E" else 1.0
+			var f := Forma.new()
+			for k in 3: # placas de aço, uma por cima da outra
+				f.bola(0.118 - 0.007 * k, Vector3(sx * (0.012 + 0.012 * k), 0.022 - 0.045 * k, 0), tom.darkened(0.1 + 0.12 * k), Vector3(0.82, 0.55, 0.95), Vector3(0, 0, sx * (-34 - 14 * k)), g)
+			f.anel(0.07, 0.088, Vector3(sx * 0.012, -0.1, 0), LATAO, Vector3(0, 0, sx * -12), g)
+			if armadura >= 4:
+				f.bola(0.02, Vector3(sx * 0.05, 0.075, -0.05), brilho, Vector3.ONE, Vector3.ZERO, Forma.BRILHO)
+				f.cil(0.024, 0.0, 0.12, Vector3(sx * 0.06, 0.105, 0.01), LATAO, Vector3(0, 0, sx * -38), g, 5)
+			_extras.append(f.no(j["braco" + lado]))
+			if armadura >= 2:
+				f = Forma.new()
+				f.cil(0.05, 0.062, 0.12, Vector3(0, -0.13, 0), tom, Vector3.ZERO, g, 12)
+				f.anel(0.05, 0.066, Vector3(0, -0.08, 0), LATAO, Vector3.ZERO, g)
+				_extras.append(f.no(j["ante" + lado]))
+		if armadura >= 3: # brasão do relógio no peito
+			var f := Forma.new()
+			f.cil(0.066, 0.066, 0.03, Vector3(0, 0.28, -0.158), LATAO, Vector3(76, 0, 0), g, 20)
+			f.cil(0.05, 0.05, 0.036, Vector3(0, 0.28, -0.161), brilho, Vector3(76, 0, 0), Forma.BRILHO, 20)
+			for sx: float in [-1.0, 1.0]:
+				f.osso(Vector3(sx * 0.05, 0.3, -0.152), Vector3(sx * 0.15, 0.4, -0.1), 0.018, 0.014, tom, g)
+			_extras.append(f.no(_costas))
+	if arma > 0 and espada != null:
+		var tom: Color = Melhoria.TOM[arma - 1]
+		var f := Forma.new()
+		if classe == "guerreiro":
+			f.caixa(Vector3(0.012, 0.7, 0.15), Vector3(0, 0.48, 0), tom, Vector3.ZERO, 0.0, Forma.BRILHO)
+			f.bola(0.045, Vector3(0, 0.12, 0), tom, Vector3.ONE, Vector3.ZERO, Forma.BRILHO)
+			if arma >= 3:
+				for sz: float in [-1.0, 1.0]:
+					f.osso(Vector3(0, 0.12, sz * 0.12), Vector3(0, 0.24, sz * 0.19), 0.024, 0.006, LATAO, Forma.METAL)
+		else:
+			var arco: bool = classe == "arqueiro"
+			for k in 1 + int(arma / 2.0):
+				for sy: float in [-1.0, 1.0]:
+					var y: float = sy * (0.12 + k * 0.035 if arco else 0.07 + k * 0.1)
+					f.anel(0.03, 0.048, Vector3(0, -0.005, y) if arco else Vector3(0, y, 0), tom, Vector3(90, 0, 0) if arco else Vector3.ZERO, Forma.BRILHO)
+			if arco: # pontas de luz
+				for sz: float in [-1.0, 1.0]:
+					f.bola(0.03 + 0.004 * arma, Vector3(0, 0.13, sz * 0.63), tom, Vector3.ONE, Vector3.ZERO, Forma.BRILHO)
+		_extras.append(f.no(espada, false))
+		espada.scale = Vector3.ONE * (1.0 + 0.045 * arma)
 
 
 static func faz_espada() -> Node3D:

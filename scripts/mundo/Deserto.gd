@@ -43,7 +43,6 @@ static func monta(m: Mundo) -> void:
 	_avenida(m)
 	_piramides(m)
 	_natureza(m)
-	m.abre_portal(Mundo.no_chao(0, 58), "volta_vale", "VALE DOS DENTES")
 
 
 ## Tenda redonda com gomos listrados.

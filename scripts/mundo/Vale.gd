@@ -37,7 +37,6 @@ static func monta(m: Mundo) -> void:
 	_lava(m)
 	_vulcao(m)
 	_selva(m)
-	m.abre_portal(Mundo.no_chao(0, 58), "volta_norte", "MONTANHAS DO NORTE")
 
 
 static func _cabana(m: Mundo, x: float, z: float, giro: float, cor: Color) -> void:

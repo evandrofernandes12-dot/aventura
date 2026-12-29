@@ -13,6 +13,7 @@ var tamanho: float = 1.0
 var vida: int = 4
 var vida_max: int = 4
 var indice: int = 0
+var extra: bool = false # inimigo da Jornada: não entra na conta do progresso
 var ilha := Vector4.ZERO # na torre: não sai deste pedaço de chão
 var estado: String = "ronda"
 var t: float = 0.0

@@ -3,6 +3,7 @@ extends Sombra
 ## Drone da Rainha: flutua, atira plasma de longe (o escudo devolve) e investe de perto. Não sai da ilha que guarda.
 
 var centro := Vector3.ZERO # meio da ilha
+var meio_livre: bool = false # sem núcleo no meio
 var _aro := Node3D.new()
 
 
@@ -46,8 +47,8 @@ func _ready() -> void:
 
 func limita(p: Vector3) -> Vector3:
 	var c := Vector2(p.x - centro.x, p.z - centro.z)
-	c = c.limit_length(8.8)
-	if c.length() < Amanha.RAIO + 0.7: # fica fora da barreira
+	c = c.limit_length(8.8 if ilha.z <= 0.0 else ilha.z - 1.0)
+	if not meio_livre and c.length() < Amanha.RAIO + 0.7: # fica fora da barreira
 		c = (c if c.length() > 0.01 else Vector2.RIGHT).normalized() * (Amanha.RAIO + 0.7)
 	return Vector3(centro.x + c.x, p.y, centro.z + c.y)
 

@@ -16,6 +16,57 @@ func quadros(n: int) -> void:
 		await get_tree().physics_frame
 
 
+## Forja: custo, corações, força, golpes novos e volta ao zero; e progresso de versões antigas na Jornada.
+func _melhorias(j: Jogo) -> void:
+	var h: Heroi = j.heroi
+	Melhoria.zera()
+	ok("sem lascas não melhora", not Melhoria.compra("arma") and Melhoria.nivel("arma") == 0)
+	Melhoria.ganha(1000, 30)
+	for t: String in Melhoria.TIPOS:
+		for i in 7:
+			Melhoria.compra(t)
+	ok("melhora até o nível 5 e cobra certo", Melhoria.TIPOS.all(func(t: String) -> bool: return Melhoria.nivel(t) == 5) and Melhoria.lascas() == 1000 - 3 * 270 and Melhoria.engrenagens() == 30 - 24, [Melhoria.lascas(), Melhoria.engrenagens()])
+	h.equipa()
+	ok("armadura dá cinco corações", h.vida_max() == 20, h.vida_max())
+	h._sobra = 0.0
+	var soma: int = 0
+	for i in 20:
+		soma += h.forca(1)
+	ok("arma 75% mais forte", absi(soma - 35) <= 1, soma)
+	h.vida = h.vida_max()
+	Controle.limpa()
+	j.chefe.global_position = h.global_position + Vector3(0, 0, 40)
+	h.livre = true
+	h.velocity = Vector3.ZERO
+	h.acao = ""
+	h._protegido = 5.0
+	if h.classe == "guerreiro":
+		h._voo = null
+	await quadros(30)
+	if h.tem_espada() and h.is_on_floor():
+		Controle.aperta("rolar")
+		await quadros(12)
+		Controle.aperta("atacar")
+		await quadros(6)
+		ok("Giro do Tempo sai do rolamento", h.acao == "giro", h.acao)
+		await quadros(40)
+	Controle.limpa()
+	var velha: int = j.fase
+	for c: Array in [[2, Jogo.CHEGAR_VALE, -1, Jornada.TRILHA], [2, Jogo.CHEGAR_VALE, Jornada.COLETA, Jornada.COLETA], [2, Jogo.CHEGAR_VALE, Jornada.MISSAO, Jornada.VOLTA], [2, Jogo.OVOS, -1, Jornada.MISSAO], [2, Jogo.MURO, Jornada.CAPITAO, Jornada.CAPITAO], [2, Jogo.REX, -1, Jornada.FEITA]]:
+		Mundo.regiao = c[0]
+		j.fase = c[1]
+		Save.grava("etapa_2", c[2])
+		var n := Jornada.new()
+		n.jogo = j
+		n.le(true)
+		ok("jornada continua do lugar certo", n.etapa == c[3], [c, n.etapa])
+		n.free()
+	Mundo.regiao = 5
+	j.fase = velha
+	Melhoria.zera()
+	h.equipa()
+
+
 ## Arqueiro e mago: tiro de longe, repetição segurando o botão, golpe especial e recarga.
 func _classes(j: Jogo, s: Sombra) -> void:
 	var velho: Heroi = j.heroi
@@ -457,8 +508,30 @@ func _ready() -> void:
 	for i in 12:
 		j.hud.avanca()
 		await quadros(14)
-	h.global_position = Vector3(0, 5.3, -35.0)
+	for i in 40: # fala do capitão
+		if j.estado == "conversa":
+			j.hud.avanca()
+		await quadros(6)
+	h.global_position = Vector3(0, 5.3, -33.0)
 	j.camera.giro = 0.0
+	await quadros(20)
+	Controle.mover_toque = Vector2(0, -1)
+	await quadros(60)
+	Controle.mover_toque = Vector2.ZERO
+	var k: Capitao = j.jornada.capitao
+	ok("capitão aparece e fecha a ponte", k != null and h.global_position.z > -34.0, h.global_position.z)
+	var antes: Array = [Melhoria.lascas(), Melhoria.engrenagens()]
+	k.global_position = Mundo.no_chao(0, 4)
+	k._muda("cansa")
+	k.apanha(1, Vector3.ZERO)
+	ok("cansado, o capitão leva golpe dobrado", k.vida == k.vida_max - 2, k.vida)
+	k.apanha(99, Vector3.ZERO)
+	for i in 200:
+		if j.jornada.etapa == Jornada.FEITA:
+			break
+		await quadros(2)
+	ok("vencer o capitão abre o caminho e dá prêmio", j.jornada.etapa == Jornada.FEITA and Melhoria.lascas() >= antes[0] + 15 and Melhoria.engrenagens() == antes[1] + 1, j.jornada.etapa)
+	h.global_position = Vector3(0, 5.3, -35.0)
 	await quadros(70)
 	Controle.mover_toque = Vector2(0, -1)
 	await quadros(200)
@@ -587,5 +660,6 @@ func _ready() -> void:
 	for i in 80:
 		q._cai_chuva(0.016, h)
 	ok("caco do céu acerta quem fica parado", h.vida == Heroi.VIDA_MAX - 1 and q._chuva.is_empty(), h.vida)
+	await _melhorias(j)
 	print("MEDIDA total de erros: ", erros)
 	get_tree().quit(1 if erros > 0 else 0)

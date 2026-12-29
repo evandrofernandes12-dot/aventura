@@ -68,6 +68,35 @@ static func escreve(c: Control, p: Vector2, texto: String, tam: int, cor: Color,
 	c.draw_string(f, q, texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, cor)
 
 
+var _ganho: float = 0.0
+
+
+## Botão da Forja, embaixo do mapa.
+static func onde_forja(tela: Vector2) -> Vector2:
+	return Vector2(tela.x - 138, 244)
+
+
+## Lasca do Tempo desenhada.
+static func lasca(c: Control, p: Vector2, r: float) -> void:
+	for k: Array in [[r + 3.0, TINTA], [r, Color(1.0, 0.82, 0.35)]]:
+		var q: float = k[0]
+		c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -q * 1.15), p + Vector2(q * 0.72, 0), p + Vector2(0, q * 1.15), p + Vector2(-q * 0.72, 0)]), k[1])
+	c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r * 1.15), p + Vector2(0, r * 1.15), p + Vector2(-r * 0.72, 0)]), Color(1.0, 0.95, 0.7))
+
+
+static func engrenagem(c: Control, p: Vector2, r: float) -> void:
+	for k: Array in [[3.0, TINTA], [0.0, Color(0.93, 0.6, 0.18)]]:
+		for i in 8:
+			var d := Vector2.from_angle(TAU * i / 8.0)
+			c.draw_line(p, p + d * (r + float(k[0]) * 0.8), k[1], r * 0.36 + float(k[0]) * 1.6)
+		c.draw_circle(p, r * 0.76 + float(k[0]), k[1])
+	c.draw_circle(p, r * 0.32, TINTA)
+
+
+func ganhou() -> void:
+	_ganho = 1.0
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -125,6 +154,7 @@ func _process(dt: float) -> void:
 	_dano = move_toward(_dano, 0.0, dt * 2.2)
 	_aviso_t = maxf(0.0, _aviso_t - dt)
 	_trava = maxf(0.0, _trava - dt)
+	_ganho = move_toward(_ganho, 0.0, dt * 4.0)
 	if falando():
 		var antes: int = int(_letras / 3.0)
 		_letras += dt * 48.0
@@ -206,10 +236,12 @@ func _jogando() -> void:
 	if falando():
 		_conversa()
 		return
-	for i in int(Heroi.VIDA_MAX / 2.0):
+	var cor_n: int = int(jogo.heroi.vida_max() / 2.0)
+	var dy: float = 44.0 if cor_n > 5 else 0.0 # a segunda fileira de corações empurra o resto
+	for i in cor_n:
 		var v: float = clampf(jogo.heroi.vida - i * 2, 0, 2) * 0.5
 		var pulsa: float = 1.0 + (0.12 * sin(Time.get_ticks_msec() * 0.012) if jogo.heroi.vida <= 2 and i == 0 else 0.0)
-		_coracao(Vector2(78 + i * 50, 50), 19 * pulsa, v)
+		_coracao(Vector2(78 + (i % 5) * 50, 50 + 46 * int(i / 5.0)), 19 * pulsa, v)
 	if jogo.heroi.tem_voo: # fôlego das asas
 		var fr := Rect2(332, 41, 150, 18)
 		draw_rect(fr.grow(3), TINTA)
@@ -218,19 +250,28 @@ func _jogando() -> void:
 	if objetivo != "" and not (is_instance_valid(jogo.chefe) and jogo.chefe.alerta()):
 		var w: float = fonte().get_string_size(objetivo, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x + 74
 		var brilho: Color = OURO.lerp(Color.WHITE, 0.6 * absf(sin(_obj_t * 12.0)) * _obj_t)
-		_caixa(Rect2(52, 86, w, 52), Color(TINTA, 0.72), Color(brilho, 0.9), 26)
-		var e := Vector2(82, 112)
+		_caixa(Rect2(52, 86 + dy, w, 52), Color(TINTA, 0.72), Color(brilho, 0.9), 26)
+		var e := Vector2(82, 112 + dy)
 		draw_colored_polygon(PackedVector2Array([e + Vector2(0, -13), e + Vector2(9, 0), e + Vector2(0, 13), e + Vector2(-9, 0)]), brilho)
-		escreve(self, Vector2(104, 112), objetivo, 27, Color.WHITE)
+		escreve(self, Vector2(104, 112 + dy), objetivo, 27, Color.WHITE)
+	lasca(self, Vector2(72, 166 + dy), 12.0 + 4.0 * _ganho)
+	escreve(self, Vector2(92, 166 + dy), str(Melhoria.lascas()), 26, Color.WHITE)
+	engrenagem(self, Vector2(166, 166 + dy), 13)
+	escreve(self, Vector2(188, 166 + dy), str(Melhoria.engrenagens()), 26, Color.WHITE)
 	_mapa()
+	if not jogo.toque.ativo and jogo.pode_forja():
+		var o: Vector2 = onde_forja(size)
+		draw_circle(o, 38, Color(0.95, 0.62, 0.15, 0.95) if Melhoria.pode_algo() else Color(0.35, 0.28, 0.5, 0.85))
+		draw_arc(o, 36, 0, TAU, 40, Color(1, 1, 1, 0.8), 3.0, true)
+		escreve(self, o, "FORJA", 16, Color.WHITE, 0.5)
 	_barras()
 	if _aviso_t > 0.0:
 		var a: float = minf(1.0, _aviso_t * 2.0)
 		escreve(self, Vector2(size.x * 0.5, size.y * 0.27), _aviso, 40, Color(1, 0.95, 0.8, a), 0.5, 12)
 	if jogo.perto_de != null and not jogo.toque.ativo:
-		escreve(self, Vector2(size.x * 0.5, size.y - 90), ({"MONTAR": "E  ·  Montar em ", "GIRAR": "E  ·  Girar o "}.get(jogo.perto_de.get_meta("acao", ""), "E  ·  Falar com ") as String) + (jogo.perto_de.get_meta("nome") as String), 32, OURO, 0.5, 10)
+		escreve(self, Vector2(size.x * 0.5, size.y - 90), ({"MONTAR": "E  ·  Montar em ", "GIRAR": "E  ·  Girar o ", "ABRIR": "E  ·  Abrir o "}.get(jogo.perto_de.get_meta("acao", ""), "E  ·  Falar com ") as String) + (jogo.perto_de.get_meta("nome") as String), 32, OURO, 0.5, 10)
 	if not jogo.toque.ativo and jogo.tempo_jogo < 40.0:
-		escreve(self, Vector2(size.x * 0.5, size.y - 34), "WASD andar · Espaço pular · " + str(Classe.DADOS[jogo.heroi.classe]["tecla"]) + " · Shift rolar · E falar · Botão direito gira a câmera", 22, Color(1, 1, 1, 0.8), 0.5, 6)
+		escreve(self, Vector2(size.x * 0.5, size.y - 34), "WASD andar · Espaço pular · " + str(Classe.DADOS[jogo.heroi.classe]["tecla"]) + " · Shift rolar · E falar · F forja · Botão direito: câmera", 22, Color(1, 1, 1, 0.8), 0.5, 6)
 
 
 func _barras() -> void: # vida das Sombras que estão brigando
@@ -284,6 +325,8 @@ func _mapa() -> void:
 				if not Geometry2D.triangulate_polygon(pedaco).is_empty(): # lasquinha na borda não dá para pintar
 					draw_colored_polygon(pedaco, Color(0.25, 0.68, 0.68) if Mundo.regiao == 4 else Color(0.52, 0.4, 0.8))
 	for i in (Mundo.CAMINHO.size() - 1 if Mundo.regiao < 4 else 0):
+		if minf(Mundo.CAMINHO[i].distance_to(o), Mundo.CAMINHO[i + 1].distance_to(o)) > 60.0:
+			continue
 		for k in 8:
 			var a: Vector2 = conv.call(Mundo.CAMINHO[i].lerp(Mundo.CAMINHO[i + 1], k / 8.0))
 			var b: Vector2 = conv.call(Mundo.CAMINHO[i].lerp(Mundo.CAMINHO[i + 1], (k + 1) / 8.0))
