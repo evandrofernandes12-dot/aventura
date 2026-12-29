@@ -10,7 +10,7 @@ Aventura 3D original para jogar no navegador do celular, do tablet ou do computa
 O tempo rachou. A Rainha Sem Hora abriu fendas que misturam todas as épocas do mundo. Nara ou Téo, com uma espada
 quebrada pelo próprio tempo e o besouro Tico, precisa fechá-las uma a uma.
 
-## Versão 0.10.0
+## Versão 0.11.0
 1. **Vila do Presente:** ponte, campo com três Sombras e o Círculo de Pedra.
 2. **Montanhas do Norte:** aldeia viking, Asas do Vento, três runas nas ilhas do céu, abismo e o Gigante de Gelo.
 3. **Vale dos Dentes:** acampamento na selva, ninhos de raptores, Trovoada (tricerátops de montar), rio de lava e o Rei Dentada.
@@ -28,6 +28,11 @@ Armadura (+1 coração por nível), Arma (+15% de força por nível) e Golpes (G
 - **Guerreiro:** espada, sequência de 3 golpes e a espada que vai e volta.
 - **Arqueiro:** flechas com mira automática e a flecha tripla, que atravessa os inimigos.
 - **Mago:** magia que explode em volta e o raio, que pula entre até 5 inimigos.
+
+**Companheiros** (um para cada classe; seguem o herói, descansam quando ele para e atacam sozinhos de tempos em tempos; chefão, só quando está tonto):
+- **Brasa, o leão** (guerreiro): corre e salta em cima do inimigo.
+- **Lua, a coruja** (mago): solta uma magia que deixa tontos os inimigos em volta.
+- **Rajada, a águia** (arqueiro): sobe e mergulha no inimigo de longe.
 
 | Ação | Toque | Teclado |
 |---|---|---|
@@ -49,6 +54,7 @@ Armadura (+1 coração por nível), Arma (+15% de força por nível) e Golpes (G
 ## Para quem programa
 - Godot 4.3, GDScript. Casas, inimigos e cenário são feitos por código (`scripts/nucleo/Forma.gd`, `scripts/mundo/Mundo.gd`).
 - Pessoas: `ferramentas/pessoas/receitas.py` (aparência e roupa) → `pessoa.py` → `empacota.py` → `assets/pessoas`. `scripts/heroi/Boneco.gd` dá os movimentos.
+- Companheiros: `ferramentas/pets/pets.py` esculpe e pinta → `assets/pets` (`.glb`). `scripts/heroi/Pet.gd` dá os movimentos e a ajuda na luta.
 - Trilha de chegada: `scripts/mundo/Chegada.gd`. Etapas da missão, vasos e baús: `scripts/mundo/Jornada.gd`. Melhorias: `scripts/heroi/Melhoria.gd` e `scripts/ui/Forja.gd`.
 - `testes/roda.sh`: mede cada movimento e faz um robô jogar do começo ao fim. Se falhar, nada é publicado.
 - Todo envio ao ramo `main` testa e publica (`.github/workflows/publicar.yml`).

@@ -110,4 +110,7 @@ func _draw() -> void:
 	var linhas: PackedStringArray = (Classe.DADOS[classe]["desc"] as String).split("\n")
 	for i in linhas.size():
 		HUD.escreve(self, Vector2(size.x - 182, size.y * 0.5 + 146 + i * 30), linhas[i], 22, HUD.OURO if i == 0 else Color.WHITE, 0.5, 8)
+	var pet: Dictionary = Pet.DADOS[classe]
+	HUD.escreve(self, Vector2(size.x - 182, size.y * 0.5 + 214), "%s, %s" % [pet["nome"], pet["desc"]], 24, HUD.OURO, 0.5, 8)
+	HUD.escreve(self, Vector2(size.x - 182, size.y * 0.5 + 242), pet["faz"], 20, Color.WHITE, 0.5, 8)
 	HUD.escreve(self, Vector2(52, size.y - 30), "versão " + (ProjectSettings.get_setting("application/config/version") as String), 22, Color(1, 1, 1, 0.8), 0.0, 6)

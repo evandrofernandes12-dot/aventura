@@ -81,6 +81,8 @@ var hud := HUD.new()
 var toque := Toque.new()
 var menu: Menu
 var tico := Tico.new()
+var pet: Pet # leão, coruja ou águia, conforme a classe
+var _pet_menu: Pet
 var sombras: Array[Sombra] = []
 var aldeoes: Array[Boneco] = []
 var perto_de: Node3D
@@ -190,6 +192,17 @@ func _abre_menu(tela: CanvasLayer) -> void:
 	camera.solta = true
 
 
+## Na primeira aventura com cada classe, conta quem é o companheiro (sem parar o jogo).
+func _apresenta_pet() -> void:
+	if Save.le("pet_" + pet.classe, false):
+		return
+	while estado != "jogo" or tempo_jogo < 7.0:
+		await get_tree().create_timer(1.0).timeout
+	Save.grava("pet_" + pet.classe, true)
+	hud.avisa("%s, luta ao seu lado!" % pet.nome(), 4.0)
+	Som.toca(pet.bicho, -7.0)
+
+
 ## Nara e Téo do menu, vestidos com a classe escolhida.
 func _monta_vitrine() -> void:
 	var novos: Array[Boneco] = []
@@ -204,6 +217,12 @@ func _monta_vitrine() -> void:
 		Efeito.faisca(self, b.position + Vector3(0, 1.0, 0), Color(0.8, 0.6, 1.0), 16)
 		b.queue_free()
 	_vitrine = novos
+	if _pet_menu != null:
+		_pet_menu.queue_free()
+	_pet_menu = Pet.cria(self, menu.classe)
+	add_child(_pet_menu)
+	_pet_menu.position = Mundo.no_chao(0.0, -4.3) + Vector3(0, 1.0 if _pet_menu.ave() else 0.0, 0)
+	_pet_menu.rotation_degrees.y = 180.0
 
 
 func _comeca(continua: bool, lugar: String) -> void:
@@ -215,6 +234,7 @@ func _comeca(continua: bool, lugar: String) -> void:
 	for b in _vitrine:
 		b.queue_free()
 	_vitrine.clear()
+	_pet_menu.queue_free()
 	menu.queue_free()
 	var mortas: int = 0
 	fase = CONHECER
@@ -309,6 +329,11 @@ func _comeca(continua: bool, lugar: String) -> void:
 	tico.alvo = heroi
 	tico.visible = true
 	tico.global_position = heroi.global_position + Vector3(2, 3, 0)
+	pet = Pet.cria(self, classe)
+	pet.alvo = heroi
+	add_child(pet)
+	pet.chega()
+	_apresenta_pet()
 	toque.visible = true
 	if fase >= LIVRE and Mundo.regiao == 0:
 		mundo.fenda_chao.queue_free()
@@ -1677,6 +1702,9 @@ func _foto() -> void:
 			abre_forja()
 		if arg("capitao") != "" and i == quando - int(arg("ha")):
 			jornada.capitao._muda(arg("capitao"))
+		if arg("pet") != "" and i == quando - int(arg("pet")): # foto do companheiro atacando
+			mais_perto(heroi.global_position, 30.0).estado = "persegue"
+			pet.espera = 0.0
 		if arg("faz") != "" and i == quando - (int(arg("antes")) if arg("antes") != "" else 14):
 			for a: String in arg("faz").split("+"):
 				Controle.aperta(a)

@@ -223,3 +223,11 @@ for i, (b, ns) in enumerate(festa):
         if k % 3 == 0: ev.append((i * 3 + k * .5, tambor(70, .35), .22))
 for ini, m, d in [(0, 74, 1.4), (1.5, 78, .9), (2.5, 76, .5), (3, 74, 2.4), (6, 71, 1.4), (7.5, 78, 1.4), (9, 76, 2.6), (12, 81, 1.4), (13.5, 79, .9), (14.5, 78, .5), (15, 81, 2.4), (18, 79, 1.4), (19.5, 76, 1.4), (21, 74, 2.6)]: ev.append((ini, flauta(m, d), .17)); ev.append((ini, harpa(m + 12, d + .6), .1))
 salva("musica_fim", mistura(L, ev), .7)
+# Pets: rugido curto do leão, pio da coruja e grito da águia
+t = T(1.15); f = 92 + 46 * np.sin(np.pi * np.minimum(t / .8, 1)) ** 1.3; g = sum(np.sin(fase(f * k * (1 + .012 * np.sin(2 * np.pi * 31 * t)))) / k ** .8 for k in range(1, 9)); x = (g * (.62 + .38 * np.sin(2 * np.pi * 27 * t)) + 2.6 * passa_baixa(ruido(1.15), 26)) * np.minimum(t / .09, 1) * np.exp(-1.9 * t) * np.minimum((1.15 - t) / .2, 1)
+salva("leao", np.tanh(passa_baixa(x, 9) * .7), .85)
+t = T(.95); x = np.zeros(len(t))
+for ini, d, m in [(0, .2, 1.0), (.3, .55, .93)]: u = T(d); i = int(ini * R); h = np.sin(np.pi * np.minimum(u / d, 1)) ** .7; f = 395 * m * (1 + .05 * h); x[i:i + len(u)] += (np.sin(fase(f)) + .16 * np.sin(fase(f * 2)) + .05 * passa_baixa(ruido(d), 6)) * h
+salva("coruja", x, .6)
+t = T(.85); f = 2500 - 900 * (t / .85) ** .7 + 90 * np.sin(2 * np.pi * 24 * t); x = (np.sin(fase(f)) + .45 * np.sin(fase(f * 2)) + .2 * np.sin(fase(f * 3)) + .22 * (ruido(.85) - passa_baixa(ruido(.85), 5))) * np.minimum(t / .025, 1) * np.exp(-2.4 * t) * np.minimum((.85 - t) / .08, 1)
+salva("aguia", x, .5)
