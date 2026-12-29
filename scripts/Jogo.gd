@@ -204,6 +204,7 @@ func _monta_vitrine() -> void:
 
 
 func _comeca(continua: bool, lugar: String) -> void:
+	camera.h_offset = 0.0
 	var quem: String = menu.escolhido
 	Save.grava("heroi", quem)
 	var classe: String = menu.classe
@@ -405,7 +406,7 @@ func _festa() -> void:
 	var c := Vector3(Mundo.PRACA.x, 0, Mundo.PRACA.y)
 	heroi.gesto = "vitoria"
 	heroi.boneco.rotation.y = PI
-	var linhas: Array = [[1.0, "O relógio da vila voltou a bater", ""], [5.4, "Ninguém ficou parado no tempo", ""], [10.0, "FENDA", "A RAINHA SEM HORA"], [15.2, "FIM", "Obrigado por jogar!"]]
+	var linhas: Array = [[1.0, "O relógio da vila voltou a bater", ""], [5.4, "Ninguém ficou parado no tempo", ""], [15.2, "FIM", "Obrigado por jogar!"]]
 	var quando: Array = []
 	for l: Array in linhas:
 		quando.append([l[0], func() -> void:
@@ -413,6 +414,7 @@ func _festa() -> void:
 			hud.titulo = l[1]
 			hud.subtitulo = l[2]])
 	quando.append([1.2, func() -> void: Som.toca("selo", -2.0, 0.6)])
+	quando.append([10.0, func() -> void: hud.mostra_logo(4.6)])
 	for k in 6:
 		quando.append([10.4 + k * 1.3, func() -> void:
 			Efeito.faisca(self, c + Vector3(-9.0 + 3.6 * k, 8.0 + 2.0 * (k % 3), -4.0), Torre.LUZ[k % 4], 50)
@@ -1469,6 +1471,7 @@ func _quadro(dt: float) -> void:
 		b.anima(dt, 0.0, true, 0.0, a)
 	if estado == "menu":
 		var t: float = Time.get_ticks_msec() * 0.001
+		camera.h_offset = 0.0 if menu.alta() else -0.65 # heróis um pouco à direita: a logo fica do lado esquerdo
 		camera.look_at_from_position(Vector3(sin(t * 0.25) * 0.35, 2.0, 1.1), Vector3(0, 1.75, -6.0))
 		for b in _vitrine:
 			b.anima(dt, 0.0, true, 0.0, "vitoria" if b.quem == menu.escolhido else "")

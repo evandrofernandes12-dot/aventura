@@ -22,6 +22,30 @@ var preto: float = 1.0 # a tela nasce preta e clareia
 var preto_alvo: float = 0.0
 var titulo: String = ""
 var subtitulo: String = ""
+
+
+## Logo grande no meio da tela, para a cena final.
+func mostra_logo(dur: float) -> void:
+	titulo = ""
+	var l := TextureRect.new()
+	l.texture = Menu.LOGO
+	l.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	l.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	l.size = Vector2(size.x, size.y * 0.74)
+	l.position.y = size.y * 0.11
+	l.pivot_offset = l.size * 0.5
+	l.scale = Vector2.ONE * 0.3
+	l.modulate.a = 0.0
+	var w: Tween = l.create_tween()
+	w.tween_property(l, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	w.parallel().tween_property(l, "modulate:a", 1.0, 0.25)
+	w.tween_interval(dur - 1.0)
+	w.tween_property(l, "modulate:a", 0.0, 0.4)
+	w.tween_callback(l.queue_free)
+
+
 var _titulo_t: float = 0.0
 var _faixa: float = 0.0
 

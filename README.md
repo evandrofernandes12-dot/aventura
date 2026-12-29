@@ -1,4 +1,6 @@
-# Fenda: A Rainha Sem Hora
+# Aventura Multiversal
+
+![Logo](ferramentas/logo.webp)
 
 Aventura 3D original para jogar no navegador do celular, do tablet ou do computador.
 
@@ -8,7 +10,7 @@ Aventura 3D original para jogar no navegador do celular, do tablet ou do computa
 O tempo rachou. A Rainha Sem Hora abriu fendas que misturam todas as épocas do mundo. Nara ou Téo, com uma espada
 quebrada pelo próprio tempo e o besouro Tico, precisa fechá-las uma a uma.
 
-## Versão 0.8
+## Versão 0.8.1
 1. **Vila do Presente:** ponte, campo com três Sombras e o Círculo de Pedra.
 2. **Montanhas do Norte:** aldeia viking, Asas do Vento, três runas nas ilhas do céu, abismo e o Gigante de Gelo.
 3. **Vale dos Dentes:** acampamento na selva, ninhos de raptores, Trovoada (tricerátops de montar), rio de lava e o Rei Dentada.

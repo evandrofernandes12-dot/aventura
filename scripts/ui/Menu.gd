@@ -2,6 +2,7 @@ class_name Menu
 extends Control
 ## Tela inicial: escolher Nara ou Téo, a classe e jogar.
 
+const LOGO: Texture2D = preload("res://assets/icone/logo.webp")
 signal escolheu(id: String)
 signal jogar(continua: bool)
 var jogo: Jogo
@@ -92,12 +93,21 @@ func _poe(n: String, p: Vector2, t: Vector2) -> void:
 	(_botoes[n] as Button).size = t
 
 
+## Tela mais quadrada, como a do iPad: a logo fica em cima dos heróis em vez de ao lado.
+func alta() -> bool:
+	return size.x < size.y * 1.55
+
+
 func _draw() -> void:
-	HUD.escreve(self, Vector2(size.x * 0.5, 74), "FENDA", 104, HUD.OURO, 0.5, 22)
-	HUD.escreve(self, Vector2(size.x * 0.5, 148), "A RAINHA SEM HORA", 38, Color.WHITE, 0.5, 14)
+	var alto: float = minf(size.y * 0.74, (size.x * 0.5 - size.y * 0.16 - 24.0) * LOGO.get_height() / LOGO.get_width())
+	var onde := Vector2(24, (size.y - 110.0 - alto) * 0.5)
+	if alta():
+		alto = size.y * 0.41
+		onde = Vector2((size.x - alto * LOGO.get_width() / LOGO.get_height()) * 0.5, 10)
+	draw_texture_rect(LOGO, Rect2(onde, Vector2(alto * LOGO.get_width() / LOGO.get_height(), alto)), false)
 	HUD.escreve(self, Vector2(size.x * 0.5, size.y - 134), "Escolha seu herói", 27, Color.WHITE, 0.5, 9)
 	HUD.escreve(self, Vector2(size.x - 182, size.y * 0.5 - 142), "Escolha a classe", 27, Color.WHITE, 0.5, 9)
 	var linhas: PackedStringArray = (Classe.DADOS[classe]["desc"] as String).split("\n")
 	for i in linhas.size():
 		HUD.escreve(self, Vector2(size.x - 182, size.y * 0.5 + 146 + i * 30), linhas[i], 22, HUD.OURO if i == 0 else Color.WHITE, 0.5, 8)
-	HUD.escreve(self, Vector2(52, 58), "versão " + (ProjectSettings.get_setting("application/config/version") as String), 22, Color(1, 1, 1, 0.8), 0.0, 6)
+	HUD.escreve(self, Vector2(52, size.y - 30), "versão " + (ProjectSettings.get_setting("application/config/version") as String), 22, Color(1, 1, 1, 0.8), 0.0, 6)
