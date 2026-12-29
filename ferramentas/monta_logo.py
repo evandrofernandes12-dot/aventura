@@ -82,13 +82,19 @@ def poe(nome, x, y, alto, vira=False, gira=0, borda=9, corta=None, brilho=None):
     a = cam.getchannel("A")
     if brilho: logo.alpha_composite(pinta(borra(engorda(a, 22), 13).point(lambda v: int(v * .85)), brilho))
     logo.alpha_composite(pinta(engorda(a, borda), TINTA)); logo.alpha_composite(cam)
-poe("rainha", CX - 5, 1160, 1150, corta=.64, brilho=(235, 120, 255))
-poe("gigante", CX - 660, 800, 740, brilho=(110, 210, 255))
-poe("guardiao", CX + 665, 705, 610, brilho=(255, 120, 220))
-poe("rex", CX - 800, 1335, 680, brilho=(255, 150, 60))
-poe("naja", CX + 760, 1450, 850, brilho=(255, 220, 70))
-poe("nara", CX - 345, 1450, 1010, corta=.74, borda=11, brilho=(255, 226, 120))
-poe("teo", CX + 365, 1450, 1000, corta=.74, borda=11, brilho=(255, 226, 120))
+poe("rainha", CX - 40, 740, 900, corta=.64, brilho=(235, 120, 255))
+poe("gigante", CX - 640, 720, 700, brilho=(110, 210, 255))
+poe("guardiao", CX + 655, 640, 580, brilho=(255, 120, 220))
+poe("rex", CX - 880, 1230, 640, brilho=(255, 150, 60))
+poe("naja", CX + 890, 1330, 820, brilho=(255, 220, 70))
+K = 1.55 # os quatro heróis na mesma escala
+def heroi(nome, x, brilho, corta=.76):
+    im = Image.open(f"{L}/{nome}.png"); x0, y0, x1, y1 = im.getbbox(); k = K * 1200 / im.height
+    poe(nome, x, 1450, int((y1 - y0) * corta * k), corta=corta, borda=11, brilho=brilho)
+heroi("trovao", CX - 215, (255, 230, 90))
+heroi("mago", CX + 590, (90, 255, 170))
+heroi("valete", CX - 640, (90, 235, 255))
+heroi("flamejante", CX + 190, (255, 140, 50))
 poe("tico", CX - 235, 560, 130, borda=8)
 
 # ---- nome em letras grossas com volume
