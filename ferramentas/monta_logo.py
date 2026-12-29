@@ -82,14 +82,14 @@ def poe(nome, x, y, alto, vira=False, gira=0, borda=9, corta=None, brilho=None):
     a = cam.getchannel("A")
     if brilho: logo.alpha_composite(pinta(borra(engorda(a, 22), 13).point(lambda v: int(v * .85)), brilho))
     logo.alpha_composite(pinta(engorda(a, borda), TINTA)); logo.alpha_composite(cam)
-poe("rainha", CX - 10, 1080, 1060, brilho=(235, 120, 255))
+poe("rainha", CX - 5, 1160, 1150, corta=.64, brilho=(235, 120, 255))
 poe("gigante", CX - 660, 800, 740, brilho=(110, 210, 255))
 poe("guardiao", CX + 665, 705, 610, brilho=(255, 120, 220))
 poe("rex", CX - 800, 1335, 680, brilho=(255, 150, 60))
 poe("naja", CX + 760, 1450, 850, brilho=(255, 220, 70))
-poe("nara", CX - 245, 1450, 860, vira=True, borda=11, brilho=(255, 226, 120))
-poe("teo", CX + 300, 1450, 960, vira=True, borda=11, brilho=(255, 226, 120))
-poe("tico", CX + 20, 1130, 150, borda=8)
+poe("nara", CX - 345, 1450, 1010, corta=.74, borda=11, brilho=(255, 226, 120))
+poe("teo", CX + 365, 1450, 1000, corta=.74, borda=11, brilho=(255, 226, 120))
+poe("tico", CX - 235, 560, 130, borda=8)
 
 # ---- nome em letras grossas com volume
 def nome(texto, tam, y, curva, cores, espaco, fundo_px, borda):

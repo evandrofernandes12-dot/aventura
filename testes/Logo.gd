@@ -30,8 +30,8 @@ func _ready() -> void:
 	add_child(borda)
 	# quem: [pose, tempo, giro, altura da mira, distância]
 	var l: Dictionary = {"rex": ["ruge", 1.2, 38.0, 3.6, 25.0], "gigante": ["soca", 0.5, 24.0, 3.1, 22.0], "naja": ["cospe", 1.0, -26.0, 2.7, 21.0],
-		"guardiao": ["plasma", 0.5, -22.0, 2.6, 18.0], "rainha": ["chuva", 1.0, 0.0, 3.3, 21.0]}
-	var heroi: Dictionary = {"nara": ["nara", "guerreiro", "corte1", 0.3, 12.0], "teo": ["teo", "mago", "raio", 0.5, -20.0]}
+		"guardiao": ["plasma", 0.5, -22.0, 2.6, 18.0], "rainha": ["chuva", 1.0, 0.0, 3.6, 17.0]}
+	var heroi: Dictionary = {"nara": ["nara", "guerreiro", "corte1", 0.22, 40.0], "teo": ["teo", "mago", "", 0.5, 18.0]}
 	if l.has(a[0]):
 		var d: Array = l[a[0]]
 		var s: Sombra = {"rex": Rex, "gigante": Gigante, "naja": Naja, "guardiao": Guardiao, "rainha": Rainha}[a[0]].new()
@@ -55,10 +55,10 @@ func _ready() -> void:
 		b.monta(d[0], d[1])
 		b.rotation_degrees.y = d[4]
 		for k in 40:
-			b.anima(0.05, 3.0, true, 0.0, d[2], float(d[3]) * (k + 1) / 40.0)
+			b.anima(0.05, 0.0, true, 0.0, d[2], float(d[3]) * (k + 1) / 40.0)
 		b._pisca = 9.0
-		b.anima(0.001, 3.0, true, 0.0, d[2], d[3])
-		cam.look_at_from_position(Vector3(0, 1.0, -8.0), Vector3(0, 1.15, 0))
+		b.anima(0.001, 0.0, true, 0.0, d[2], d[3])
+		cam.look_at_from_position(Vector3(0, 1.35, -6.6), Vector3(0, 1.5, 0))
 	else:
 		var tc := Tico.new()
 		add_child(tc)

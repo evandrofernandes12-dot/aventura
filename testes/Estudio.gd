@@ -26,27 +26,28 @@ func _ready() -> void:
 	f.no(self)
 	match a[0]:
 		"rostos":
-			for i in 2:
+			for i in a.size() - 2:
 				var b := Boneco.new()
 				add_child(b)
-				b.monta(["nara", "teo"][i])
-				b.position.x = 0.5 - i * 1.0
-				b.rotation_degrees.y = 14.0 - i * 28.0
+				b.monta(a[i + 2])
+				b.position.x = 1.25 - i * 0.5
+				b.position.y = 1.62 * (1.0 - b.scale.x)
 				for k in 30:
 					b.anima(0.03, 0.0, true, 0.0)
 			cam.fov = 24
-			cam.look_at_from_position(Vector3(0, 1.62, -4.2), Vector3(0, 1.42, 0))
-		"elenco":
-			var ids: Array = ["nara", "teo", "odila", "bento", "cora"]
-			for i in 5:
+			cam.look_at_from_position(Vector3(0, 1.62, -4.2), Vector3(0, 1.56, 0))
+		"elenco": # Estudio.tscn -- elenco saida.png nara odila:conversa rainha... (id[/classe][:acao])
+			for i in a.size() - 2:
+				var q: PackedStringArray = a[i + 2].split(":")
 				var b := Boneco.new()
 				add_child(b)
-				b.monta(ids[i])
-				b.position.x = 2.6 - i * 1.3
+				b.monta(q[0].get_slice("/", 0), q[0].get_slice("/", 1) if "/" in q[0] else "guerreiro")
+				b.position.x = (a.size() - 3) * 0.65 - i * 1.3
+				b.rotation_degrees.y = float(q[2]) if q.size() > 2 else 0.0
 				for k in 30:
-					b.anima(0.03, 0.0, true, 0.0, ["", "", "conversa", "", "acena"][i])
+					b.anima(0.03, 0.0, true, 0.0, q[1] if q.size() > 1 else "")
 			cam.fov = 26
-			cam.look_at_from_position(Vector3(0, 1.5, -8.6), Vector3(0, 0.95, 0))
+			cam.look_at_from_position(Vector3(0, 1.5, -(a.size() - 2) * 1.72 - 0.4), Vector3(0, 0.95, 0))
 		"classes": # classes de frente, de costas e nas poses de tiro
 			var l: Array = [["arqueiro", "", 0.0, 0], ["arqueiro", "", 0.0, 180], ["arqueiro", "flecha", 0.44, 70], ["arqueiro", "flecha", 0.6, 20], ["arqueiro", "queda", 0.5, 40],
 				["mago", "", 0.0, 0], ["mago", "", 0.0, 180], ["mago", "magia", 0.32, 70], ["mago", "magia", 0.58, 60], ["mago", "raio", 0.5, 20]]
@@ -64,6 +65,9 @@ func _ready() -> void:
 			var l: Array = []
 			for q in 6:
 				l.append(["corre", q / 6.0])
+			if a[2] == "c":
+				for q in 6:
+					l.append(["anda", q / 6.0])
 			for q: float in [0.1, 0.3, 0.45, 0.6, 0.75, 0.95]:
 				l.append(["rolar", q])
 			for q: float in [0.25, 0.4, 0.55]:
@@ -74,21 +78,21 @@ func _ready() -> void:
 				l.append(["corte3", q])
 			l.append_array([["sobe", 0.0], ["desce", 0.0], ["queda", 0.5]])
 			l.append_array([["impacto", 0.4], ["lancar", 0.35], ["lancar", 0.6], ["escudo", 0.0], ["vitoria", 0.5], ["dano", 0.2]])
-			l = l.slice(12, 27) if a[2] == "a" else l.slice(6, 12) + l.slice(18, 27) # duas folhas
+			l = l.slice(0, 12) if a[2] == "c" else l.slice(12, 27) if a[2] == "a" else l.slice(6, 12) + l.slice(18, 27) # duas folhas
 			for i in l.size():
 				var b := Boneco.new()
 				add_child(b)
 				b.monta("nara" if i % 2 == 0 else "teo")
 				b.position = Vector3(3.9 - (i % 5) * 1.95, 0, (i / 5) * 2.6)
-				b.rotation_degrees.y = -40
+				b.rotation_degrees.y = -60 if l[i][0] in ["corre", "anda"] else -40
 				var n: String = l[i][0]
 				var t: float = l[i][1]
 				for k in 40:
 					match n:
-						"corre":
+						"corre", "anda":
 							b._fase = t * TAU
-							b.anima(0.0001 if k < 39 else 0.4, 5.2, true, 0.0)
-							b._fase = t * TAU
+							b.anima(0.0001 if k < 39 else 0.4, 5.2 if n == "corre" else 1.4, true, 0.0)
+							b._fase = t * TAU - 0.0
 						"sobe":
 							b.anima(0.05, 4, false, 6.0)
 						"desce":
@@ -100,7 +104,7 @@ func _ready() -> void:
 						_:
 							b.anima(0.05, 0, true, 0, n, t * (k + 1) / 40.0)
 			cam.fov = 30
-			cam.look_at_from_position(Vector3(0, 7.5, -13), Vector3(0, 0.5, 2.4))
+			cam.look_at_from_position(Vector3(0, 5.5, -9), Vector3(0, 0.3, 2.0))
 	for i in 3:
 		await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true

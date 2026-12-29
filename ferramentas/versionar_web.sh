@@ -31,7 +31,7 @@ P="https://evandrofernandes12-dot.github.io/aventura"
 cat >> atualizar.html <<J
 <meta property="og:type" content="website"><meta property="og:title" content="Aventura Multiversal">
 <meta property="og:description" content="Aventura 3D no navegador: atravesse vikings, dinossauros, deserto e futuro para salvar o tempo.">
-<meta property="og:url" content="$P/"><meta property="og:image" content="$P/capa.jpg?2"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="$P/"><meta property="og:image" content="$P/capa.jpg?3"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="description" content="Aventura 3D no navegador, para tablet, celular e computador.">
 <style>
 #status{background:linear-gradient(rgba(18,13,36,.15),rgba(18,13,36,.9)),url(fundo.jpg) center/cover #120d24!important}

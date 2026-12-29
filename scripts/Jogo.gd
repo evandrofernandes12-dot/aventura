@@ -1465,6 +1465,10 @@ func _quadro(dt: float) -> void:
 				a = "conversa"
 			elif b.quem in ["cora", "pipo", "ziza", "lumi"] and d.length() < 11.0 and d.length() > 3.2:
 				a = "acena"
+			elif b.quem in ["cora", "liv", "pipo", "ziza", "lumi"]: # criança não para quieta
+				a = "ri" if fmod(tempo_jogo + b.position.x * 3.0, 16.0) < 6.0 else ""
+			elif d.length() > 6.0 and fmod(tempo_jogo * 0.8 + b.position.x, 21.0) < 8.0: # adulto conta um caso
+				a = "conversa"
 			if d.length() < 5.0:
 				giro = atan2(-d.x, -d.z)
 		b.rotation.y = lerp_angle(b.rotation.y, giro, 1.0 - exp(-5.0 * dt))

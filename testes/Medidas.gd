@@ -234,7 +234,7 @@ func _ready() -> void:
 	var marcas: int = j.pegadas._n
 	j.camera.giro = 0.0
 	Controle.mover_toque = Vector2(0, -1)
-	await quadros(60)
+	await quadros(90)
 	Controle.mover_toque = Vector2.ZERO
 	ok("andar na neve deixa pegadas", Pegadas.chao(h.global_position) == "neve" and j.pegadas._n - marcas >= 4 and j.pegadas._idade.count(Pegadas.DURA) < Pegadas.QUANTAS, j.pegadas._n - marcas)
 	# ---- Vale
