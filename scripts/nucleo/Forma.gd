@@ -30,7 +30,7 @@ static func material(grupo: int) -> StandardMaterial3D:
 			m.metallic_specular = 0.8
 		elif grupo == BRILHO:
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m.albedo_color = Color(1.9, 1.9, 1.9)
+			m.albedo_color = Color(1.15, 1.15, 1.15)
 			m.disable_fog = true
 		elif grupo == NEON: # luz que guarda a cor
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -52,6 +52,12 @@ func _poe(p: Array, xf: Transform3D, cor: Color, grupo: int) -> void:
 		grupo = padrao
 	if not _g.has(grupo):
 		_g[grupo] = Grupo.new()
+	if grupo != BRILHO and grupo != NEON:
+		var cinza: float = cor.get_luminance()
+		cor = Color(cinza, cinza * 0.97, cinza * 0.92).lerp(cor, 0.45) * 0.72
+		cor.a = 1.0
+	elif grupo == BRILHO: # luz fraca, que guarda a cor em vez de estourar em branco
+		cor = Color(cor.r * cor.r, cor.g * cor.g, cor.b * cor.b).lerp(cor, 0.45)
 	var g: Grupo = _g[grupo]
 	var base: int = g.v.size()
 	g.v.append_array(xf * (p[0] as PackedVector3Array))

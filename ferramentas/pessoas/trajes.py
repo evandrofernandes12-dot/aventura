@@ -27,7 +27,8 @@ def pinta(im, p, w, vt, f, ft, fn, jt, tam):
     return Image.fromarray((a * 255).astype("uint8"), "RGBA")
 def recorta(p, w, vt, f, ft, fn, jt):
     """fica só onde fn(p) > 0, com a borda lisa"""
-    f, ft = so_fora(p, w, f, ft, jt); p, w, vt = [list(x) for x in (p, w, vt)]; s = list(fn(np.array(p), np.array(w), jt)); F, FT = [], []; mem, memu = {}, {}
+    if fn.__name__ != "gola_baixa": f, ft = so_fora(p, w, f, ft, jt)
+    p, w, vt = [list(x) for x in (p, w, vt)]; s = list(fn(np.array(p), np.array(w), jt)); F, FT = [], []; mem, memu = {}, {}
     for q, u in zip(tri(f), tri(ft)):
         if min(s[i] for i in q) >= 0: F.append(list(q)); FT.append(list(u)); continue
         if max(s[i] for i in q) < 0: continue
@@ -152,9 +153,9 @@ def valete_casaco(p, n, w, jt):
     c = mix(c, RO, np.where(cos, faixa(ou, .07, .04), 0)); c = mix(c, CI, np.where(cos, faixa(ou + .3, .05, .04), 0))
     ab = ao_longo(p, jt, "braco", "ante"); return mix(c, RO, np.where(m["braco"] > .5, faixa(ab - .55, .03, .015) + faixa(ab - .68, .012, .015), 0))
 def cabelo_fogo(p, n, w, jt):
-    y = p[:, 1]; t = jt["cabeca"][1]; g = np.interp(y, [t - .28, t - .1, t + .05, t + .16], [0, .4, .75, 1]); return np.stack([np.interp(g, [0, .4, .75, 1], [a, b, c, d]) for a, b, c, d in zip((1, .88, .45), (1, .5, .06), (.86, .16, .04), (.42, .04, .03))], 1)
+    y = p[:, 1]; t = jt["cabeca"][1]; g = np.interp(y, [t - .3, t - .14, t, t + .16], [0, .4, .75, 1]); return np.stack([np.interp(g, [0, .4, .75, 1], [a, b, c, d]) for a, b, c, d in zip((.72, .36, .1), (.42, .11, .03), (.24, .045, .02), (.13, .025, .018))], 1)
 def cabelo_valete(p, n, w, jt):
-    z = p[:, 2] - jt["cabeca"][2]; y = p[:, 1] - jt["cabeca"][1]; g = np.interp(z + (y - .1) * .6, [.07, .13], [0, 1]); return np.stack([np.interp(g, [0, 1], [a, b]) for a, b in zip((.07, .06, .1), (.1, .85, .95))], 1)
+    z = p[:, 2] - jt["cabeca"][2]; y = p[:, 1] - jt["cabeca"][1]; g = np.interp(z + (y - .1) * .6 + .015 * np.sin(p[:, 0] * 160), [.1, .15], [0, .55]); return np.stack([np.interp(g, [0, 1], [a, b]) for a, b in zip((.045, .042, .05), (.06, .42, .5))], 1)
 
 def _raiz_ponta(p, jt, alto, baixo, cores):
     g = np.interp(p[:, 1] - jt["cabeca"][1], [baixo, (alto + baixo) / 2, alto], [2, 1, 0]); return np.stack([np.interp(g, [0, 1, 2], [c[k] for c in cores]) for k in range(3)], 1)
@@ -187,8 +188,10 @@ def mago(p, n, w, jt):
     c = mix(c, OU, np.where(br, dentro(fim - .07 - am, .01) + faixa(am - fim + .38, .02, .01), 0)); return mix(c, LUZ, np.where(br, dentro(runa((am - fim + .22) * .25, an, .045, .055) - .004), 0))
 def mago_traje(p, n, w, jt):
     m = medidas(p, w, jt); c = np.tile([.05, .075, .08], (len(p), 1)); return mix(c, (.86, .66, .28), np.where(m["braco"] < .5, faixa(m["y"] - m["omb"] - .062, .008), 0))
+def gola_baixa(p, w, jt):  # deixa o pescoço à mostra: a cabeça passa a pertencer ao corpo
+    m = medidas(p, w, jt); return m["omb"] + .012 + .035 * np.clip(-(p[:, 2] - jt["pescoco"][2]) / .06, -.6, 1) - m["y"] + 1.4 * np.maximum(0, m["ax"] - .085)
 def mago_corte(p, w, jt):
     m = medidas(p, w, jt); fenda = np.where((p[:, 2] > jt["tronco"][2]) & (m["y"] < m["q"] + .02), m["ax"] - np.interp(m["y"], [.1, m["q"] - .02, m["q"] + .02], [.12, .012, -.01]), 1.0); return np.minimum(fenda, m["y"] - .2)
-def cabelo_mago(p, n, w, jt): return _raiz_ponta(p, jt, .16, -.02, ((.98, .98, 1), (.8, .86, .88), (.45, .62, .62)))
+def cabelo_mago(p, n, w, jt): return _raiz_ponta(p, jt, .16, -.02, ((.42, .43, .44), (.36, .37, .38), (.2, .21, .22)))
 
-def cabelo_branco2(p, n, w, jt): return _raiz_ponta(p, jt, .06, -.12, ((.62, .63, .7), (.42, .55, .85), (.04, .2, .95)))
+def cabelo_branco2(p, n, w, jt): return _raiz_ponta(p, jt, .06, -.12, ((.6, .61, .64), (.42, .48, .6), (.06, .14, .42)))

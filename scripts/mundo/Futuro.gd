@@ -12,10 +12,10 @@ const ILHAS: Array[Vector4] = [Vector4(0, 40, 22, 1), Vector4(0, 4, 10, 1), Vect
 	Vector4(0, 141, 9.5, 1), Vector4(0.8, 128.8, 1.45, 1.4), Vector4(-0.8, 124.8, 1.45, 1.4), Vector4(0, 109, 13, 1), Vector4(-0.8, 93.2, 1.45, 1.2), Vector4(0.8, 89.4, 1.45, 1.2), Vector4(0, 78, 8.5, 1), Vector4(0, 66, 1.7, 1.2)] # a segunda linha é a trilha de chegada
 const NUCLEOS: Array[int] = [2, 3, 4] # em quais ilhas ficam
 const VAZIO: float = -40.0
-const CIANO := Color(0.2, 0.92, 1.0)
-const ROSA := Color(1.0, 0.32, 0.68)
-const BRANCO := Color(0.93, 0.95, 1.0)
-const ROXO := Color(0.4, 0.3, 0.68)
+const CIANO := Color(0.3, 0.62, 0.8)
+const ROSA := Color(0.85, 0.13, 0.1)
+const BRANCO := Color(0.34, 0.36, 0.4)
+const ROXO := Color(0.17, 0.18, 0.23)
 
 static var _piso: ShaderMaterial
 static var ponte: bool = false # a ponte de luz até a arena já existe?
@@ -69,7 +69,7 @@ static func _ilhas(m: Mundo) -> void:
 		var r: float = q.z
 		f.cil(r + 0.25, r + 0.25, 0.5, c - Vector3(0, 0.29, 0), BRANCO, Vector3.ZERO, Forma.FOSCO, 48)
 		f.anel(r + 0.1, r + 0.42, c - Vector3(0, 0.34, 0), CIANO if int(q.z) % 2 == 0 else ROSA, Vector3.ZERO, Forma.BRILHO)
-		f.cil(r * 0.72, r + 0.05, r * 0.3, c - Vector3(0, 0.5 + r * 0.15, 0), Color(0.5, 0.42, 0.62), Vector3(0, r * 20, 0), Forma.FOSCO, 13)
+		f.cil(r * 0.72, r + 0.05, r * 0.3, c - Vector3(0, 0.5 + r * 0.15, 0), Color(0.2, 0.21, 0.24), Vector3(0, r * 20, 0), Forma.FOSCO, 13)
 		f.cil(r * 0.3, r * 0.7, r * 0.34, c - Vector3(0, 0.5 + r * 0.47, 0), Color(0.4, 0.33, 0.56), Vector3(0, r * 41, 0), Forma.FOSCO, 11)
 		f.cil(r * 0.26, r * 0.32, r * 0.16, c - Vector3(0, 0.5 + r * 0.7, 0), BRANCO.darkened(0.25), Vector3.ZERO, Forma.METAL, 16)
 		f.cil(r * 0.02, r * 0.2, r * 0.4, c - Vector3(0, 0.5 + r * 0.95, 0), CIANO, Vector3.ZERO, Forma.BRILHO, 12) # motor que segura a ilha no ar
@@ -114,9 +114,9 @@ static func _gramado(m: Mundo, q: Vector4) -> void:
 		_piso.shader = load("res://assets/shaders/chao.gdshader") as Shader
 		for t: Array in [["grama", "grama"], ["terra", "terra"], ["areia", "areia"], ["rocha", "pedra"], ["calcada", "paralelepipedo"]]:
 			_piso.set_shader_parameter(t[0], load("res://assets/texturas/%s.jpg" % t[1]))
-		_piso.set_shader_parameter("tom1", Vector3(0.25, 1.25, 1.5))
-		_piso.set_shader_parameter("tom2", Vector3(0.75, 1.55, 1.9))
-		_piso.set_shader_parameter("tom_calcada", Vector3(1.75, 1.65, 2.1))
+		_piso.set_shader_parameter("tom1", Vector3(0.42, 0.5, 0.5))
+		_piso.set_shader_parameter("tom2", Vector3(0.62, 0.62, 0.6))
+		_piso.set_shader_parameter("tom_calcada", Vector3(0.62, 0.68, 0.8))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.UP)
@@ -237,7 +237,7 @@ static func _cidade(m: Mundo) -> void:
 			continue
 		var h: float = rng.randf_range(34, 96) * (1.0 if p.z < 0.0 else 0.7)
 		var r: float = rng.randf_range(4.0, 8.5)
-		var cor: Color = [Color(0.42, 0.36, 0.72), Color(0.3, 0.4, 0.74), Color(0.6, 0.38, 0.7), Color(0.8, 0.74, 0.95)][i % 4]
+		var cor: Color = [Color(0.1, 0.11, 0.15), Color(0.08, 0.1, 0.14), Color(0.13, 0.12, 0.15), Color(0.16, 0.17, 0.2)][i % 4]
 		var luz: Color = [CIANO, ROSA, Color(1.0, 0.8, 0.4)][i % 3]
 		var topo := p + Vector3(0, h, 0)
 		match i % 3:
@@ -255,7 +255,7 @@ static func _cidade(m: Mundo) -> void:
 				f.anel(r * 1.6, r * 1.95, topo + Vector3(0, r * 0.35, 0), luz, Vector3.ZERO, Forma.BRILHO)
 		for k in 5: # fileiras de janelas viradas para as ilhas
 			var frente: Vector3 = -Vector3(p.x, 0, p.z + 30).normalized()
-			f.caixa(Vector3(r * 0.7, 0.9, 0.5), p + Vector3(0, h * (0.42 + k * 0.1), 0) + frente * r * (1.02 if i % 3 != 2 else 0.52), luz.lerp(Color.WHITE, 0.35), Vector3(0, rad_to_deg(atan2(frente.x, frente.z)), 0), 0.0, Forma.BRILHO)
+			f.caixa(Vector3(r * 0.7, 0.9, 0.5), p + Vector3(0, h * (0.42 + k * 0.1), 0) + frente * r * (1.02 if i % 3 != 2 else 0.52), luz.lerp(Color(1.0, 0.7, 0.4), 0.5), Vector3(0, rad_to_deg(atan2(frente.x, frente.z)), 0), 0.0, Forma.BRILHO)
 	f.cil(16.0, 11.0, 30.0, Vector3(-52, -19, -205), Color(0.2, 0.15, 0.33), Vector3.ZERO, Forma.FOSCO, 8) # pé da torre da Rainha
 	f.no(m, false)
 
@@ -286,9 +286,6 @@ static func _natureza(m: Mundo) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 404
 	var troncos: Array[Transform3D] = []
-	var copas: Array[Transform3D] = []
-	var cores: Array[Color] = []
-	var tons: Array[Color] = [Color(1.0, 0.5, 0.76), Color(0.3, 0.92, 0.88), Color(0.72, 0.55, 1.0), Color(1.0, 0.68, 0.45)]
 	for i in 900:
 		if troncos.size() >= 34:
 			break
@@ -297,17 +294,9 @@ static func _natureza(m: Mundo) -> void:
 			continue
 		var h: float = rng.randf_range(2.2, 3.4)
 		var y: float = Mundo.altura(p.x, p.y)
-		troncos.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(h * 0.16, h * 0.9, h * 0.16)), Vector3(p.x, y + h * 0.6, p.y)))
-		var cor: Color = tons[rng.randi() % 4]
-		for k in 4:
-			var o := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.2, 0.7), rng.randf_range(-1, 1)) * h * 0.3
-			copas.append(Mundo._solta(Vector3(p.x, y + h * 1.3, p.y) + o, h * rng.randf_range(0.38, 0.5), rng))
-			cores.append(cor.darkened(rng.randf() * 0.18))
+		troncos.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * h * 0.2), Vector3(p.x, y - 0.1, p.y)))
 		m._cilindro(p.x, p.y, h * 0.16)
-	var casca: StandardMaterial3D = Mundo._casca()
-	casca.albedo_color = Color(0.92, 0.88, 1.0)
-	m._copias(Mundo._tronco(), casca, troncos, [], 0.0, true)
-	m._copias(Mundo._copa(), Mundo._folha("galho", 0.03, 2.1), copas, cores, 0.0, true)
+	m._copias(Mundo.velha(false), null, troncos, [], 0.0, true)
 	var mat: ShaderMaterial = Mundo._folha("capim", 0.16, 1.9)
 	for q in ILHAS:
 		if q.z < 3.0:
@@ -325,6 +314,6 @@ static func _natureza(m: Mundo) -> void:
 				cf.append([CIANO, ROSA, Color(1, 0.9, 0.4), Color(0.8, 0.6, 1.0)][rng.randi() % 4])
 			else:
 				tufos.append(Mundo._solta(Vector3(p.x, q.w - 0.06, p.y), rng.randf_range(0.45, 0.95), rng))
-				ct.append(Color(0.1, 0.66, 0.6).lerp(Color(0.45, 0.6, 0.95), rng.randf()))
+				ct.append(Color(0.2, 0.3, 0.27).lerp(Color(0.3, 0.32, 0.3), rng.randf()))
 		m._copias(Mundo._tufo(), mat, tufos, ct, 60.0, false)
 		m._copias(Mundo._flor(), Forma.material(Forma.FOSCO), flores, cf, 46.0, false)

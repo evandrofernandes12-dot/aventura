@@ -12,10 +12,10 @@ const ESPELHOS: Array[Vector2] = [Vector2(-17, 5), Vector2(18, -5), Vector2(-15,
 const ALTO: float = 5.4 # altura da luz
 const PORTA_Z: float = -30.0
 const PISTAS: Array[float] = [-37.0, -42.0, -47.0, -52.0]
-const AREIA := Color(0.93, 0.74, 0.46)
-const TURQUESA := Color(0.08, 0.62, 0.64)
-const CORAL := Color(0.9, 0.33, 0.24)
-const OURO := Color(1.0, 0.76, 0.24)
+const AREIA := Color(0.7, 0.55, 0.38)
+const TURQUESA := Color(0.07, 0.26, 0.27)
+const CORAL := Color(0.42, 0.13, 0.09)
+const OURO := Color(0.6, 0.42, 0.16)
 
 
 static func altura(x: float, z: float, a: float, b: float) -> float:
@@ -205,11 +205,11 @@ static func _piramides(m: Mundo) -> void:
 	var f: Forma = m._forma()
 	for p: Array in [[14.0, -250.0, 78.0, 92.0], [118.0, -205.0, 60.0, 66.0], [-128.0, -190.0, 44.0, 46.0]]:
 		var c := Vector3(p[0], p[3] * 0.5 - 4.0, p[1])
-		f.cil(p[2], p[2] * 0.16, float(p[3]) * 0.84, c - Vector3(0, float(p[3]) * 0.08, 0), Color(0.86, 0.62, 0.38), Vector3(0, 45 + float(p[0]) * 0.1, 0), Forma.FOSCO, 4)
-		f.cil(float(p[2]) * 0.16, 0.0, float(p[3]) * 0.16, c + Vector3(0, float(p[3]) * 0.42, 0), OURO, Vector3(0, 45 + float(p[0]) * 0.1, 0), Forma.BRILHO, 4)
+		f.cil(p[2], p[2] * 0.16, float(p[3]) * 0.84, c - Vector3(0, float(p[3]) * 0.08, 0), Color(0.4, 0.27, 0.18), Vector3(0, 45 + float(p[0]) * 0.1, 0), Forma.FOSCO, 4)
+		f.cil(float(p[2]) * 0.16, 0.0, float(p[3]) * 0.16, c + Vector3(0, float(p[3]) * 0.42, 0), OURO, Vector3(0, 45 + float(p[0]) * 0.1, 0), Forma.METAL, 4)
 		for k in 6:
 			var r: float = float(p[2]) * (1.0 - 0.14 * (k + 0.7))
-			f.cil(r + 0.5, r + 0.4, 0.7, Vector3(p[0], -4.0 + float(p[3]) * 0.14 * (k + 0.7), p[1]), Color(0.68, 0.45, 0.3), Vector3(0, 45 + float(p[0]) * 0.1, 0), Forma.FOSCO, 4)
+			f.cil(r + 0.5, r + 0.4, 0.7, Vector3(p[0], -4.0 + float(p[3]) * 0.14 * (k + 0.7), p[1]), Color(0.26, 0.17, 0.12), Vector3(0, 45 + float(p[0]) * 0.1, 0), Forma.FOSCO, 4)
 	var n: MeshInstance3D = f.no(m, false)
 	for i in n.mesh.get_surface_count():
 		var mat := n.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
@@ -220,7 +220,7 @@ static func _piramides(m: Mundo) -> void:
 	sol.position = Vector3(-14, 84, -330)
 	m.add_child(sol)
 	m.sol_parado = sol
-	for d: Array in [[25.0, 0.0, Color(1.0, 0.93, 0.62), 1.5], [28.5, -1.0, Color(1.0, 0.62, 0.2), 1.1]]:
+	for d: Array in [[25.0, 0.0, Color(0.028, 0.014, 0.012), 1.0], [26.1, -1.0, Color(1.0, 0.42, 0.12), 1.5], [29.5, -2.0, Color(0.6, 0.16, 0.04), 0.8]]:
 		var c := CylinderMesh.new()
 		c.top_radius = d[0]
 		c.bottom_radius = d[0]
@@ -271,14 +271,14 @@ static func _natureza(m: Mundo) -> void:
 		if y < 0.15 or y > 12.0 or not _livre(m, p, 1.9) or (jogavel and palmas.size() >= (16 if lago else 46)) or (not jogavel and longe.size() >= 40):
 			continue
 		var h: float = rng.randf_range(5.0, 8.0)
-		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * h), Vector3(p.x, y - 0.15, p.y))
+		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * h * 0.13), Vector3(p.x, y - 0.15, p.y))
 		if jogavel:
 			palmas.append(xf)
 			m._cilindro(p.x, p.y, h * 0.07)
 		else:
 			longe.append(xf)
-	m._copias(Vale._palmeira(), null, palmas, [], 0.0, true)
-	m._copias(Vale._palmeira(0), null, longe, [], 0.0, false)
+	m._copias(Mundo.velha(true, "palmeira"), null, palmas, [], 0.0, true)
+	m._copias(Mundo.velha(true, "palmeira"), null, longe, [], 0.0, false)
 	# capim em volta da água e tufos secos nas dunas
 	var tufos: Array[Transform3D] = []
 	var cores: Array[Color] = []

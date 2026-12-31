@@ -3,7 +3,6 @@ extends Guardiao
 ## Rainha Sem Hora: a última luta. Cada golpe pede uma coisa aprendida no caminho: escudo devolve os cacos, PULO
 ## passa pelos ponteiros, ROLAR foge da chuva e o Impulso atravessa a cúpula onde ela para o tempo.
 
-const LIMITES: Array[int] = [36, 18] # vida em que ela fica mais brava
 var boneco := Boneco.new()
 var cupula: Node3D
 var _chuva: Array[Dictionary] = []
@@ -15,8 +14,14 @@ var _some: float = 1.0 # tamanho do corpo: ela encolhe para sumir
 
 
 func _ready() -> void:
+	var l := OmniLight3D.new() # luz fria de lado: o vestido preto não some no céu escuro
+	l.light_color = Color(0.72, 0.8, 1.0)
+	l.light_energy = 1.6
+	l.omni_range = 5.5
+	l.position = Vector3(1.6, 2.8, -2.2)
+	add_child(l)
 	tamanho = 1.9
-	vida = 54
+	vida = Nivel.chefe(54)
 	vida_max = vida
 	nome_chefe = "RAINHA SEM HORA"
 	voz = "rainha"
@@ -34,7 +39,7 @@ func _ready() -> void:
 
 ## 1, 2 ou 3: quanto mais perto do fim, mais golpes.
 func parte() -> int:
-	return 1 if vida > LIMITES[0] else 2 if vida > LIMITES[1] else 3
+	return terco() + 1
 
 
 func viva() -> bool:
@@ -60,7 +65,7 @@ func _physics_process(dt: float) -> void:
 	var para := Vector3(hp.x - global_position.x, 0, hp.z - global_position.z)
 	var d: float = para.length()
 	var pode: bool = h.livre and h.vida > 0 and Vector2(hp.x, hp.z).distance_to(Mundo.CIRCULO) < 19.0 and hp.y > casa.y - 1.5
-	var rv: float = [1.0, 1.12, 1.28][parte() - 1]
+	var rv: float = _pressa()
 	var alvo := Vector3.ZERO
 	var ao_meio: Vector3 = (casa - global_position) * Vector3(1, 0, 1)
 	match estado:
@@ -83,7 +88,7 @@ func _physics_process(dt: float) -> void:
 				Som.toca("raio", -2.0, 0.8)
 		"ponteiros":
 			if t > 0.9:
-				_ang += _sentido * 1.0 * rv * dt
+				_ang += _sentido * _giro_raio(parte() >= 2) * rv * dt
 				_corta_com_raios(h)
 			if t > 6.0:
 				_cansa("Ela perdeu o fôlego! Ataque!")
@@ -91,6 +96,9 @@ func _physics_process(dt: float) -> void:
 			_vira(para, dt, 7.0)
 			if t > 0.6 + _tiros * 0.45 and _tiros < (3 if parte() == 1 else 5):
 				_tiros += 1
+				if parte() == 3 and _tiros % 2 == 0:
+					for k in [-0.3, 0.3]:
+						Gelo.atira(jogo, self, global_position + Vector3(0, 2.7, 0) + frente() * 0.9, 12.5, 0.34, false, k)
 				Gelo.atira(jogo, self, global_position + Vector3(0, 2.7, 0) + frente() * 0.9, 12.5, 0.34)
 			if t > (2.3 if parte() == 1 else 3.2):
 				_muda("flutua")
@@ -144,16 +152,34 @@ func _physics_process(dt: float) -> void:
 			elif t > 13.0:
 				_abre_cupula()
 				_muda("flutua")
+		"rasga": # cacos do tempo saem do chão em volta do herói e fecham o cerco
+			_vira(para, dt, 5.0)
+			if t > 0.4 and _caem == 0:
+				_caem = 1
+				var m: int = 6 + 2 * parte() + Nivel.n
+				var sai: int = randi() % m # sempre fica uma saída
+				for i in m:
+					if i != sai:
+						var a: float = TAU * i / m
+						Perigo.nasce(jogo, hp + Vector3(cos(a), 0, sin(a)) * 3.4, "fenda", 0.0, 0.95, 1.2)
+				Perigo.nasce(jogo, hp, "fenda", 0.55, 0.9)
+			if t > 2.6:
+				_muda("flutua")
 		"preso":
-			if t > 2.0:
+			if _combo > 0 and t > 0.5: # some outra vez
+				_combo -= 1
+				_muda("sobe")
+			elif t > 2.0 * Nivel.aberto():
 				_muda("flutua")
 		"tonta":
-			if t > 3.4:
+			if t > 3.4 * Nivel.aberto():
 				_muda("flutua")
 		"brava":
 			alvo = (ao_meio * 2.0).limit_length(5.0)
 			_vira(para, dt, 5.0)
 			if t > 1.9:
+				if parte() == 2 or Nivel.n > 0:
+					_chama_guarda()
 				_ultimo = "chuva" if parte() == 2 else "fecha"
 				_tiros = 0
 				_caem = 0
@@ -168,6 +194,26 @@ func _physics_process(dt: float) -> void:
 		h.global_position.x = global_position.x + para.x / d * 1.4
 		h.global_position.z = global_position.z + para.z / d * 1.4
 	_anima(dt)
+
+
+var _guarda: Array[Sombra] = []
+
+
+## Sombras que ela chama para lutar no lugar dela.
+func _chama_guarda() -> void:
+	jogo.hud.avisa("Ela chamou a guarda!", 2.0)
+	for i in 2 + Nivel.n / 2:
+		var s := Sombra.new()
+		s.jogo = jogo
+		s.extra = true
+		s.indice = 80 + i
+		s.vida = 3
+		s.ilha = Vector4(Mundo.CIRCULO.x, Mundo.CIRCULO.y, 13.5, 0)
+		s.position = Mundo.no_chao(Mundo.CIRCULO.x + (-6.0 if i % 2 == 0 else 6.0), Mundo.CIRCULO.y + (0.0 if i < 2 else -5.0))
+		jogo.add_child(s)
+		jogo.sombras.append(s)
+		_guarda.append(s)
+		Efeito.faisca(jogo, s.position + Vector3(0, 1, 0), Boneco.VIOLETA, 20)
 
 
 func _cansa(aviso: String) -> void:
@@ -188,6 +234,8 @@ func _abre_cupula() -> void:
 
 func _escolhe() -> void:
 	var l: Array[String] = ["vai", "plasma", "sobe"]
+	if parte() >= 2 or Nivel.n > 0:
+		l.append("rasga")
 	if parte() >= 2:
 		l.append("chuva")
 	if parte() == 3:
@@ -196,6 +244,8 @@ func _escolhe() -> void:
 	_ultimo = l[randi() % l.size()] if _ultimo != "" else "plasma"
 	_tiros = 0
 	_caem = 0
+	_virou = false
+	_combo = parte() - 1 if _ultimo == "sobe" else 0
 	_lado = -_lado
 	_muda(_ultimo)
 	Som.toca("rainha", -6.0, randf_range(0.95, 1.15))
@@ -239,6 +289,10 @@ func _cai_chuva(dt: float, h: Heroi) -> void:
 
 
 func _limpa() -> void:
+	for s in _guarda:
+		if is_instance_valid(s) and s.viva():
+			s._muda("morre")
+	_guarda.clear()
 	_onda = -1.0
 	_onda_no.visible = false
 	for x in _chuva:
@@ -293,7 +347,7 @@ func _anima(dt: float) -> void:
 			pose = "impacto"
 			tp = 0.45
 			gira = 0.1
-		"chuva":
+		"chuva", "rasga":
 			pose = "vitoria"
 			y = 1.2
 			gira = 3.0
@@ -360,7 +414,7 @@ func apanha(dano: int, _empurra: Vector3) -> void:
 		jogo.camera.treme(0.6)
 		Efeito.faisca(jogo, global_position + Vector3(0, 2.0, 0), Boneco.VIOLETA.lightened(0.2), 60)
 		jogo.hud.avisa("“Por que você não PARA?”" if parte() == 2 else "“Eu só preciso de MAIS TEMPO!”", 2.6)
-		for k in 2:
+		for k in Nivel.coracoes_chefe():
 			jogo._solta_coleta("coracao", global_position + frente() * 3.4 + Vector3(k * 1.2 - 0.6, 0, 0))
 
 

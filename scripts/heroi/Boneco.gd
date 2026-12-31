@@ -6,6 +6,7 @@ extends Node3D
 
 const LATAO := Color(0.86, 0.62, 0.26)
 const ACO := Color(0.74, 0.78, 0.85)
+const FERRO := Color(0.36, 0.33, 0.36) # metal da Rainha
 const VIOLETA := Color(0.62, 0.32, 1.0)
 
 const VISUAIS: Dictionary = {
@@ -58,9 +59,9 @@ const VISUAIS: Dictionary = {
 	"lumi": {"pele": Color(0.9, 0.72, 0.62), "cabelo": Color(1.0, 0.45, 0.75), "penteado": "neon", "roupa": Color(1.0, 0.82, 0.25),
 		"manga": Color(0.95, 0.95, 1.0), "calca": Color(0.25, 0.6, 0.75), "bota": Color(0.95, 0.95, 1.0), "olho": Color(0.2, 0.6, 0.5),
 		"cilios": true, "sardas": true, "saia": Color(1.0, 0.82, 0.25), "tamanho": 0.72, "detalhe": Color(1.0, 0.82, 0.25)},
-	"rainha": {"pele": Color(0.86, 0.8, 0.93), "cabelo": Color(0.3, 0.1, 0.45), "penteado": "rainha", "roupa": Color(0.27, 0.12, 0.46),
-		"manga": Color(0.36, 0.17, 0.58), "calca": Color(0.2, 0.1, 0.34), "bota": Color(0.86, 0.62, 0.26), "olho": Color(0.75, 0.3, 1.0),
-		"cilios": true, "brava": true, "vestido": Color(0.27, 0.12, 0.46), "detalhe": Color(0.7, 0.12, 0.4), "tamanho": 1.75},
+	"rainha": {"pele": Color(0.74, 0.72, 0.78), "cabelo": Color(0.06, 0.05, 0.08), "penteado": "rainha", "roupa": Color(0.06, 0.045, 0.085),
+		"manga": Color(0.075, 0.055, 0.1), "calca": Color(0.05, 0.04, 0.07), "bota": Color(0.1, 0.09, 0.1), "olho": Color(0.75, 0.3, 1.0),
+		"cilios": true, "brava": true, "vestido": Color(0.06, 0.045, 0.085), "detalhe": Color(0.2, 0.02, 0.05), "tamanho": 1.75},
 	"aurora": {"pele": Color(0.72, 0.5, 0.36), "cabelo": Color(0.93, 0.93, 1.0), "penteado": "idosa", "roupa": Color(0.62, 0.42, 0.78),
 		"manga": Color(0.62, 0.42, 0.78), "calca": Color(0.4, 0.28, 0.5), "bota": Color(0.4, 0.26, 0.2), "olho": Color(0.45, 0.3, 0.6),
 		"cilios": true, "vestido": Color(0.62, 0.42, 0.78), "detalhe": Color(0.95, 0.8, 0.45), "tamanho": 0.94},
@@ -106,6 +107,22 @@ var _no_chao: bool = true
 var _quadril_y: float = 0.0
 var _malhas: Array[MeshInstance3D] = []
 signal pisou
+var olhar: Variant = null # ponto do mundo que ele encara (inimigo perto); null = olha em volta
+var sopra := Vector3.ZERO # força a mais no cabelo e no casaco durante os poderes
+var _fio: ShaderMaterial
+var _traje: ShaderMaterial
+var _molas: Array[Vector3] = [] # meio do cabelo, ponta do cabelo e barra do casaco: posição e rapidez
+var _gira_v: Dictionary = {} # rapidez de giro de cada junta, para o corpo ter embalo
+var _yaw: float = 0.0
+var _yaw_v: float = 0.0
+var _vel0: float = 0.0
+var _arranca: float = 0.0
+var _cansa: float = 0.0
+var _resp: float = 0.0
+var _alerta: float = 0.0
+var _quieto: float = 0.0
+var _mania: float = -1.0 # gesto só dele quando está à toa: 0..1
+var _luz_mao: Node3D
 
 
 func monta(id: String) -> void:
@@ -207,27 +224,25 @@ func _veste_corpo(arq: String, o: Dictionary) -> void:
 		var n: int = _esq.find_bone(osso)
 		_osso[osso] = n
 		_esq.set_bone_pose(n, Transform3D(Basis.IDENTITY, o[osso]))
-	_esq.set_bone_pose_scale(_osso["cabeca"], Vector3.ONE * 1.08) # lê melhor na tela pequena
-	(j["cabeca"] as Node3D).scale = Vector3.ONE * 1.08
+	_esq.set_bone_pose_scale(_osso["cabeca"], Vector3.ONE * (1.14 if arq in ["valete", "mago"] else 1.08)) # lê melhor na tela pequena
+	(j["cabeca"] as Node3D).scale = Vector3.ONE * (1.14 if arq in ["valete", "mago"] else 1.08)
 	var pano := StandardMaterial3D.new()
 	pano.albedo_texture = load(PASTA + arq + "_corpo.webp")
 	pano.albedo_color = Color(0.88, 0.88, 0.88) # a luz do jogo é forte: pele clara não estoura
 	pano.roughness = 0.82
 	pano.metallic_specular = 0.35
 	if visual.has("heroi"): # neon, raio, brasa e runas do traje acendem
-		pano.emission_enabled = true
-		pano.emission_texture = load(PASTA + arq + "_luz.webp")
-		pano.emission_energy_multiplier = 0.75
-	var fio := StandardMaterial3D.new()
-	fio.albedo_texture = load(PASTA + arq + "_cabelo.webp")
-	fio.roughness = 0.6
-	fio.metallic_specular = 0.4
-	fio.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	fio.alpha_scissor_threshold = 0.42
-	fio.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_traje = ShaderMaterial.new()
+		_traje.shader = load("res://assets/shaders/traje.gdshader")
+		for n: Array in [["tinta", "corpo"], ["luz", "luz"], ["relevo", "relevo"], ["metal", "metal"]]:
+			_traje.set_shader_parameter(n[0], load(PASTA + arq + "_" + n[1] + ".webp"))
+	_fio = ShaderMaterial.new()
+	_fio.shader = load("res://assets/shaders/fio.gdshader")
+	_fio.set_shader_parameter("tinta", load(PASTA + arq + "_cabelo.webp"))
+	_fio.set_shader_parameter("solto", 0.35 if arq in ["valete", "mago"] else 1.0)
 	for n in cena.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
-		mi.material_override = fio if String(mi.name) == "cabelo" else pano
+		mi.material_override = _fio if String(mi.name) == "cabelo" else _traje if _traje != null and String(mi.name) == "corpo" else pano
 		if mi.get_blend_shape_count() > 0:
 			_rosto.append(mi)
 
@@ -258,8 +273,8 @@ func _enfeites() -> void:
 				var a: float = TAU * i / 9.0 - PI * 0.5
 				var d := Vector3(cos(a), 0, sin(a))
 				var sobe: float = 0.42 if i == 0 else 0.3 if i % 2 == 0 else 0.2
-				f.osso(Vector3(0, 0.12, 0.03) + d * 0.29, Vector3(0, 0.12 + sobe, 0.03) + d * 0.37, 0.045, 0.006, LATAO, Forma.METAL)
-			f.anel(0.26, 0.33, Vector3(0, 0.12, 0.03), LATAO, Vector3.ZERO, Forma.METAL)
+				f.osso(Vector3(0, 0.12, 0.03) + d * 0.29, Vector3(0, 0.12 + sobe, 0.03) + d * 0.37, 0.045, 0.006, FERRO, Forma.METAL)
+			f.anel(0.26, 0.33, Vector3(0, 0.12, 0.03), FERRO, Vector3.ZERO, Forma.METAL)
 			f.bola(0.045, Vector3(0, 0.17, -0.3), VIOLETA.lightened(0.3), Vector3(0.8, 1.3, 0.6), Vector3.ZERO, Forma.BRILHO)
 			f.no(_topo)
 			f = Forma.new() # gola alta em leque e um relógio sem ponteiros no peito
@@ -268,10 +283,10 @@ func _enfeites() -> void:
 				var pe := Vector3(sin(a) * 0.13, 0.4, 0.0 + cos(a) * 0.1)
 				f.osso(pe, pe + Vector3(sin(a) * 0.17, 0.3, cos(a) * 0.13), 0.042, 0.01, VIOLETA.lerp(cor, 0.5 * (i % 2)))
 			for sx: float in [-1.0, 1.0]:
-				f.bola(0.085, Vector3(sx * 0.17, 0.425, 0), LATAO, Vector3(1.1, 0.6, 1.1), Vector3(0, 0, sx * -18), Forma.METAL)
-				f.osso(Vector3(sx * 0.18, 0.45, 0), Vector3(sx * 0.33, 0.6, 0.02), 0.04, 0.006, LATAO, Forma.METAL)
-			f.cil(0.06, 0.06, 0.03, Vector3(0, 0.27, -0.125), LATAO, Vector3(76, 0, 0), Forma.METAL, 20)
-			f.cil(0.046, 0.046, 0.036, Vector3(0, 0.27, -0.128), VIOLETA.lightened(0.35), Vector3(76, 0, 0), Forma.BRILHO, 20)
+				f.bola(0.085, Vector3(sx * 0.17, 0.425, 0), FERRO, Vector3(1.1, 0.6, 1.1), Vector3(0, 0, sx * -18), Forma.METAL)
+				f.osso(Vector3(sx * 0.18, 0.45, 0), Vector3(sx * 0.33, 0.6, 0.02), 0.04, 0.006, FERRO, Forma.METAL)
+			f.cil(0.06, 0.06, 0.03, Vector3(0, 0.27, -0.125), FERRO, Vector3(76, 0, 0), Forma.METAL, 20)
+			f.cil(0.03, 0.03, 0.036, Vector3(0, 0.27, -0.128), Color(0.4, 0.05, 0.6), Vector3(76, 0, 0), Forma.BRILHO, 20)
 			f.no(_costas)
 
 
@@ -305,28 +320,28 @@ func _faz_cetro() -> void:
 	espada.rotation_degrees.x = -90.0
 	(_punho["D"] as Node3D).add_child(espada)
 	var f := Forma.new()
-	f.osso(Vector3(0, -0.62, 0), Vector3(0, 0.8, 0), 0.022, 0.026, LATAO, Forma.METAL)
-	f.anel(0.09, 0.13, Vector3(0, 0.93, 0), LATAO, Vector3(90, 0, 0), Forma.METAL)
+	f.osso(Vector3(0, -0.62, 0), Vector3(0, 0.8, 0), 0.022, 0.026, FERRO, Forma.METAL)
+	f.anel(0.09, 0.13, Vector3(0, 0.93, 0), FERRO, Vector3(90, 0, 0), Forma.METAL)
 	for sx: float in [-1.0, 1.0]:
-		f.osso(Vector3(sx * 0.02, 1.06, 0), Vector3(sx * 0.13, 1.15, 0), 0.03, 0.02, LATAO, Forma.METAL)
-		f.osso(Vector3(sx * 0.13, 1.15, 0), Vector3(0, 1.48, 0), 0.03, 0.006, LATAO, Forma.METAL)
+		f.osso(Vector3(sx * 0.02, 1.06, 0), Vector3(sx * 0.13, 1.15, 0), 0.03, 0.02, FERRO, Forma.METAL)
+		f.osso(Vector3(sx * 0.13, 1.15, 0), Vector3(0, 1.48, 0), 0.03, 0.006, FERRO, Forma.METAL)
 	f.no(espada)
 	_pedra = Node3D.new()
 	_pedra.position = Vector3(0, 0.93, 0)
 	espada.add_child(_pedra)
 	f = Forma.new()
-	f.bola(0.075, Vector3.ZERO, Color(0.85, 0.5, 1.0), Vector3.ONE, Vector3.ZERO, Forma.BRILHO)
+	f.bola(0.075, Vector3.ZERO, Color(0.42, 0.06, 0.62), Vector3.ONE, Vector3.ZERO, Forma.BRILHO)
 	f.no(_pedra, false)
 	mostrador = Node3D.new()
 	mostrador.position = Vector3(0, 0.62, 0.42)
 	_costas.add_child(mostrador)
 	f = Forma.new()
-	f.anel(0.74, 0.8, Vector3.ZERO, LATAO, Vector3(90, 0, 0), Forma.METAL)
-	f.anel(0.56, 0.585, Vector3.ZERO, VIOLETA.lightened(0.2), Vector3(90, 0, 0), Forma.BRILHO)
+	f.anel(0.74, 0.8, Vector3.ZERO, FERRO, Vector3(90, 0, 0), Forma.METAL)
+	f.anel(0.56, 0.585, Vector3.ZERO, Color(0.35, 0.06, 0.5), Vector3(90, 0, 0), Forma.BRILHO)
 	for i in 12:
 		var a: float = TAU * i / 12.0
-		f.caixa(Vector3(0.05, 0.16 if i % 3 == 0 else 0.09, 0.03), Vector3(sin(a), cos(a), 0) * 0.67, Color(1.0, 0.85, 0.5), Vector3(0, 0, -rad_to_deg(a)), 0.0, Forma.BRILHO)
-		f.cil(0.035, 0.0, 0.2 if i % 3 == 0 else 0.11, Vector3(sin(a), cos(a), 0) * 0.87, LATAO, Vector3(0, 0, -rad_to_deg(a)), Forma.METAL, 5)
+		f.caixa(Vector3(0.05, 0.16 if i % 3 == 0 else 0.09, 0.03), Vector3(sin(a), cos(a), 0) * 0.67, Color(0.55, 0.16, 0.75), Vector3(0, 0, -rad_to_deg(a)), 0.0, Forma.BRILHO)
+		f.cil(0.035, 0.0, 0.2 if i % 3 == 0 else 0.11, Vector3(sin(a), cos(a), 0) * 0.87, FERRO, Vector3(0, 0, -rad_to_deg(a)), Forma.METAL, 5)
 	f.no(mostrador, false)
 	_pano(Vector3(0, 0.43, 0.1), 0.36, 0.95, 1.25, visual["detalhe"])
 	cetro = true
@@ -427,7 +442,7 @@ func melhora(arma: int, armadura: int) -> void:
 
 
 ## Capa de tecido: uma malha só, com dobras, presa num esqueletinho que balança com atraso.
-func _pano(pos: Vector3, cima: float, baixo: float, comp: float, cor: Color) -> void:
+func _pano(pos: Vector3, cima: float, baixo: float, comp: float, cor: Color, desenho: String = "") -> void:
 	const N := 6
 	const LARG := 14
 	var esq := Skeleton3D.new()
@@ -453,7 +468,7 @@ func _pano(pos: Vector3, cima: float, baixo: float, comp: float, cor: Color) -> 
 			st.set_bones(PackedInt32Array([i, i + 1, 0, 0]))
 			st.set_weights(PackedFloat32Array([1.0 - (o - i), o - i, 0.0, 0.0]))
 			st.set_color(cor.darkened(clampf(0.16 - dobra * 7.0 * fv, 0.0, 0.35)))
-			st.set_uv(Vector2(fu, fv))
+			st.set_uv(Vector2(fu * 0.5 + 0.5, fv))
 			st.add_vertex(Vector3(x, -fv * comp + 0.012 * cos(fu * 9.5) * fv - 0.02 * fu * fu, volta + dobra))
 	for v in N * 2:
 		for u in LARG:
@@ -471,6 +486,20 @@ func _pano(pos: Vector3, cima: float, baixo: float, comp: float, cor: Color) -> 
 		_tecido.metallic_specular = 0.25
 		_tecido.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mi.material_override = _tecido
+	if desenho != "": # capa de herói: brasão, trama e barra rasgada
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = load(PASTA + desenho + ".webp")
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.5
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.roughness = 0.85
+		m.metallic_specular = 0.3
+		m.emission_enabled = true
+		m.emission_texture = load(PASTA + desenho + "_luz.webp")
+		m.emission_energy_multiplier = 0.9
+		mi.material_override = m
 	mi.custom_aabb = AABB(Vector3(-1, -1.5, -1), Vector3(2, 2.5, 3))
 	esq.add_child(mi)
 	mi.skin = esq.create_skin_from_rest_transforms()
@@ -507,7 +536,15 @@ func anima(dt: float, vel: float, no_chao: bool, vy: float, acao: String = "", t
 	_fase += vel * dt * TAU / (lerpf(c1["passada"], c2["passada"], corre) * alto * 0.97 * scale.y)
 	if no_chao and k > 0.1 and floorf(antes / PI + 0.5) != floorf(_fase / PI + 0.5):
 		pisou.emit()
-	var resp: float = sin(_tempo * 1.7)
+	_cansa = move_toward(_cansa, 1.0 if k > 0.6 or acao != "" else 0.0, dt * (0.22 if k > 0.6 or acao != "" else 0.13))
+	_resp += dt * (1.7 + 3.0 * _cansa) # correu ou lutou: respira mais fundo e mais depressa
+	var resp: float = sin(_resp) * (1.0 + 1.5 * _cansa)
+	var yaw: float = global_rotation.y
+	_yaw_v = lerpf(_yaw_v, clampf(angle_difference(_yaw, yaw) / maxf(dt, 0.001), -9.0, 9.0), 1.0 - exp(-9.0 * dt))
+	_yaw = yaw
+	_arranca = lerpf(_arranca, clampf((vel - _vel0) / maxf(dt, 0.001), -30.0, 30.0), 1.0 - exp(-10.0 * dt))
+	_vel0 = vel
+	_alerta = move_toward(_alerta, 1.0 if olhar != null and acao == "" and no_chao else 0.0, dt * 3.0)
 	if no_chao and not _no_chao:
 		_pouso = 1.0
 	_no_chao = no_chao
@@ -538,6 +575,21 @@ func anima(dt: float, vel: float, no_chao: bool, vy: float, acao: String = "", t
 			var q: Quaternion = _clipe(c1, nome, x * c1["n"]).slerp(_clipe(c2, nome, x * c2["n"]), corre)
 			p[nome] = (p[nome] as Quaternion).slerp(q, andar)
 		p["cabeca"] = (p["cabeca"] as Quaternion).slerp(_graus(Vector3(4, 0, 0)), 0.45 * andar)
+	if visual.has("heroi"):
+		_vive(p, dt, andar, acao == "" and no_chao and not defende, resp)
+	# embalo: deita na curva, joga o peso ao arrancar e ao frear; a cabeça vai na frente
+	if no_chao and acao == "":
+		var deita: float = clampf(_yaw_v * 2.6, -13.0, 13.0) * andar
+		var joga: float = clampf(-_arranca * 0.55, -10.0, 13.0)
+		_soma(p, "quadril", Vector3(joga * 0.35, 0, deita * 0.5))
+		_soma(p, "tronco", Vector3(joga * 0.65, _yaw_v * 1.4, deita * 0.6))
+		_soma(p, "cabeca", Vector3(-joga * 0.6, clampf(_yaw_v * 4.5, -28.0, 28.0), -deita * 0.7))
+	if olhar != null and acao in ["", "magia"]: # encara o inimigo
+		var q: Vector3 = global_basis.inverse() * ((olhar as Vector3) - (j["cabeca"] as Node3D).global_position)
+		var gy: float = clampf(rad_to_deg(atan2(-q.x, -q.z)), -70.0, 70.0)
+		var gx: float = clampf(rad_to_deg(atan2(q.y, Vector2(q.x, q.z).length())), -25.0, 30.0)
+		_mistura(p, "cabeca", Vector3(gx + 3.0, gy * 0.75, 0), 0.8)
+		_soma(p, "tronco", Vector3(0, gy * 0.2, 0))
 	if cetro: # segura o cetro na frente do corpo
 		p["bracoD"] = _graus(Vector3(8, 6, 20)).slerp(p["bracoD"], 0.3 * andar)
 		p["anteD"] = _graus(Vector3(76, 0, 0)).slerp(p["anteD"], 0.15 * andar)
@@ -669,6 +721,70 @@ func anima(dt: float, vel: float, no_chao: bool, vy: float, acao: String = "", t
 				for n: Array in [["tronco", Vector3(-10, 0, 0)], ["cabeca", Vector3(8, 0, 0)], ["bracoD", Vector3(80, 0, 26)], ["bracoE", Vector3(80, 0, -26)], ["anteD", Vector3(26, 0, 0)], ["anteE", Vector3(26, 0, 0)],
 						["maoD", Vector3(56, 0, 0)], ["maoE", Vector3(56, 0, 0)]]:
 					_mistura(p, n[0], n[1], sobe)
+		"golpe": # segundo golpe: um jeito para cada herói
+			rigidez = 30.0
+			match quem:
+				"valete": # salta de leve, crava o bastão e fica ajoelhado
+					y = 0.55 * sin(PI * clampf((t - 0.16) / 0.3, 0.0, 1.0))
+					if t < 0.45:
+						var ar: float = smoothstep(0.0, 0.26, t)
+						for n: Array in [["tronco", Vector3(20, 0, 0)], ["cabeca", Vector3(-20, 0, 0)], ["bracoD", Vector3(178, 0, -10)], ["bracoE", Vector3(174, 0, 12)], ["anteD", Vector3(44, 0, 0)], ["anteE", Vector3(50, 0, 0)], ["maoD", Vector3(-40, 0, 0)],
+								["coxaE", Vector3(64, 0, -6)], ["canelaE", Vector3(-96, 0, 0)], ["canelaD", Vector3(-60, 0, 0)]]:
+							_mistura(p, n[0], n[1], ar)
+					else:
+						rigidez = 46.0
+						var fica: float = 1.0 - smoothstep(0.78, 1.0, t)
+						for n: Array in [["tronco", Vector3(-46, 0, 0)], ["cabeca", Vector3(26, 0, 0)], ["bracoD", Vector3(58, 6, -6)], ["bracoE", Vector3(58, -14, 6)], ["anteD", Vector3(4, 0, 0)], ["anteE", Vector3(12, 0, 0)], ["maoD", Vector3(-72, 0, 0)],
+								["coxaE", Vector3(86, 0, -8)], ["canelaE", Vector3(-92, 0, 0)], ["coxaD", Vector3(6, 0, 8)], ["canelaD", Vector3(-82, 0, 0)], ["peD", Vector3(-30, 0, 0)]]:
+							_mistura(p, n[0], n[1], fica)
+						var treme: float = sin(_tempo * 88.0) * exp(-(t - 0.45) * 9.0) # o bastão canta: a vibração sobe pelos braços
+						for n: String in ["bracoD", "bracoE", "tronco", "cabeca"]:
+							_soma(p, n, Vector3(5.0 * treme, 0, 3.0 * treme) * (0.5 if n in ["tronco", "cabeca"] else 1.0))
+				"mago": # desenha o portal, empurra o chão para baixo, ergue o outro no céu e puxa tudo de volta
+					rigidez = 22.0
+					p["tronco"] = _q(t, [[0, Vector3.ZERO], [0.1, Vector3(8, -16, 0)], [0.24, Vector3(-32, 0, 0)], [0.36, Vector3(-26, 0, 0)], [0.6, Vector3(18, 0, 0)], [0.8, Vector3(22, 0, 0)], [0.9, Vector3(-38, 0, 0)], [1, Vector3(-8, 0, 0)]])
+					p["cabeca"] = _q(t, [[0, Vector3.ZERO], [0.24, Vector3(8, 0, 0)], [0.6, Vector3(24, 0, 0)], [0.8, Vector3(26, 0, 0)], [0.9, Vector3(18, 0, 0)], [1, Vector3.ZERO]])
+					for l: Array in [["E", -1.0], ["D", 1.0]]:
+						var e: float = l[1]
+						p["braco" + l[0]] = _q(t, [[0, Vector3(20, 0, 14 * e)], [0.1, Vector3(96, 0, 30 * e)], [0.24, Vector3(46, 0, 30 * e)], [0.36, Vector3(42, 0, 40 * e)], [0.6, Vector3(158, 0, 34 * e)], [0.8, Vector3(166, 0, 26 * e)], [0.9, Vector3(40, 0, 12 * e)], [1, Vector3(14, 0, 12 * e)]])
+						p["ante" + l[0]] = _q(t, [[0, Vector3(30, 0, 0)], [0.1, Vector3(80, 0, 0)], [0.24, Vector3(8, 0, 0)], [0.6, Vector3(16, 0, 0)], [0.8, Vector3(30, 0, 0)], [0.9, Vector3(6, 0, 0)], [1, Vector3(20, 0, 0)]])
+						p["mao" + l[0]] = _q(t, [[0, Vector3.ZERO], [0.24, Vector3(56, 0, 0)], [0.6, Vector3(-30, 0, 0)], [0.9, Vector3(46, 0, 0)], [1, Vector3(4, 0, 0)]])
+					var baixa: float = maxf(sin(PI * clampf((t - 0.12) / 0.28, 0.0, 1.0)), sin(PI * clampf((t - 0.82) / 0.18, 0.0, 1.0)))
+					for n: Array in [["coxaE", Vector3(52, 0, -12)], ["canelaE", Vector3(-62, 0, 0)], ["peE", Vector3(12, 0, 0)], ["coxaD", Vector3(-4, 0, 14)], ["canelaD", Vector3(-46, 0, 0)], ["peD", Vector3(28, 0, 0)]]:
+						_mistura(p, n[0], n[1], baixa)
+				"trovao": # sobe no ar com a mão no céu, recebe o raio, arma a lança para trás e arremessa
+					rigidez = 24.0
+					planta = 0.0 if t < 0.84 else 1.0
+					y = 1.45 * smoothstep(0.02, 0.3, t) * (1.0 - smoothstep(0.68, 0.86, t))
+					p["tronco"] = _q(t, [[0, Vector3(-20, 0, 0)], [0.2, Vector3(14, 0, 0)], [0.42, Vector3(20, -20, 0)], [0.58, Vector3(18, -46, 0)], [0.67, Vector3(-30, 34, 0)], [0.8, Vector3(-24, 26, 0)], [1, Vector3.ZERO]])
+					p["quadril"] = _q(t, [[0, Vector3.ZERO], [0.42, Vector3(4, -14, 0)], [0.58, Vector3(6, -26, 0)], [0.67, Vector3(-14, 16, 0)], [1, Vector3.ZERO]])
+					p["cabeca"] = _q(t, [[0, Vector3(20, 0, 0)], [0.2, Vector3(34, 0, 0)], [0.42, Vector3(4, 24, 0)], [0.58, Vector3(-6, 50, 0)], [0.67, Vector3(14, -28, 0)], [1, Vector3.ZERO]])
+					p["bracoD"] = _q(t, [[0, Vector3(20, 0, 20)], [0.16, Vector3(172, 0, 12)], [0.4, Vector3(174, 0, 12)], [0.58, Vector3(150, 0, 62)], [0.67, Vector3(78, 0, -8)], [0.8, Vector3(46, 10, -14)], [1, Vector3(4, 0, 12)]])
+					p["anteD"] = _q(t, [[0, Vector3(30, 0, 0)], [0.16, Vector3(8, 0, 0)], [0.4, Vector3(14, 0, 0)], [0.58, Vector3(78, 0, 0)], [0.67, Vector3(4, 0, 0)], [1, Vector3(18, 0, 0)]])
+					p["bracoE"] = _q(t, [[0, Vector3(10, 0, -20)], [0.2, Vector3(20, 0, -70)], [0.58, Vector3(92, 0, -10)], [0.67, Vector3(-20, 0, -46)], [1, Vector3(3, 0, -11)]])
+					p["anteE"] = _q(t, [[0, Vector3(20, 0, 0)], [0.58, Vector3(6, 0, 0)], [0.67, Vector3(60, 0, 0)], [1, Vector3(18, 0, 0)]])
+					var ar: float = smoothstep(0.03, 0.18, t) * (1.0 - smoothstep(0.76, 0.9, t))
+					for n: Array in [["coxaE", Vector3(48, 0, -5)], ["canelaE", Vector3(-84, 0, 0)], ["peE", Vector3(-34, 0, 0)], ["coxaD", Vector3(-12, 0, 5)], ["canelaD", Vector3(-26, 0, 0)], ["peD", Vector3(-42, 0, 0)]]:
+						_mistura(p, n[0], n[1], ar)
+					var pousa: float = sin(PI * clampf((t - 0.82) / 0.18, 0.0, 1.0))
+					for n: Array in [["coxaE", Vector3(62, 0, -9)], ["canelaE", Vector3(-86, 0, 0)], ["peE", Vector3(24, 0, 0)], ["coxaD", Vector3(20, 0, 10)], ["canelaD", Vector3(-78, 0, 0)], ["peD", Vector3(30, 0, 0)]]:
+						_mistura(p, n[0], n[1], pousa)
+				_: # Flamejante: dedos na têmpora; a outra mão ergue, fecha (choca) e desce de uma vez
+					rigidez = 20.0 if t < 0.74 else 34.0
+					var flutua: float = smoothstep(0.08, 0.4, t) * (1.0 - smoothstep(0.76, 0.86, t))
+					y = 0.32 * flutua
+					planta = 0.0 if flutua > 0.05 else 1.0
+					var fica: float = smoothstep(0.0, 0.1, t) * (1.0 - smoothstep(0.9, 1.0, t))
+					p["bracoD"] = _q(t, [[0, Vector3(40, 0, 14)], [0.1, Vector3(52, 0, 18)], [0.42, Vector3(138, 0, 26)], [0.58, Vector3(142, 0, 30)], [0.65, Vector3(130, 0, 4)], [0.74, Vector3(168, 0, 14)], [0.84, Vector3(30, 0, 4)], [0.93, Vector3(28, 0, 4)], [1, Vector3(8, 0, 12)]])
+					p["anteD"] = _q(t, [[0, Vector3(20, 0, 0)], [0.42, Vector3(10, 0, 0)], [0.58, Vector3(8, 0, 0)], [0.65, Vector3(58, 0, 0)], [0.74, Vector3(20, 0, 0)], [0.84, Vector3(4, 0, 0)], [1, Vector3(18, 0, 0)]])
+					p["maoD"] = _q(t, [[0, Vector3.ZERO], [0.4, Vector3(-34, 0, 0)], [0.65, Vector3(20, 0, 0)], [0.84, Vector3(50, 0, 0)], [1, Vector3(4, 0, 0)]])
+					var desce: float = smoothstep(0.75, 0.84, t)
+					for n: Array in [["tronco", Vector3(12, 14, 0).lerp(Vector3(-40, -10, 0), desce)], ["cabeca", Vector3(16, -10, 0).lerp(Vector3(24, 6, 0), desce)], ["bracoE", Vector3(74, -30, -20)], ["anteE", Vector3(128, 0, 0)]]:
+						_mistura(p, n[0], n[1], fica)
+					for n: Array in [["coxaE", Vector3(26, 0, -4)], ["canelaE", Vector3(-46, 0, 0)], ["peE", Vector3(-32, 0, 0)], ["coxaD", Vector3(-4, 0, 4)], ["canelaD", Vector3(-14, 0, 0)], ["peD", Vector3(-38, 0, 0)]]:
+						_mistura(p, n[0], n[1], flutua)
+					for n: Array in [["coxaE", Vector3(58, 0, -9)], ["canelaE", Vector3(-70, 0, 0)], ["peE", Vector3(14, 0, 0)], ["coxaD", Vector3(4, 0, 12)], ["canelaD", Vector3(-54, 0, 0)], ["peD", Vector3(30, 0, 0)]]:
+						_mistura(p, n[0], n[1], desce * fica)
 		"especial": # flutua de braços abertos
 			rigidez = 16.0
 			planta = 0.0
@@ -774,7 +890,11 @@ func anima(dt: float, vel: float, no_chao: bool, vy: float, acao: String = "", t
 	_duro = rigidez if rigidez > _duro else lerpf(_duro, rigidez, 1.0 - exp(-6.0 * dt))
 	var a_k: float = 1.0 - exp(-_duro * dt)
 	for nome: String in p:
-		_pose[nome] = (_pose[nome] as Quaternion).slerp(_quat(p, nome), a_k)
+		if FROUXO.has(nome) and acao != "rolar": # tronco, cabeça e braços têm peso: passam um pouco do ponto e voltam
+			_mola(nome, _quat(p, nome), _duro, FROUXO[nome], dt)
+		else:
+			_pose[nome] = (_pose[nome] as Quaternion).slerp(_quat(p, nome), a_k)
+			_gira_v.erase(nome)
 	_planta = move_toward(_planta, planta, dt * 7.0)
 	_quadril_y = lerpf(_quadril_y, y, a_k)
 	_poe_ossos(corre * andar if acao == "" else 0.0)
@@ -884,7 +1004,133 @@ func _passo(p: Dictionary, t: float, lado: float) -> void:
 	p["canelaD"] = Vector3(-22.0 * a - (24.0 * a if lado < 0.0 else 0.0), 0, 0)
 
 
+const FROUXO: Dictionary = {"tronco": [1.7, 0.8], "cabeca": [1.45, 0.72], "bracoE": [1.6, 0.68], "bracoD": [1.6, 0.68], "anteE": [1.4, 0.62], "anteD": [1.4, 0.62], "maoE": [1.25, 0.6], "maoD": [1.25, 0.6]}
+
+
+## Leva a junta até a pose como uma mola: arranca, passa do ponto e assenta.
+func _mola(nome: String, alvo: Quaternion, duro: float, jeito: Array, dt: float) -> void:
+	var w: float = minf(duro * float(jeito[0]), 62.0)
+	var v: Vector3 = _gira_v.get(nome, Vector3.ZERO)
+	var q: Quaternion = _pose[nome]
+	var passos: int = clampi(ceili(dt * 120.0), 1, 4)
+	var h: float = minf(dt, 0.05) / passos
+	for i in passos:
+		var e: Quaternion = alvo * q.inverse()
+		if e.w < 0.0:
+			e = -e
+		var falta: Vector3 = Vector3(e.x, e.y, e.z) * 2.0
+		v += (falta * w * w - v * 2.0 * float(jeito[1]) * w) * h
+		var g: Vector3 = v * h
+		var ang: float = g.length()
+		if ang > 0.00001:
+			q = (Quaternion(g / ang, ang) * q).normalized()
+	_pose[nome] = q
+	_gira_v[nome] = v
+
+
+## O que faz cada herói parecer vivo parado: guarda de luta perto de inimigo e um gesto só dele quando está à toa.
+func _vive(p: Dictionary, dt: float, andar: float, livre: bool, resp: float) -> void:
+	for l: Array in [["E", 1.0], ["D", -1.0]]: # os ombros sobem quando enche o peito
+		_esq.set_bone_pose_rotation(_osso["ombro" + l[0]], _graus(Vector3(0, 0, float(l[1]) * (0.8 + 1.3 * resp))))
+	var g: float = _alerta * (1.0 - andar)
+	if g > 0.01:
+		var ginga: float = sin(_tempo * 3.4)
+		for n: Array in [["quadril", Vector3(-3, -18, 1.5 * ginga)], ["tronco", Vector3(-9.0 + 1.5 * ginga, -8, 0)], ["coxaE", Vector3(33.0 + 3.0 * ginga, 0, -9)], ["canelaE", Vector3(-42.0 - 5.0 * ginga, 0, 0)], ["peE", Vector3(10, 0, 5)],
+				["coxaD", Vector3(3.0 + 3.0 * ginga, -14, 13)], ["canelaD", Vector3(-32.0 - 5.0 * ginga, 0, 0)], ["peD", Vector3(26, 0, -6)]]:
+			_mistura(p, n[0], n[1], g)
+		var maos: Array = [["bracoE", Vector3(48.0 + 3.0 * ginga, 0, -24)], ["anteE", Vector3(66, 0, 0)], ["bracoD", Vector3(34.0 - 3.0 * ginga, 0, 22)], ["anteD", Vector3(62, 0, 0)]]
+		if quem == "valete":
+			maos = [["bracoE", Vector3(40, 0, -30)], ["anteE", Vector3(58, 0, 0)], ["bracoD", Vector3(24.0 - 2.0 * ginga, 0, 26)], ["anteD", Vector3(52, 0, 0)]]
+		elif quem == "mago":
+			maos = [["bracoE", Vector3(66, 0, -20)], ["anteE", Vector3(34, 0, 0)], ["maoE", Vector3(44, 0, 0)], ["bracoD", Vector3(38, 0, 30)], ["anteD", Vector3(84, 0, 0)], ["maoD", Vector3(30, 0, 0)]]
+		for n: Array in maos:
+			_mistura(p, n[0], n[1], g)
+	_quieto = _quieto + dt if livre and andar < 0.02 and olhar == null else 0.0
+	if _mania < 0.0 and _quieto > 4.5:
+		_mania = 0.0
+	if _mania >= 0.0:
+		_mania += dt / 2.8
+		if _mania >= 1.0 or _quieto <= 0.0:
+			_mania = -1.0
+			_quieto = minf(_quieto, -randf_range(2.0, 6.0))
+	var u: float = maxf(0.0, _mania)
+	var m: float = smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.78, 1.0, u))
+	if espada != null and quem == "valete": # roda o bastão entre os dedos
+		espada.rotation.y = 0.0
+		espada.rotation.x = -PI * 0.5 + (TAU * 3.0 * smoothstep(0.15, 0.82, u) if m > 0.0 else 0.0)
+	if m > 0.0:
+		var g2: Array = []
+		match quem:
+			"valete":
+				g2 = [["bracoD", Vector3(58, 0, 30)], ["anteD", Vector3(50, 0, 0)], ["maoD", Vector3(-10, 0, 0)], ["cabeca", Vector3(-6, -22, 4)], ["bracoE", Vector3(-10, 0, -26)], ["anteE", Vector3(60, 0, 0)]]
+			"mago": # faz uma runa girar em cima da palma
+				g2 = [["bracoD", Vector3(34, 0, 14)], ["anteD", Vector3(78, 0, 0)], ["maoD", Vector3(-28, 0, 0)], ["cabeca", Vector3(-16, -16, 0)]]
+			"trovao": # estala faíscas entre os dedos
+				g2 = [["bracoD", Vector3(46, -10, 12)], ["anteD", Vector3(92, 0, 0)], ["maoD", Vector3(16, 0, 0)], ["cabeca", Vector3(-12, -18, -5)], ["bracoE", Vector3(-8, 0, -20)], ["anteE", Vector3(40, 0, 0)]]
+			_: # joga o cabelo para trás com a mão
+				var jeito: float = smoothstep(0.3, 0.6, u)
+				g2 = [["bracoD", Vector3(118.0 - 40.0 * jeito, 0, 26.0 + 46.0 * jeito)], ["anteD", Vector3(118.0 - 60.0 * jeito, 0, 0)], ["cabeca", Vector3(-6.0 + 22.0 * sin(jeito * PI), 14.0 - 34.0 * jeito, 8.0 - 12.0 * jeito)], ["tronco", Vector3(2, 6.0 - 12.0 * jeito, 3)]]
+		for n: Array in g2:
+			_mistura(p, n[0], n[1], m)
+	if quem == "mago":
+		if _luz_mao == null:
+			_luz_mao = Multi.circulo(self, 1, 0.01, Multi.JADE, 1.6)
+			_luz_mao.top_level = true
+		_luz_mao.visible = m > 0.02
+		_luz_mao.global_position = mao("D") + Vector3(0, 0.16 + 0.02 * sin(_tempo * 3.0), 0)
+		_luz_mao.global_rotation = Vector3(-0.75, global_rotation.y + PI, 0)
+		_luz_mao.scale = Vector3.ONE * maxf(0.01, 0.42 * m)
+	elif quem == "trovao" and m > 0.6 and randf() < dt * 14.0:
+		var q := Vector3(randf_range(-1, 1), randf_range(-0.3, 1), randf_range(-1, 1)) * 0.17
+		Efeito.raio(get_parent(), mao("D") + q, mao("D") - q * 0.7, 0.14)
+
+
+func mao(l: String) -> Vector3:
+	return (_punho[l] as Node3D).global_position
+
+
+## Cabelo e barra do casaco: pontos que correm atrás do corpo presos por uma mola.
+func _balanca(dt: float, vel: float) -> void:
+	var cab: Transform3D = (j["cabeca"] as Node3D).global_transform
+	var quad: Transform3D = (j["quadril"] as Node3D).global_transform
+	var onde: Array[Vector3] = [cab * Vector3(0, -0.05, 0.08), cab * Vector3(0, -0.24, 0.1), quad.origin + Vector3(0, -0.6, 0)]
+	if _molas.is_empty() or _molas[0].distance_to(onde[0]) > 3.0:
+		_molas = [onde[0], onde[1], onde[2], Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+	var inv: Basis = _esq.global_basis.inverse()
+	var passos: int = clampi(ceili(dt * 90.0), 1, 4)
+	var h: float = minf(dt, 0.05) / passos
+	var ar := Vector3(sin(_tempo * 0.9) + 0.5 * sin(_tempo * 2.3), 0, cos(_tempo * 0.7)) * 1.1 + sopra
+	var d: Array[Vector3] = []
+	for i in 3:
+		var w: float = [13.0, 8.0, 8.5][i]
+		var v: Vector3 = _molas[3 + i]
+		var x: Vector3 = _molas[i]
+		for k in passos:
+			v += ((onde[i] - x) * w * w - v * 2.0 * 0.32 * w + ar * [0.5, 1.0, 0.8][i]) * h
+			x += v * h
+		_molas[i] = x
+		_molas[3 + i] = v
+		var falta: Vector3 = x - onde[i]
+		var lim: float = [0.11, 0.2, 0.34][i]
+		falta *= lim / (lim + falta.length())
+		falta.y = minf(falta.y, 0.03) # não vira para cima do rosto
+		d.append(inv * falta)
+	var para: Transform3D = _esq.global_transform.affine_inverse()
+	var vento: float = clampf(0.25 + vel / 6.0 + sopra.length() * 0.03, 0.0, 1.4)
+	_fio.set_shader_parameter("pivo", para * (cab * CABECA))
+	_fio.set_shader_parameter("cima", (inv * cab.basis.y).normalized())
+	_fio.set_shader_parameter("meio", d[0])
+	_fio.set_shader_parameter("ponta", d[1])
+	_fio.set_shader_parameter("vento", vento)
+	if _traje != null:
+		_traje.set_shader_parameter("barra", d[2])
+		_traje.set_shader_parameter("eixo", para * quad.origin)
+		_traje.set_shader_parameter("vento", vento)
+	sopra = sopra.lerp(Vector3.ZERO, 1.0 - exp(-4.0 * dt))
+
+
 func _detalhes(dt: float, vel: float, vy: float, defende: bool) -> void:
+	_balanca(dt, vel)
 	if _pedra != null:
 		_pedra.rotation.y += dt * 2.2
 		_pedra.position.y = 0.93 + 0.012 * sin(_tempo * 2.6)
@@ -910,7 +1156,9 @@ func _detalhes(dt: float, vel: float, vy: float, defende: bool) -> void:
 ## Clarão quando apanha ou fica protegido.
 func brilho(m: Material) -> void:
 	for mi in _malhas:
-		mi.material_overlay = m
+		if mi.material_override != _fio: # o cabelo se mexe no desenho: clareia por dentro
+			mi.material_overlay = m
+	_fio.set_shader_parameter("clarao", 0.0 if m == null else 0.5)
 
 
 ## Some quando a câmera fica colada (parede atrás), para não ver por dentro da cabeça.

@@ -1,19 +1,20 @@
 shader_type spatial;
-render_mode specular_disabled;
 // Chão: a cor de cada ponto da malha diz quanto há de terra (r), areia (g), rocha (b) e calçada (a). O resto é grama.
 uniform sampler2D grama : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D terra : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D areia : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D rocha : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D calcada : source_color, repeat_enable, filter_linear_mipmap;
-uniform vec3 tom1 = vec3(0.85, 1.25, 0.55);
+uniform vec3 tom1 = vec3(0.55, 0.72, 0.4);
 uniform vec3 tom_rocha = vec3(0.95, 0.85, 1.12);
 uniform vec3 tom_calcada = vec3(1.15, 1.02, 0.95);
-uniform vec3 tom2 = vec3(1.55, 1.65, 0.62);
+uniform vec3 tom2 = vec3(0.95, 0.92, 0.5);
 varying vec3 mundo;
+varying vec3 mundo_n;
 
 void vertex() {
 	mundo = VERTEX;
+	mundo_n = NORMAL;
 }
 
 void fragment() {
@@ -30,6 +31,10 @@ void fragment() {
 	cor = mix(cor, a, smoothstep(0.3, 0.7, COLOR.g));
 	cor = mix(cor, r, smoothstep(0.3, 0.7, COLOR.b - borda));
 	cor = mix(cor, c, smoothstep(0.4, 0.6, COLOR.a));
+	float plano = smoothstep(0.93, 0.99, normalize(mundo_n).y);
+	float poca = smoothstep(0.52, 0.72, texture(grama, p * 0.021 + 0.37).g * 0.6 + texture(terra, p * 0.045).r * 0.75 + max(COLOR.r, COLOR.a) * 0.1) * plano * max(COLOR.r, COLOR.a);
+	cor = mix(vec3(dot(cor, vec3(0.3, 0.6, 0.1))), cor, 0.55) * mix(0.8, 0.32, poca);
 	ALBEDO = cor;
-	ROUGHNESS = 1.0;
+	ROUGHNESS = mix(mix(0.95, 0.72, COLOR.a), 0.3, poca);
+	SPECULAR = mix(0.18, 0.4, poca);
 }

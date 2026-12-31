@@ -32,17 +32,51 @@ static func _particulas(pai: Node, pos: Vector3, n: int, tam: float, mat: Materi
 	return p
 
 
+## Nuvem de terra: manchas macias que abrem e somem.
 static func poeira(pai: Node, pos: Vector3, n: int, forca: float) -> void:
 	if not _guardado.has("po"):
+		var g := GradientTexture2D.new()
+		g.width = 64
+		g.height = 64
+		g.fill = GradientTexture2D.FILL_RADIAL
+		g.fill_from = Vector2(0.5, 0.5)
+		g.fill_to = Vector2(1.0, 0.5)
+		g.gradient = Gradient.new()
+		g.gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		g.gradient.colors = PackedColorArray([Color(1, 1, 1, 0.95), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)])
 		var m := StandardMaterial3D.new()
-		m.roughness = 1.0
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.billboard_keep_scale = true
+		m.vertex_color_use_as_albedo = true
+		m.albedo_texture = g
 		_guardado["po"] = m
-	(_guardado["po"] as StandardMaterial3D).albedo_color = [Color(0.8, 0.7, 0.56), Color(0.93, 0.96, 1.0), Color(0.66, 0.54, 0.42), Color(0.95, 0.78, 0.52), Color(0.85, 0.82, 0.95), Color(0.7, 0.6, 0.9)][Mundo.regiao]
-	var p := _particulas(pai, pos + Vector3(0, 0.1, 0), n, 0.13, _guardado["po"], 0.55)
+		var some := Gradient.new()
+		some.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
+		some.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 1.0), Color(1, 1, 1, 0)])
+		_guardado["po_some"] = some
+		var abre := Curve.new()
+		abre.add_point(Vector2(0, 0.35))
+		abre.add_point(Vector2(1, 1.0))
+		_guardado["po_abre"] = abre
+		_guardado["po_malha"] = QuadMesh.new()
+		(_guardado["po_malha"] as QuadMesh).material = m
+	(_guardado["po"] as StandardMaterial3D).albedo_color = [Color(0.55, 0.46, 0.36), Color(0.74, 0.8, 0.9), Color(0.5, 0.43, 0.34), Color(0.72, 0.58, 0.4), Color(0.55, 0.55, 0.62), Color(0.48, 0.41, 0.58)][Mundo.regiao]
+	var p := _particulas(pai, pos + Vector3(0, 0.15, 0), n, 0.13, _guardado["po"], 0.85)
+	p.mesh = _guardado["po_malha"]
+	p.color_ramp = _guardado["po_some"]
+	p.scale_amount_curve = _guardado["po_abre"]
+	p.scale_amount_min = 0.35 + 0.16 * forca
+	p.scale_amount_max = 0.6 + 0.3 * forca
+	p.angle_min = 0.0
+	p.angle_max = 360.0
 	p.spread = 80.0
-	p.initial_velocity_min = forca
-	p.initial_velocity_max = forca * 2.0
-	p.gravity = Vector3(0, -2.5, 0)
+	p.initial_velocity_min = forca * 0.7
+	p.initial_velocity_max = forca * 1.7
+	p.damping_min = forca * 1.2
+	p.damping_max = forca * 1.8
+	p.gravity = Vector3(0, 0.3, 0)
 
 
 static func faisca(pai: Node, pos: Vector3, cor: Color, n: int) -> void:
@@ -137,7 +171,7 @@ static func arco(pai: Node3D, pos: Vector3, giro: float, tipo: int, cor: Color =
 
 ## Rachadura luminosa que acompanha o relevo.
 static func rachadura(pai: Node3D, pos: Vector3, cor: Color = Boneco.VIOLETA) -> void:
-	for camada: Array in [[0.34, cor, 1.0, 0.55, 0.05], [0.13, Color(0.95, 0.88, 1.0), 1.7, 0.99, 0.08]]:
+	for camada: Array in [[0.3, Color(0.02, 0.018, 0.022), 0.0, 0.8, 0.05], [0.15, cor, 0.9, 0.6, 0.07], [0.055, cor.lerp(Color.WHITE, 0.55), 1.2, 0.95, 0.09]]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var r := RandomNumberGenerator.new()
@@ -167,17 +201,17 @@ static func rachadura(pai: Node3D, pos: Vector3, cor: Color = Boneco.VIOLETA) ->
 	# onda no chão
 	var o := MeshInstance3D.new()
 	var t := TorusMesh.new()
-	t.inner_radius = 0.86
+	t.inner_radius = 0.95
 	t.outer_radius = 1.0
 	t.rings = 32
 	t.ring_segments = 4
 	o.mesh = t
-	var mo: StandardMaterial3D = Mundo.luz(cor, 1.0, 0.8)
+	var mo: StandardMaterial3D = Mundo.luz(cor, 0.8, 0.5)
 	o.material_override = mo
 	pai.add_child(o)
 	o.global_position = pos + Vector3(0, 0.25, 0)
 	o.scale = Vector3(0.4, 0.4, 0.4)
-	o.create_tween().tween_property(o, "scale", Vector3(4.6, 0.8, 4.6), 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	o.create_tween().tween_property(o, "scale", Vector3(4.6, 0.35, 4.6), 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	_some(o, mo, 0.1, 0.3)
 
 
@@ -192,29 +226,56 @@ static func estouro(pai: Node3D, pos: Vector3, raio: float, cor: Color = Color(0
 		e.height = 2.0
 		_guardado["bolha"] = e
 	n.mesh = _guardado["bolha"] as Mesh
-	var m: StandardMaterial3D = Mundo.luz(cor, 0.9, 0.42)
+	if not _guardado.has("choque"): # só a borda acende: onda de choque, não bolha
+		var s := Shader.new()
+		s.code = """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
+uniform vec4 cor : source_color;
+uniform float forca = 1.0;
+varying vec3 v;
+void vertex() { v = VERTEX; }
+void fragment() {
+	float b = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.2);
+	float r = 0.72 + 0.28 * sin(v.x * 23.0 + sin(v.y * 17.0) * 2.0) * sin(v.z * 19.0 + v.y * 11.0);
+	ALBEDO = cor.rgb * (0.9 + b);
+	ALPHA = clamp((b * 0.75 + 0.04) * r, 0.0, 1.0) * forca;
+}"""
+		_guardado["choque"] = s
+	var m := ShaderMaterial.new()
+	m.shader = _guardado["choque"] as Shader
+	m.set_shader_parameter("cor", cor)
+	m.set_shader_parameter("forca", 1.0)
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pai.add_child(n)
 	n.global_position = pos
 	n.scale = Vector3.ONE * 0.3
-	n.create_tween().tween_property(n, "scale", Vector3.ONE * raio, 0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	_some(n, m, 0.05, 0.2)
+	n.create_tween().tween_property(n, "scale", Vector3.ONE * raio, 0.24).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	var t: Tween = n.create_tween()
+	t.tween_interval(0.06)
+	t.tween_property(m, "shader_parameter/forca", 0.0, 0.24)
+	t.tween_callback(n.queue_free)
 
 
 ## Raio torto de um ponto a outro.
-static func raio(pai: Node3D, de: Vector3, ate: Vector3, grosso: float = 1.0) -> void:
-	for camada: Array in [[0.085 * grosso, Color(1.0, 0.66, 0.08), 0.9, 0.6], [0.026 * grosso, Color(1.0, 0.97, 0.75), 1.3, 1.0]]:
+static func raio(pai: Node3D, de: Vector3, ate: Vector3, grosso: float = 1.0, cor: Color = Color(0.35, 0.62, 1.0)) -> void:
+	for camada: Array in [[0.05 * grosso, cor, 0.85, 0.5], [0.017 * grosso, Color(0.88, 0.95, 1.0), 1.3, 1.0]]:
 		var f := Forma.new()
 		var r := RandomNumberGenerator.new()
 		r.seed = int(de.x * 91.0 + ate.z * 37.0)
-		var n: int = 7
+		var n: int = 13
 		var ant: Vector3 = Vector3.ZERO
 		for i in range(1, n + 1):
 			var p: Vector3 = (ate - de) * i / float(n)
 			if i < n:
-				p += Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)) * minf(0.55, de.distance_to(ate) * 0.06)
+				p += Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)) * minf(0.42, de.distance_to(ate) * 0.05)
 			f.osso(ant, p, float(camada[0]), float(camada[0]), Color.WHITE, Forma.BRILHO)
+			if i in [4, 7, 10]: # galhos finos
+				var g: Vector3 = p
+				for k in 3:
+					var q: Vector3 = g + ((ate - de).normalized() * 0.28 + Vector3(r.randf_range(-1, 1), r.randf_range(-0.6, 0.6), r.randf_range(-1, 1)) * 0.34) * minf(1.0, de.distance_to(ate) * 0.3)
+					f.osso(g, q, float(camada[0]) * (0.5 - 0.14 * k), float(camada[0]) * (0.36 - 0.14 * k), Color.WHITE, Forma.BRILHO)
+					g = q
 			ant = p
 		var no := Node3D.new()
 		pai.add_child(no)

@@ -80,7 +80,7 @@ static func _acampamento(m: Mundo) -> void:
 		var h: float = Mundo.altura(p.x, p.y)
 		f.cil(0.15, 0.11, 2.0, Vector3(p.x, h + 0.9, p.y), Mundo.MADEIRA, Vector3(0, 0, 4), Forma.FOSCO, 7)
 		f.bola(0.27, Vector3(p.x, h + 2.0, p.y), OSSO, Vector3(1, 0.85, 1.25))
-		f.cil(0.17, 0.0, 0.6, Vector3(p.x, h + 2.45, p.y), Color(1, 0.6, 0.15), Vector3.ZERO, Forma.BRILHO, 6)
+		Mundo.fogo(m, Vector3(p.x, h + 2.2, p.y), 0.85)
 		m._cilindro(p.x, p.y, 0.22)
 	# esqueleto antigo meio enterrado
 	var c := Vector3(-27, Mundo.altura(-27, -10), -10)
@@ -146,7 +146,7 @@ static func _vulcao(m: Mundo) -> void:
 		f.osso(c + d * 14.6 + Vector3(0, 66, 0), c + d * 27.5 + l * 0.5 + Vector3(0, 47, 0), 1.5, 1.1, Color(1, 0.45, 0.08), Forma.BRILHO)
 		f.osso(c + d * 27.5 + l * 0.5 + Vector3(0, 47, 0), c + d * 40.5 + l + Vector3(0, 28, 0), 1.1, 0.4, Color(1, 0.35, 0.05), Forma.BRILHO)
 	for i in 7: # fumaça
-		f.bola(9.0 + i * 2.6, c + Vector3(-i * 7.0 + 4.0 * sin(i * 2.0), 76 + i * 8.5, -i * 3.0), Color(0.5, 0.38, 0.45).lightened(i * 0.05), Vector3(1.25, 0.8, 1))
+		f.bola(9.0 + i * 2.6, c + Vector3(-i * 7.0 + 4.0 * sin(i * 2.0), 76 + i * 8.5, -i * 3.0), Color(0.13, 0.12, 0.13).lightened(i * 0.03), Vector3(1.25, 0.8, 1))
 	var n: MeshInstance3D = f.no(m, false)
 	n.position = Vector3(2, 0, -240)
 	n.scale = Vector3(0.8, 0.78, 0.8)
@@ -205,7 +205,7 @@ static func _selva(m: Mundo) -> void:
 	var verdes: Array[Color] = [Color(0.25, 0.72, 0.28), Color(0.45, 0.82, 0.2), Color(0.12, 0.6, 0.4), Color(0.95, 0.4, 0.55), Color(0.35, 0.78, 0.25)]
 	var dentro: int = 0
 	for i in 3400:
-		if palmas.size() + longe.size() + troncos.size() >= 200:
+		if palmas.size() + longe.size() + troncos.size() + copas.size() >= 150:
 			break
 		var p := Vector2(rng.randf_range(-72, 72), rng.randf_range(-112, 86))
 		var jogavel: bool = Mundo.LIMITE.grow(3.0).has_point(p)
@@ -215,22 +215,18 @@ static func _selva(m: Mundo) -> void:
 		if jogavel and Mundo.altura(p.x, p.y + 1.5) - Mundo.altura(p.x, p.y - 1.5) > 3.0:
 			continue
 		var h: float = rng.randf_range(5.5, 8.5) if jogavel else rng.randf_range(7.0, 11.0)
-		if i % 3 != 0:
-			(palmas if jogavel else longe).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(h, h, h)), Vector3(p.x, y - 0.15, p.y)))
+		if not jogavel and i % 4 == 0:
+			longe.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * h * 0.13), Vector3(p.x, y - 0.15, p.y)))
 		else:
-			troncos.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(h * 0.075, h, h * 0.075)), Vector3(p.x, y + h * 0.62, p.y)))
+			(troncos if i % 2 == 0 else copas).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * h * 0.16), Vector3(p.x, y - 0.1, p.y)))
 			var cor: Color = verdes[rng.randi() % verdes.size()]
-			for k in 4:
-				var o := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.2, 0.5), rng.randf_range(-1, 1)) * h * 0.32
-				copas.append(Mundo._solta(Vector3(p.x, y + h * 1.12, p.y) + o, h * rng.randf_range(0.36, 0.5), rng))
-				cores.append(cor.darkened(rng.randf() * 0.2))
 		if jogavel:
 			dentro += 1
 			m._cilindro(p.x, p.y, h * 0.07)
 	m._copias(_palmeira(), null, palmas, [], 0.0, true)
-	m._copias(_palmeira(0), null, longe, [], 0.0, false)
-	m._copias(Mundo._tronco(), Mundo._casca(), troncos, [], 0.0, true)
-	m._copias(Mundo._copa(), Mundo._folha("galho", 0.03, 2.1), copas, cores, 0.0, true)
+	m._copias(Mundo.velha(true), null, longe, [], 0.0, false)
+	m._copias(Mundo.velha(false), null, troncos, [], 0.0, true)
+	m._copias(Mundo.velha(true), null, copas, [], 0.0, true)
 	# capim alto, samambaias e flores enormes, em blocos
 	var mat: ShaderMaterial = Mundo._folha("capim", 0.16, 1.9)
 	var sam: ArrayMesh = _samambaia()
@@ -250,7 +246,7 @@ static func _selva(m: Mundo) -> void:
 					tufos.append(Mundo._solta(Vector3(p.x, y - 0.06, p.y), rng.randf_range(0.6, 1.3), rng))
 					ct.append(Color(0.3, 0.62, 0.14).lerp(Color(0.62, 0.8, 0.2), rng.randf()))
 			m._copias(Mundo._tufo(), mat, tufos, ct, 46.0, false)
-			m._copias(sam, null, sams, [], 60.0, true)
+			pass
 	var f: Forma = m._forma()
 	for i in 74:
 		var p := Vector2(rng.randf_range(-42, 42), rng.randf_range(-82, 56))
@@ -258,7 +254,7 @@ static func _selva(m: Mundo) -> void:
 			continue
 		var t: float = rng.randf_range(0.5, 1.4)
 		var c: Vector3 = Mundo.no_chao(p.x, p.y)
-		if i % 2 == 0: # cogumelos gigantes
+		if i < 0:
 			var cor: Color = [Color(0.95, 0.3, 0.3), Color(0.98, 0.6, 0.15), Color(0.6, 0.35, 0.9)][i % 3]
 			f.cil(0.2 * t, 0.14 * t, 1.1 * t, c + Vector3(0, 0.5 * t, 0), Color(0.95, 0.9, 0.78), Vector3(0, 0, 5), Forma.FOSCO, 8)
 			f.bola(0.62 * t, c + Vector3(-0.05, 1.05 * t, 0), cor, Vector3(1, 0.55, 1))

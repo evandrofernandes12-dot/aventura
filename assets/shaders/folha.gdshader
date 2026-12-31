@@ -4,6 +4,8 @@ render_mode specular_disabled, cull_back;
 uniform sampler2D foto : source_color, filter_linear_mipmap;
 uniform float vento = 0.12;
 uniform float forca = 1.7;
+uniform vec3 clima = vec3(0.5, 0.46, 0.4);
+uniform float neve = 0.0; // galhos carregados de neve
 uniform float amassa = 0.0; // só o capim: deita para fora de quem passa
 global uniform vec3 quem_passa;
 
@@ -25,7 +27,9 @@ void vertex() {
 
 void fragment() {
 	vec4 t = texture(foto, UV);
-	ALBEDO = COLOR.rgb * (0.12 + dot(t.rgb, vec3(0.3, 0.6, 0.1)) * forca);
+	vec3 cc = mix(vec3(dot(COLOR.rgb, vec3(0.3, 0.6, 0.1))), COLOR.rgb, 0.5);
+	ALBEDO = cc * clima * (0.12 + dot(t.rgb, vec3(0.3, 0.6, 0.1)) * forca);
+	ALBEDO = mix(ALBEDO, vec3(0.62, 0.68, 0.76), neve * smoothstep(0.62, 0.25, UV.y + 0.35 * t.g));
 	ALPHA = t.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.4;
 	ROUGHNESS = 1.0;

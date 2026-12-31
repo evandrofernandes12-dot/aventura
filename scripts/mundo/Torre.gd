@@ -11,9 +11,9 @@ const ILHAS: Array[Vector4] = [Vector4(0, 44, 14, 1), Vector4(0, 10, 13, 1), Vec
 const VAZIO: float = -40.0
 const PE := Vector3(0, 1.0, -2.4) # começo da escadaria
 const TOPO := Vector3(0, 10.04, -37.8)
-const PEDRA := Color(0.36, 0.3, 0.55)
-const OURO := Color(0.95, 0.72, 0.3)
-const LUZ: Array[Color] = [Color(0.4, 0.88, 1.0), Color(0.55, 1.0, 0.35), Color(1.0, 0.75, 0.25), Color(1.0, 0.35, 0.7)] # uma cor por época
+const PEDRA := Color(0.2, 0.18, 0.23)
+const OURO := Color(0.36, 0.29, 0.24)
+const LUZ: Array[Color] = [Color(0.35, 0.62, 0.85), Color(0.4, 0.66, 0.26), Color(0.9, 0.55, 0.18), Color(0.85, 0.16, 0.14)] # uma cor por época
 
 static var escada: bool = false
 
@@ -90,9 +90,9 @@ static func _ilhas(m: Mundo) -> void:
 	p.size = Vector2(800, 800)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://assets/shaders/nuvens.gdshader") as Shader
-	mat.set_shader_parameter("clara", Color(0.72, 0.3, 0.72) if not Mundo.salvo else Color(1.0, 0.8, 0.8))
-	mat.set_shader_parameter("escura", Color(0.12, 0.07, 0.3) if not Mundo.salvo else Color(0.5, 0.5, 0.85))
-	mat.set_shader_parameter("longe", Color(0.92, 0.36, 0.5) if not Mundo.salvo else Color(1.0, 0.8, 0.62))
+	mat.set_shader_parameter("clara", Color(0.22, 0.07, 0.09) if not Mundo.salvo else Color(1.0, 0.8, 0.8))
+	mat.set_shader_parameter("escura", Color(0.03, 0.015, 0.03) if not Mundo.salvo else Color(0.5, 0.5, 0.85))
+	mat.set_shader_parameter("longe", Color(0.3, 0.075, 0.085) if not Mundo.salvo else Color(1.0, 0.8, 0.62))
 	var n := MeshInstance3D.new()
 	n.mesh = p
 	n.material_override = mat
@@ -105,13 +105,13 @@ static func _ilhas(m: Mundo) -> void:
 ## Chão de cada ilha com a textura da sua época; o miolo é calçado.
 static func _piso(m: Mundo, q: Vector4, i: int) -> void:
 	var dados: Array = [
-		["grama", Vector3(0.6, 0.75, 0.95), Vector3(0.9, 0.95, 1.2), Vector3(0.95, 0.8, 1.45)],
-		["grama", Vector3(0.6, 0.75, 0.95), Vector3(0.9, 0.95, 1.2), Vector3(0.95, 0.8, 1.45)],
-		["neve", Vector3(0.78, 0.9, 1.12), Vector3(1.0, 1.02, 1.08), Vector3(0.95, 1.1, 1.5)],
-		["grama", Vector3(0.7, 1.35, 0.5), Vector3(1.12, 1.5, 0.6), Vector3(1.05, 0.95, 0.75)],
-		["areia", Vector3(0.86, 0.66, 0.42), Vector3(1.0, 0.8, 0.5), Vector3(1.6, 1.15, 0.75)],
-		["grama", Vector3(0.25, 1.25, 1.5), Vector3(0.75, 1.55, 1.9), Vector3(1.75, 1.65, 2.1)],
-		["grama", Vector3.ONE, Vector3.ONE, Vector3(0.72, 0.58, 1.15)]][i]
+		["grama", Vector3(0.38, 0.36, 0.36), Vector3(0.5, 0.46, 0.44), Vector3(0.62, 0.56, 0.62)],
+		["grama", Vector3(0.38, 0.36, 0.36), Vector3(0.5, 0.46, 0.44), Vector3(0.62, 0.56, 0.62)],
+		["neve", Vector3(0.6, 0.68, 0.82), Vector3(0.78, 0.82, 0.9), Vector3(0.6, 0.68, 0.8)],
+		["grama", Vector3(0.45, 0.58, 0.36), Vector3(0.66, 0.68, 0.42), Vector3(0.62, 0.6, 0.55)],
+		["areia", Vector3(0.52, 0.44, 0.36), Vector3(0.66, 0.56, 0.45), Vector3(0.75, 0.62, 0.52)],
+		["grama", Vector3(0.42, 0.5, 0.5), Vector3(0.62, 0.62, 0.6), Vector3(0.62, 0.68, 0.8)],
+		["grama", Vector3(0.4, 0.38, 0.4), Vector3(0.5, 0.46, 0.46), Vector3(0.52, 0.46, 0.54)]][i]
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://assets/shaders/chao.gdshader") as Shader
 	for t: Array in [["grama", dados[0]], ["terra", "terra"], ["areia", "areia"], ["rocha", "pedra"], ["calcada", "paralelepipedo"]]:
@@ -155,23 +155,15 @@ static func _mostrador(f: Forma, c: Vector3, r: float, cor: Color, grupo: int = 
 		f.caixa(Vector3(0.36 if i % 3 == 0 else 0.2, 0.07, r * (0.2 if i % 3 == 0 else 0.11)), c + Vector3(sin(a), 0, cos(a)) * r * 0.84 + Vector3(0, 0.03, 0), cor, Vector3(0, rad_to_deg(a), 0), 0.0, grupo)
 
 
-static func _arvores(m: Mundo, pontos: Array, cor: Color) -> void:
+static func _arvores(m: Mundo, pontos: Array, _cor: Color) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = pontos.size() * 7
 	var troncos: Array[Transform3D] = []
-	var copas: Array[Transform3D] = []
-	var cores: Array[Color] = []
 	for p: Vector2 in pontos:
-		var h: float = rng.randf_range(2.4, 3.2)
-		var y: float = Mundo.altura(p.x, p.y)
-		troncos.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(h * 0.13, h * 0.9, h * 0.13)), Vector3(p.x, y + h * 0.6, p.y)))
-		for k in 4:
-			var o := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.2, 0.7), rng.randf_range(-1, 1)) * h * 0.3
-			copas.append(Mundo._solta(Vector3(p.x, y + h * 1.25, p.y) + o, h * rng.randf_range(0.38, 0.5), rng))
-			cores.append(cor.darkened(rng.randf() * 0.2))
-		m._cilindro(p.x, p.y, h * 0.14)
-	m._copias(Mundo._tronco(), Mundo._casca(), troncos, [], 0.0, true)
-	m._copias(Mundo._copa(), Mundo._folha("galho", 0.03, 2.1), copas, cores, 0.0, true)
+		var h: float = rng.randf_range(0.5, 0.68)
+		troncos.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * h), Vector3(p.x, Mundo.altura(p.x, p.y) - 0.1, p.y)))
+		m._cilindro(p.x, p.y, h * 0.66)
+	m._copias(Mundo.velha(false), null, troncos, [], 0.0, true)
 
 
 static func _capim(m: Mundo, q: Vector4, dentro: float, c1: Color, c2: Color, semente: int) -> void:
@@ -209,7 +201,7 @@ static func _patio(m: Mundo) -> void:
 		m._poste(p.x, p.y)
 	_arvores(m, [Vector2(-10.6, 46), Vector2(10.6, 43), Vector2(-10.4, 40.5), Vector2(10.0, 48.6)], Color(0.86, 0.42, 1.0))
 	_arvores(m, [Vector2(-10.9, 9), Vector2(10.9, 9.6)], Color(0.5, 0.5, 1.0))
-	_capim(m, ILHAS[0], 9.8, Color(0.35, 0.3, 0.75), Color(0.75, 0.4, 0.9), 5)
+	_capim(m, ILHAS[0], 9.8, Color(0.22, 0.19, 0.18), Color(0.3, 0.22, 0.2), 5)
 
 
 static func _epocas(m: Mundo) -> void:
@@ -228,8 +220,8 @@ static func _epocas(m: Mundo) -> void:
 					if k % 2 == 0:
 						f.cil(0.2, 0.15, 1.0, p + Vector3(0, 0.5, 0), Mundo.MADEIRA)
 						for n in 3:
-							f.cil(1.25 - n * 0.32, 0.1, 1.5, p + Vector3(0, 1.4 + n * 0.9, 0), Color(0.12, 0.42, 0.4), Vector3(0, n * 40, 0), Forma.FOSCO, 9)
-							f.cil(0.85 - n * 0.24, 0.06, 0.75, p + Vector3(0, 1.85 + n * 0.9, 0), Color(0.93, 0.97, 1.0), Vector3(0, n * 40, 0), Forma.FOSCO, 9)
+							f.cil(1.25 - n * 0.32, 0.1, 1.5, p + Vector3(0, 1.4 + n * 0.9, 0), Color(0.08, 0.14, 0.13), Vector3(0, n * 40, 0), Forma.FOSCO, 9)
+							f.cil(0.85 - n * 0.24, 0.06, 0.75, p + Vector3(0, 1.85 + n * 0.9, 0), Color(0.7, 0.76, 0.84), Vector3(0, n * 40, 0), Forma.FOSCO, 9)
 					else:
 						for n in 3:
 							f.cil(0.34 - n * 0.07, 0.0, alto * (0.9 - n * 0.2), p + Vector3((n - 1) * 0.42, alto * 0.38, 0), Neve.GELO, Vector3(0, 0, (n - 1) * -16), Forma.METAL, 6)
@@ -258,8 +250,8 @@ static func _epocas(m: Mundo) -> void:
 					f.bola(0.42, p + Vector3(0, alto + 0.8, 0), [Futuro.ROSA, Futuro.CIANO][k % 2], Vector3(1, 0.8, 1), Vector3.ZERO, Forma.BRILHO)
 			m._cilindro(p.x, p.z, 0.5)
 	f.no(m)
-	_capim(m, ILHAS[3], 4.6, Color(0.3, 0.66, 0.12), Color(0.66, 0.85, 0.25), 6)
-	_capim(m, ILHAS[5], 4.6, Color(0.1, 0.66, 0.6), Color(0.45, 0.6, 0.95), 7)
+	_capim(m, ILHAS[3], 4.6, Color(0.2, 0.3, 0.12), Color(0.34, 0.36, 0.18), 6)
+	_capim(m, ILHAS[5], 4.6, Color(0.2, 0.3, 0.27), Color(0.3, 0.32, 0.3), 7)
 
 
 static func _arena(m: Mundo) -> void:

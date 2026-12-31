@@ -141,26 +141,45 @@ func _herois(j: Jogo, s: Sombra) -> void:
 				if n[0] == 3:
 					ok("paus deixa preso", s.estado == "tonta" and outra.estado == "tonta", [s.estado, outra.estado])
 			h.vida = h.vida_max()
+		if h.poder != null:
+			h.poder._fim()
 		s.set_physics_process(false)
 		outra.set_physics_process(false)
+		h.olha(Vector3.FORWARD)
+		s.global_position = h.global_position + Vector3(0, 0, -5.0)
+		outra.global_position = h.global_position + Vector3(0, 0, -30.0)
+		v = s.vida
+		var saida: Vector3 = h.global_position
+		await _toca("golpe", 4)
+		ok(c + " segundo golpe sai e recarrega", h.acao == "golpe" and not h.tem_golpe(), [h.acao, h.recarga2])
+		await quadros(150)
+		ok(c + " segundo golpe machuca forte", v - s.vida >= 3 and v - s.vida <= 8, v - s.vida)
+		ok(c + " segundo golpe acaba direito", h.acao == "" and h.boneco.visible and h.global_position.distance_to(saida) < 12.0 and absf(s.global_position.y - Mundo.altura(s.global_position.x, s.global_position.z)) < 1.2, [h.acao, h.global_position.distance_to(saida), s.global_position.y])
+		h.global_position = saida
+		await quadros(5)
+		s.set_physics_process(false)
 		h.olha(Vector3.FORWARD)
 		s.global_position = frente
 		outra.global_position = frente + Vector3(4, 0, -2)
 		Heroi.carga = 0.5
 		await _toca("especial", 5)
 		ok(c + " especial só com a barra cheia", h.acao == "")
+		h.vida = h.vida_max()
 		Heroi.carga = 1.0
 		v = s.vida
 		var x: int = outra.vida
 		await _toca("especial", 20)
 		ok(c + " solta o especial", h.acao == "especial" and Heroi.carga == 0.0, [h.acao, Heroi.carga])
 		ok(c + " fica protegido no especial", h.recebe(4, h.global_position + h.frente()) == "" and h.vida == h.vida_max())
+		h._protegido = 4.5 # quem escapa do especial revida; aqui só interessa o golpe
 		await quadros(230)
 		ok(c + " especial pega todos em volta", v - s.vida == 6 and x - outra.vida == 6, [v - s.vida, x - outra.vida])
 		ok(c + " especial termina limpo", h.acao == "" and h.poder == null and not j.camera.solta and h.boneco.position.y == 0.0 and is_equal_approx(j.mundo._sol.light_energy, j.mundo._claro[0]), [h.acao, j.camera.solta, h.boneco.position.y])
 		# contra chefe: não prende, e o dano passa pela couraça
 		s.nome_chefe = "TESTE"
 		Heroi.carga = 1.0
+		h._protegido = 5.0
+		s.set_physics_process(false)
 		var onde: Vector3 = s.global_position
 		await _toca("especial", 60)
 		ok(c + " especial não prende chefe", not (is_instance_valid(h.poder) and h.poder._presos.has(s)) and s.global_position.distance_to(onde) < 0.05)
@@ -224,8 +243,8 @@ func _pets(j: Jogo) -> void:
 		ok(p.nome() + " reaparece quando fica longe", p.visible and p.global_position.distance_to(h.global_position) < 4.0, snappedf(p.global_position.distance_to(h.global_position), 0.01))
 		var s := Sombra.new()
 		s.jogo = j
-		s.vida = 50
 		j.add_child(s)
+		s.vida = 50
 		s.global_position = h.global_position + Vector3(0.5, 0, -5)
 		s.set_physics_process(false)
 		j.sombras.append(s)

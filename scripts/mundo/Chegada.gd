@@ -176,13 +176,10 @@ static func _beira(m: Mundo, f: Forma) -> void:
 		var h: float = rng.randf_range(4.0, 7.0)
 		match Mundo.regiao:
 			1:
-				pinheiros.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * h), Vector3(x, y - 0.4, z)))
+				pinheiros.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * h * 0.115), Vector3(x, y - 0.4, z)))
 			2:
 				if i % 3 != 2:
-					troncos.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(h * 0.07, h, h * 0.07)), Vector3(x, y + h * 0.55, z)))
-					for k in 3:
-						copas.append(Mundo._solta(Vector3(x, y + h * 1.05, z) + Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.2, 0.6), rng.randf_range(-1, 1)) * h * 0.28, h * rng.randf_range(0.36, 0.5), rng))
-						cores.append([Color(0.3, 0.75, 0.25), Color(0.5, 0.85, 0.2), Color(0.2, 0.6, 0.35)][rng.randi() % 3])
+					(troncos if i % 4 < 2 else copas).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * h * 0.17), Vector3(x, y - 0.1, z)))
 			3:
 				if i % 3 == 0: # cacto
 					var v := Color(0.3, 0.6, 0.32)
@@ -212,11 +209,11 @@ static func _beira(m: Mundo, f: Forma) -> void:
 			var x: float = eixo(z) + d
 			tufos.append(Mundo._solta(Vector3(x, Mundo.altura(x, z) - 0.06, z), rng.randf_range(0.5, 1.0), rng))
 			ct.append(Color(0.3, 0.6, 0.14).lerp(Color(0.6, 0.8, 0.2), rng.randf()))
-		m._copias(Mundo._tronco(), Mundo._casca(), troncos, [], 0.0, true)
-		m._copias(Mundo._copa(), Mundo._folha("galho", 0.03, 2.1), copas, cores, 0.0, true)
+		m._copias(Mundo.velha(false), null, troncos, [], 0.0, true)
+		m._copias(Mundo.velha(true), null, copas, [], 0.0, true)
 		m._copias(Mundo._tufo(), Mundo._folha("capim", 0.16, 1.9), tufos, ct, 0.0, false)
 	elif Mundo.regiao == 1:
-		m._copias(Neve._pinheiro(), null, pinheiros, [], 0.0, true)
+		m._copias(Mundo.velha(true, "pinheiro"), null, pinheiros, [], 0.0, true)
 	# tochas marcam o caminho
 	var z: float = 138.0
 	while z > 66.0:
@@ -226,6 +223,6 @@ static func _beira(m: Mundo, f: Forma) -> void:
 				var h: float = Mundo.altura(x, z)
 				f.cil(0.1, 0.13, 1.7, Vector3(x, h + 0.8, z), Mundo.MADEIRA, Vector3.ZERO, Forma.FOSCO, 7)
 				f.cil(0.13, 0.22, 0.26, Vector3(x, h + 1.7, z), Color(0.25, 0.25, 0.32), Vector3.ZERO, Forma.FOSCO, 7)
-				f.cil(0.16, 0.0, 0.55, Vector3(x, h + 2.05, z), Color(1, 0.6, 0.15), Vector3.ZERO, Forma.BRILHO, 6)
+				Mundo.fogo(m, Vector3(x, h + 1.85, z), 0.8)
 				m._cilindro(x, z, 0.2)
 		z -= 12.0

@@ -265,6 +265,7 @@ func _jogando() -> void:
 		draw_arc(o, 36, 0, TAU, 40, Color(1, 1, 1, 0.8), 3.0, true)
 		escreve(self, o, "FORJA", 16, Color.WHITE, 0.5)
 	if not jogo.toque.ativo and jogo.heroi.montaria == null: # no toque, quem mostra são os botões
+		_golpe("golpe", Vector2(size.x - 294, size.y - 86), 42.0, "Q", 18)
 		_golpe("poder", Vector2(size.x - 196, size.y - 92), 46.0, "L", 20)
 		_golpe("especial", Vector2(size.x - 86, size.y - 104), 56.0, "R", 24)
 	_barras()
@@ -274,20 +275,22 @@ func _jogando() -> void:
 	if jogo.perto_de != null and not jogo.toque.ativo:
 		escreve(self, Vector2(size.x * 0.5, size.y - 90), ({"MONTAR": "E  ·  Montar em ", "GIRAR": "E  ·  Girar o ", "ABRIR": "E  ·  Abrir o "}.get(jogo.perto_de.get_meta("acao", ""), "E  ·  Falar com ") as String) + (jogo.perto_de.get_meta("nome") as String), 32, OURO, 0.5, 10)
 	if not jogo.toque.ativo and jogo.tempo_jogo < 40.0:
-		escreve(self, Vector2(size.x * 0.5, size.y - 34), "WASD andar · Espaço pular · " + str(Classe.DADOS[jogo.heroi.quem]["tecla"]) + " · Shift rolar · E falar · F forja · Botão direito: câmera", 20, Color(1, 1, 1, 0.8), 0.5, 6)
+		var dica: String = "WASD andar · Espaço pular · " + str(Classe.DADOS[jogo.heroi.quem]["tecla"]) + " · Shift rolar · E falar · F forja · Botão direito: câmera"
+		var tam: int = mini(20, int(20.0 * (size.x - 40.0) / fonte().get_string_size(dica, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x))
+		escreve(self, Vector2(size.x * 0.5, size.y - 22), dica, tam, Color(1, 1, 1, 0.8), 0.5, 6)
 
 
 func _golpe(qual: String, p: Vector2, r: float, tecla: String, tam: int) -> void:
-	var cor: Color = Color(0.52, 0.3, 0.86) if qual == "poder" else Classe.cor(jogo.heroi.quem)
+	var cor: Color = Color(0.52, 0.3, 0.86) if qual == "poder" else Color(0.62, 0.2, 0.24) if qual == "golpe" else Classe.cor(jogo.heroi.quem)
 	draw_circle(p, r, Color(TINTA, 0.75))
-	draw_circle(p, r, Color(cor, 0.8 if (jogo.heroi.tem_poder() if qual == "poder" else jogo.heroi.tem_especial()) else 0.25))
+	draw_circle(p, r, Color(cor, 0.8 if (jogo.heroi.tem_poder() if qual == "poder" else jogo.heroi.tem_golpe() if qual == "golpe" else jogo.heroi.tem_especial()) else 0.25))
 	enche(self, p, r, jogo.heroi, qual)
 	escreve(self, p, tecla, tam + 8, Color.WHITE, 0.5)
 
 
 ## Anel que vai fechando: tempo do poder ou carga do especial.
 static func enche(c: Control, p: Vector2, r: float, h: Heroi, qual: String) -> void:
-	var k: float = Heroi.carga if qual == "especial" else 1.0 - h.recarga / float(Classe.DADOS[h.quem]["recarga"])
+	var k: float = Heroi.carga if qual == "especial" else 1.0 - h.recarga2 / float(Classe.DADOS[h.quem]["recarga2"]) if qual == "golpe" else 1.0 - h.recarga / float(Classe.DADOS[h.quem]["recarga"])
 	c.draw_arc(p, r - 3, 0, TAU, 48, Color(1, 1, 1, 0.3), 5.0, true)
 	if k > 0.01:
 		c.draw_arc(p, r - 3, -PI / 2, -PI / 2 + TAU * clampf(k, 0.0, 1.0), 48, OURO if qual == "especial" else Color.WHITE, 6.0 if qual == "especial" else 4.0, true)
@@ -301,7 +304,7 @@ static func enche(c: Control, p: Vector2, r: float, h: Heroi, qual: String) -> v
 ## Naipe desenhado: 0 ouros, 1 copas, 2 espadas, 3 paus.
 static func naipe(c: Control, p: Vector2, r: float, qual: int) -> void:
 	c.draw_circle(p, r * 1.5, TINTA)
-	var cor: Color = Color(1.0, 0.35, 0.65) if qual < 2 else Color(0.35, 0.95, 1.0)
+	var cor: Color = Color(0.95, 0.2, 0.28) if qual < 2 else Color(0.4, 0.85, 1.0)
 	match qual:
 		0:
 			c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r * 0.75, 0), p + Vector2(0, r), p + Vector2(-r * 0.75, 0)]), cor)
@@ -319,6 +322,14 @@ static func naipe(c: Control, p: Vector2, r: float, qual: int) -> void:
 
 
 func _barras() -> void: # vida das Sombras que estão brigando
+	var h: Heroi = jogo.heroi
+	if h._guarda > 0.1 or h._sem_escudo > 0.0: # quanto o escudo ainda aguenta
+		var c3: Vector3 = h.global_position + Vector3(0, 2.2, 0)
+		if not jogo.camera.is_position_behind(c3):
+			var c: Vector2 = jogo.camera.unproject_position(c3)
+			var k: float = 0.0 if h._sem_escudo > 0.0 else 1.0 - h._guarda / Nivel.guarda()
+			draw_rect(Rect2(c - Vector2(39, 6), Vector2(78, 12)), TINTA)
+			draw_rect(Rect2(c - Vector2(36, 3), Vector2(72 * k, 6)), Color(0.5, 0.85, 1.0) if k > 0.4 else Color(1.0, 0.5, 0.2))
 	for s in jogo.sombras:
 		if not is_instance_valid(s) or not s.alerta() or s.nome_chefe != "":
 			continue

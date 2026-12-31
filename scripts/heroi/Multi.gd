@@ -2,9 +2,9 @@ class_name Multi
 extends RefCounted
 ## Os heróis multiversais: armas, enfeites e efeitos de cada um.
 
-const CIANO := Color(0.1, 0.95, 1.0)
-const ROSA := Color(1.0, 0.16, 0.62)
-const RAIO := Color(1.0, 0.9, 0.35)
+const CIANO := Color(0.12, 0.72, 0.95)
+const ROSA := Color(0.95, 0.09, 0.2) # vermelho dos naipes de copas e ouros
+const RAIO := Color(0.55, 0.78, 1.0) # raio azulado, frio
 
 
 static func equipa(b: Boneco) -> void:
@@ -64,7 +64,7 @@ static func raio(f: Forma, a: Vector3, b: Vector3, grosso: float, semente: int, 
 		if i < n - 1:
 			q += Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)) * tam * 0.085
 		var g: float = grosso * (1.0 - 0.6 * u)
-		f.osso(p, q, g * 1.2, g, Color(1, 0.97, 0.7), Forma.BRILHO)
+		f.osso(p, q, g * 1.2, g, Color(0.78, 0.92, 1.0), Forma.BRILHO)
 		if galhos > 0 and i in [2, 4]:
 			raio(f, q, q + (b - a).normalized().rotated(Vector3(0.3, 0.2, 1).normalized(), 0.9 if i == 2 else -0.8) * tam * 0.3, g * 0.6, semente + i, cor, 0)
 		p = q
@@ -117,28 +117,23 @@ static func _valete(b: Boneco) -> void:
 	f.cil(0.021, 0.021, 0.34, Vector3.ZERO, metal, Vector3.ZERO, Forma.METAL)
 	for s: float in [-1.0, 1.0]:
 		var cor: Color = CIANO if s > 0 else ROSA
-		f.cil(0.026, 0.026, 0.05, Vector3(0, s * 0.19, 0), Color(0.75, 0.78, 0.9), Vector3.ZERO, Forma.METAL)
-		f.cil(0.019, 0.019, 0.56, Vector3(0, s * 0.49, 0), cor, Vector3.ZERO, Forma.NEON)
+		var aco := Color(0.36, 0.38, 0.42)
+		f.cil(0.029, 0.024, 0.06, Vector3(0, s * 0.19, 0), aco, Vector3.ZERO, Forma.METAL)
+		f.cil(0.011, 0.011, 0.56, Vector3(0, s * 0.49, 0), cor, Vector3.ZERO, Forma.NEON) # a luz fica presa entre três hastes de aço
 		for k in 3:
-			f.anel(0.018, 0.031, Vector3(0, s * (0.32 + 0.16 * k), 0), metal, Vector3.ZERO, Forma.METAL)
-		f.cil(0.028, 0.028, 0.07, Vector3(0, s * 0.8, 0), Color(0.75, 0.78, 0.9), Vector3.ZERO, Forma.METAL)
-		f.bola(0.026, Vector3(0, s * 0.85, 0), cor, Vector3.ONE, Vector3.ZERO, Forma.NEON)
-		halo(b.espada, Vector3(0, s * 0.5, 0), 0.8, cor, 0.4)
+			var q := Vector3(cos(TAU * k / 3.0), 0, sin(TAU * k / 3.0)) * 0.02
+			f.osso(Vector3(0, s * 0.2, 0) + q, Vector3(0, s * 0.8, 0) + q, 0.0065, 0.0065, metal, Forma.METAL)
+			f.anel(0.013, 0.03, Vector3(0, s * (0.34 + 0.15 * k), 0), aco, Vector3.ZERO, Forma.METAL)
+		f.cil(0.031, 0.026, 0.09, Vector3(0, s * 0.81, 0), aco, Vector3(0, 0, 0 if s > 0 else 180), Forma.METAL)
+		f.cil(0.026, 0.004, 0.08, Vector3(0, s * 0.89, 0), aco, Vector3(0, 0, 0 if s > 0 else 180), Forma.METAL, 6)
+		halo(b.espada, Vector3(0, s * 0.5, 0), 0.6, cor, 0.2)
 	f.no(b.espada)
 
 
 # ---------------------------------------------------------------- Trovão
 
 static func _trovao(b: Boneco) -> void:
-	var r := RandomNumberGenerator.new()
-	r.seed = 4
-	for sx: float in [-1.0, 1.0]: # cachecol de duas pontas
-		b._pano(Vector3(sx * 0.07, 0.43, 0.13), 0.1, 0.19, 0.95, Color(1.0, 0.78, 0.1))
-	var f := Forma.new() # gola de nuvem
-	for i in 13:
-		var a: float = lerpf(-2.3, 2.3, i / 12.0)
-		f.bola(r.randf_range(0.05, 0.068), Vector3(sin(a) * 0.17, 0.44 - 0.02 * absf(a), 0.02 + cos(a) * 0.115), Color(0.93, 0.96, 1.0).lerp(Color(0.62, 0.7, 0.95), 0.4 * (i % 2)))
-	f.no(b._costas)
+	pass
 
 
 ## Funil de vento com a ponta no chão.
@@ -170,10 +165,7 @@ static func tornado(pai: Node3D, tam: float = 1.0) -> Node3D:
 # ---------------------------------------------------------------- Flamejante
 
 static func _flamejante(b: Boneco) -> void:
-	for i in 7: # as pontas do cabelo pegam fogo, atrás da cabeça
-		var a: float = lerpf(-1.3, 1.3, i / 6.0)
-		chama(b._topo, Vector3(sin(a) * 0.3, -0.3 + 0.32 * cos(a), 0.2 + 0.1 * cos(a)), 0.42, 0.5 + 0.2 * cos(a), i * 1.7, Vector3(50, 0, -sin(a) * 40))
-	halo(b._topo, Vector3(0, 0.35, 0.25), 1.7, Color(1.0, 0.4, 0.08), 0.25)
+	halo(b._topo, Vector3(0, -0.35, 0.3), 1.1, Color(1.0, 0.34, 0.06), 0.14)
 
 
 ## Pena de fogo: três camadas, do vermelho ao miolo claro.
@@ -280,8 +272,4 @@ static func pedra_runica(pai: Node3D, qual: int, pos: Vector3, rot: Vector3, tam
 
 
 static func _mago(b: Boneco) -> void:
-	for l: String in ["E", "D"]:
-		var g := Forma.new() # anel de luz no pulso
-		g.anel(0.062, 0.072, Vector3(0, -0.2, 0), JADE.lerp(Color.WHITE, 0.2), Vector3(8, 0, 6), Forma.NEON)
-		g.anel(0.07, 0.077, Vector3(0, -0.17, 0), AMBAR, Vector3(-10, 0, -8), Forma.NEON)
-		g.no(b.j["ante" + l], false)
+	pass

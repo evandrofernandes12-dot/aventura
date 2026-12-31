@@ -10,16 +10,18 @@ var preso: bool = false # acorrentado até a muralha cair
 var correntes: Correntes
 var _boca := Node3D.new()
 var _rabo: Array[Node3D] = []
-var _coleira: MeshInstance3D
 var _reto := Vector3.FORWARD
 var _ultimo: String = ""
+var _rajada: Dictionary = {}
+var _aneis: int = 0
+var _mira_som := Vector3.FORWARD
 
 
 func _ready() -> void:
 	tamanho = 2.6
-	vida = 26
+	vida = Nivel.chefe(26)
 	vida_max = vida
-	nome_chefe = "REI DENTADA"
+	nome_chefe = "O DEVORADOR"
 	casa = global_position
 	estado = "morre" if manso else "preso" if preso else "espera"
 	t = 9.0 if manso else 0.0
@@ -35,12 +37,6 @@ func _ready() -> void:
 		f.bola(0.34, Vector3(0, y - 0.14, z), PELE.darkened(0.45), Vector3(2.2, 0.5, 0.42))
 		f.cil(0.16, 0.0, 0.5, Vector3(0, y + 0.18, z), Color(0.98, 0.72, 0.25), Vector3(14, 0, 0), Forma.FOSCO, 6)
 	f.no(_corpo)
-	f = Forma.new() # coleira com o relógio sem ponteiros da Rainha
-	f.anel(0.55, 0.8, Vector3(0, 3.72, -1.45), Boneco.VIOLETA, Vector3(42, 0, 0), Forma.BRILHO)
-	f.cil(0.42, 0.42, 0.14, Vector3(0, 3.12, -1.98), Boneco.LATAO, Vector3(62, 0, 0), Forma.METAL, 18)
-	f.cil(0.32, 0.32, 0.17, Vector3(0, 3.12, -2.0), Color(0.75, 0.45, 1.0), Vector3(62, 0, 0), Forma.BRILHO, 18)
-	_coleira = f.no(_corpo)
-	_coleira.visible = not manso
 	var pai: Node3D = _corpo
 	for i in 3:
 		var r := Node3D.new()
@@ -100,8 +96,10 @@ func _ready() -> void:
 			f.osso(Vector3(sx * 0.1, -2.5, 0.0), Vector3(sx * 0.1 + (k - 1) * 0.34, -2.56, -0.62), 0.2, 0.13, PELE.darkened(0.15))
 			f.cil(0.12, 0.0, 0.32, Vector3(sx * 0.1 + (k - 1) * 0.38, -2.58, -0.82), Color(1, 0.95, 0.8), Vector3(-95, 0, 0), Forma.FOSCO, 6)
 		f.no(p)
-	for m in find_children("*", "MeshInstance3D", true, false):
-		_malhas.append(m as MeshInstance3D)
+	_fera = Fera.veste(self, "rex", {"corpo": _corpo, "cab": _cab, "boca": _boca, "rabo0": _rabo[0], "rabo1": _rabo[1], "rabo2": _rabo[2], "perna_e": _pe[0], "perna_d": _pe[1], "braco_e": _br[0], "braco_d": _br[1]}, {"solta": true, "olho": Vector3(0.335, 4.665, -2.6)})
+	if manso:
+		_feitico(0.0)
+		_fera.quebra()
 	if _branco == null:
 		_branco = Mundo.luz(Color(1, 0.9, 1), 1.0, 0.8)
 	if preso:
@@ -111,6 +109,14 @@ func _ready() -> void:
 		for q: Vector3 in [Vector3(-6.4, 4.4, 1.6), Vector3(6.4, 4.4, 1.6), Vector3(-4.6, 0.9, 4.4), Vector3(4.6, 0.9, 4.4)]: # duas na coleira, duas nas patas
 			onde.append(Mundo.no_chao(global_position.x + q.x, global_position.z + q.z) + Vector3(0, q.y, 0))
 		correntes.monta(onde, _onde_prende)
+
+
+var _fera: Fera
+
+
+## 1 = enfeitiçado (olho vermelho, veias acesas); 0 = livre, com o olho de sempre.
+func _feitico(k: float) -> void:
+	_fera.feitico(k)
 
 
 func _onde_prende(i: int) -> Vector3:
@@ -143,7 +149,7 @@ func aberto() -> bool:
 
 
 func _raiva() -> float:
-	return 1.0 if vida * 2 > vida_max else 1.25
+	return _pressa()
 
 
 func _physics_process(dt: float) -> void:
@@ -164,7 +170,7 @@ func _physics_process(dt: float) -> void:
 				_muda("acorda")
 				Som.toca("rex", 2.0)
 				jogo.camera.treme(0.8)
-				jogo.hud.avisa("REI DENTADA", 2.6)
+				jogo.hud.avisa("O DEVORADOR", 2.6)
 		"acorda":
 			_vira(para, dt, 2.0)
 			if t > 1.9:
@@ -191,8 +197,12 @@ func _physics_process(dt: float) -> void:
 				if d < 5.2 and frente().dot(dir) > 0.55 and baixo < 3.2:
 					h.recebe(2, global_position)
 			alvo = frente() * (5.0 if t > 0.66 and t < 0.86 else 0.0)
-			if t > 1.45:
-				_descansa(0.8)
+			if t > (1.45 if _combo == 0 else 1.05):
+				if _combo > 0 and d < 7.0: # emenda outra mordida ou a cauda
+					_combo -= 1
+					_muda("cauda" if frente().dot(dir) < 0.3 or randf() < 0.35 else "morde")
+				else:
+					_descansa(0.8)
 		"mira": # raspa o pé e trava a direção antes de correr
 			if t < 0.95 / rv:
 				_vira(para, dt, 6.0)
@@ -214,6 +224,13 @@ func _physics_process(dt: float) -> void:
 			var c := Vector2(global_position.x, global_position.z) - Mundo.CIRCULO
 			if c.length() > 11.8 and c.dot(Vector2(_reto.x, _reto.z)) > 0.0:
 				_vel = -_reto * 3.0
+				if _combo > 0: # bate, vira e corre de novo
+					_combo -= 1
+					_muda("mira")
+					t = 0.3
+					Som.toca("quebra", -2.0)
+					jogo.camera.treme(0.5)
+					return _anima(dt)
 				_muda("tonta")
 				Som.toca("quebra", 1.0)
 				jogo.camera.treme(0.7)
@@ -236,7 +253,7 @@ func _physics_process(dt: float) -> void:
 				_acertou = true
 				Som.toca("rex", 1.0, 0.9)
 				jogo.camera.treme(0.6)
-				for i in 5 if rv < 1.1 else 8:
+				for i in 5 + 2 * terco() + Nivel.n:
 					var q := Vector2(h.global_position.x, h.global_position.z)
 					if i > 0:
 						q += Vector2.from_angle(randf() * TAU) * randf_range(2.4, 6.5)
@@ -244,8 +261,44 @@ func _physics_process(dt: float) -> void:
 					Pedregulho.cai(jogo, q.x, q.y, i * 0.22)
 			if t > 2.3:
 				_descansa(0.5)
+		"grita": # puxa o ar e solta anéis de som pela boca, que vão até o herói
+			if t < 0.8:
+				_vira(para, dt, 5.0)
+				if t > 0.25 and fmod(t, 0.1) < dt:
+					Efeito.poeira(jogo, global_position + frente() * 4.0, 2, 1.0)
+			elif not _acertou:
+				_acertou = true
+				_rajada = {}
+				_aneis = 0
+				Som.toca("rex", 3.0, 0.85)
+				jogo.camera.treme(0.7)
+			if _acertou and _aneis < 6 + 2 * terco() and t > 0.86 + _aneis * 0.1:
+				_aneis += 1
+				var de: Vector3 = _boca.to_global(Vector3(0, 0.1, -1.5))
+				Grito.solta(jogo, de, h.global_position + Vector3(0, 0.95, 0) if _aneis == 1 else de + _mira_som, _rajada, 13.0 + 1.5 * Nivel.n)
+				if _aneis == 1:
+					_mira_som = h.global_position + Vector3(0, 0.95, 0) - de
+			if t > 2.3:
+				_descansa(0.6)
+		"pisa": # levanta uma pata e desce com tudo: o chão treme e racha; é hora de pular
+			_vira(para, dt, 2.0)
+			if not _acertou and t > 0.95 / rv:
+				_acertou = true
+				var pata: Vector3 = _pe[1].to_global(Vector3(0.1, -2.6, -0.3))
+				pata.y = Mundo.altura(pata.x, pata.z)
+				jogo.camera.treme(1.0)
+				Som.toca("fenda", 3.0, 0.55)
+				Som.toca("pouso", 4.0, 0.4)
+				Efeito.poeira(jogo, pata, 26, 4.2)
+				Efeito.rachadura(jogo, pata, Color(0.95, 0.4, 0.12))
+				for i in 1 + (1 if terco() == 2 or Nivel.n == 2 else 0):
+					Onda.solta(jogo, global_position, 8.5, Color(1.0, 0.45, 0.15), i * 0.65)
+				if d < 2.6 and baixo < 0.9:
+					h.recebe(2, global_position)
+			if t > 2.0:
+				_descansa(0.7)
 		"tonta":
-			if t > 3.0:
+			if t > 3.0 * Nivel.aberto():
 				_descansa(0.5)
 		"morre":
 			if t < 9.0 and t > 2.6 and not manso:
@@ -276,6 +329,15 @@ func _escolhe(d: float, de_frente: float) -> void:
 		a = "morde" if _ultimo != "morde" else ["cauda", "mira"][randi() % 2]
 	elif _ultimo == "mira":
 		a = "pedras"
+	if d > 4.5 and _ultimo != "grita" and randf() < 0.4:
+		a = "grita"
+	elif (terco() > 0 or Nivel.n > 0) and _ultimo not in ["pisa", "cauda"] and randf() < 0.4:
+		a = "pisa"
+	_combo = 0
+	if a == "morde":
+		_combo = mini(2, terco() + (1 if Nivel.n == 2 else 0))
+	elif a == "mira" and (terco() == 2 or terco() == 1 and randf() < 0.3 + 0.3 * Nivel.n):
+		_combo = 1
 	_ultimo = a
 	_muda(a)
 	Som.toca("sombra_avisa", -1.0, 0.5)
@@ -299,6 +361,7 @@ func _anima(dt: float) -> void:
 	var olho: float = 1.0
 	var rabo: float = 0.16 * sin(tempo * 1.6) + 0.1 * s
 	var rapido: float = 9.0
+	var pata: float = 0.0 # quanto a pata direita está no ar
 	match estado:
 		"preso":
 			y = -1.4 + 0.05 * sin(tempo * 1.6)
@@ -358,6 +421,26 @@ func _anima(dt: float) -> void:
 			rabo = -0.7 if t < 0.45 else 0.5
 			cy = 0.5 if t < 0.45 else -0.4
 			rapido = 14.0
+		"pisa":
+			var bate: float = 0.95 / _raiva()
+			var sobe: float = smoothstep(0.05, bate * 0.75, t) if t < bate - 0.09 else 0.0
+			pata = sobe
+			y = 0.12 * sobe if t < bate - 0.09 else -0.42 * (1.0 - smoothstep(bate + 0.35, bate + 0.8, t))
+			inc = 0.26 * sobe if t < bate - 0.09 else -0.12
+			cx = -0.2 * sobe
+			boca = 0.18
+			olho = 1.6
+			rapido = 9.0 if t < bate - 0.09 else 30.0
+		"grita":
+			var ar: float = smoothstep(0.0, 0.7, t) * (1.0 - smoothstep(0.85, 0.95, t))
+			var solta: float = smoothstep(0.8, 0.9, t) * (1.0 - smoothstep(1.8, 2.2, t))
+			inc = 0.4 * ar * (1.0 - solta) - 0.2 * solta
+			cx = 0.5 * ar * (1.0 - solta) + solta * (0.02 + 0.04 * sin(t * 48.0))
+			boca = 0.25 * ar + 0.95 * solta
+			y = -0.12 * solta + 0.02 * sin(t * 52.0) * solta
+			cy = 0.0
+			olho = 1.8
+			rapido = 7.0 if t < 0.8 else 22.0
 		"pedras":
 			inc = 0.42 if t < 1.5 else 0.0
 			cx = 0.45 if t < 1.5 else 0.0
@@ -370,7 +453,7 @@ func _anima(dt: float) -> void:
 			boca = 0.45
 			olho = 0.35
 		"morre":
-			y = -1.35 * smoothstep(0.4, 1.4, t)
+			y = -0.8 * smoothstep(0.4, 1.4, t) * (1.0 - smoothstep(3.4, 5.4, t)) # cai, e levanta livre
 			inc = 0.05
 			cx = -0.12 + 0.05 * sin(tempo)
 			boca = 0.1
@@ -378,7 +461,7 @@ func _anima(dt: float) -> void:
 			rabo = 0.3 * sin(tempo * 2.4) if manso else 0.0
 	var a: float = 1.0 - exp(-rapido * dt)
 	if estado != "puxa":
-		_corpo.rotation.z = lerpf(_corpo.rotation.z, 0.0, a)
+		_corpo.rotation.z = lerpf(_corpo.rotation.z, 0.13 * pata, a)
 		_corpo.position.x = lerpf(_corpo.position.x, 0.0, a)
 	_corpo.rotation.x = lerpf(_corpo.rotation.x, inc, a)
 	_corpo.position.y = lerpf(_corpo.position.y, y, a)
@@ -392,7 +475,9 @@ func _anima(dt: float) -> void:
 		_br[i].rotation.x = 0.15 * sin(tempo * 3.0 + i)
 		if estado != "mira":
 			var dobra: float = -y * 0.42 # agachado, dobra as pernas
-			_pe[i].rotation.x = lerpf(_pe[i].rotation.x, s * (1.0 if i == 0 else -1.0) * 0.6 * forca + dobra, a)
+			_pe[i].rotation.x = lerpf(_pe[i].rotation.x, s * (1.0 if i == 0 else -1.0) * 0.6 * forca + dobra + (0.95 * pata if i == 1 else 0.0), a)
+			_pe[i].position.y = lerpf(_pe[i].position.y, 2.7 + (0.75 * pata if i == 1 else 0.0), a)
+
 
 
 func apanha(dano: int, _empurra: Vector3) -> void:
@@ -404,13 +489,12 @@ func apanha(dano: int, _empurra: Vector3) -> void:
 	Efeito.faisca(jogo, global_position + Vector3(0, 2.2, 0) + frente(), Color(1.0, 0.75, 0.3) if aberto() else Boneco.VIOLETA.lightened(0.3), 16)
 	_pisca()
 	jogo.camera.treme(0.15)
-	for limite: int in [18, 9]:
-		if antes > limite and vida <= limite:
-			jogo._solta_coleta("coracao", global_position + frente() * 3.0)
-			jogo._solta_coleta("coracao", global_position + frente() * 3.0 + Vector3(1, 0, 0))
+	_coracoes(antes)
 	if vida <= 0:
 		_vel = Vector3.ZERO
 		_muda("morre")
-		_coleira.visible = false
+		_fera._livre = true # ele mesmo cuida do fim do feitiço
+		_fera.quebra()
+		create_tween().tween_method(_feitico, 1.0, 0.0, 2.4)
 		Som.toca("escudo", 2.0, 0.6)
 		Efeito.faisca(jogo, global_position + Vector3(0, 3.6, 0) + frente() * 1.5, Boneco.VIOLETA.lightened(0.2), 50)

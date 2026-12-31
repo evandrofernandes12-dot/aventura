@@ -34,6 +34,26 @@ func encaixa() -> void:
 	_dist = 5.6
 
 
+## Para onde fica a luta: o chefão, ou o meio do bando que cerca o herói. Vector3.INF = ninguém.
+func _luta() -> Vector3:
+	var soma := Vector3.ZERO
+	var n: int = 0
+	_chefao = false
+	for s in alvo.jogo.sombras:
+		if not is_instance_valid(s) or not s.alerta() or s.estado in ["morre", "vencida"]:
+			continue
+		if s.nome_chefe != "" and s.global_position.distance_to(alvo.global_position) < 26.0:
+			_chefao = true
+			return s.global_position
+		if s.global_position.distance_to(alvo.global_position) < 9.0:
+			soma += s.global_position
+			n += 1
+	return soma / n if n > 0 else Vector3.INF
+
+
+var _chefao: bool = false
+
+
 func _physics_process(dt: float) -> void:
 	if solta or alvo == null:
 		Controle.giro = Vector2.ZERO
@@ -46,6 +66,7 @@ func _physics_process(dt: float) -> void:
 		giro -= g.x * 0.0058
 		inclina = clampf(inclina - g.y * 0.0042, -1.1, 0.25)
 	var quer: float = 5.6
+	var briga: Vector3 = _luta() if foco == null else Vector3.INF
 	var centro: Vector3 = alvo.global_position + Vector3(0, 1.35, 0)
 	if alvo.montaria != null:
 		centro.y += 1.2
@@ -56,6 +77,12 @@ func _physics_process(dt: float) -> void:
 	elif is_instance_valid(alvo.jogo.chefe) and alvo.jogo.chefe is Guardiao and alvo.jogo.chefe.alerta():
 		centro.y += 0.7
 		quer = 7.6
+	elif _chefao:
+		centro.y += 0.6
+		quer = 7.2
+	elif briga != Vector3.INF:
+		centro.y += 0.25
+		quer = 6.6
 	if alvo.acao == "especial": # abre o quadro e olha mais para o alto
 		centro.y += 1.3
 		quer = 8.2
@@ -66,6 +93,15 @@ func _physics_process(dt: float) -> void:
 		giro = lerp_angle(giro, atan2(-para.x, -para.z) + 0.75, 1.0 - exp(-4.0 * dt))
 		inclina = lerpf(inclina, -0.13, 1.0 - exp(-4.0 * dt))
 		quer = 3.5
+	elif _parado > 0.8 and briga != Vector3.INF and alvo.montaria == null: # mantém quem está lutando dentro da tela
+		var ate: Vector3 = briga - alvo.global_position
+		ate.y = 0.0
+		if ate.length() > 0.8:
+			var fora: float = angle_difference(giro, atan2(-ate.x, -ate.z))
+			var folga: float = 0.3 if _chefao else 0.75
+			if absf(fora) > folga:
+				giro += (fora - signf(fora) * folga) * (1.0 - exp((-2.6 if _chefao else -1.4) * dt))
+		inclina = lerpf(inclina, -0.27, 1.0 - exp(-0.8 * dt))
 	elif _parado > 1.3:
 		var v := Vector3(alvo.velocity.x, 0, alvo.velocity.z)
 		if v.length() > 2.0:

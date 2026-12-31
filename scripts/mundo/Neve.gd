@@ -7,8 +7,8 @@ const PRACA := Vector2(0, 29)
 const ARENA := Vector2(0, -66)
 const CASAS: Array = [[-14.0, 34.0, -80.0, 0], [14.5, 33.0, 82.0, 1], [-13.5, 20.0, -118.0, 4]]
 const ILHAS: Array[Vector3] = [Vector3(-19, 5.0, 2), Vector3(21, 6.2, -5), Vector3(-13, 7.4, -17)] # y = altura acima do chão
-const GELO := Color(0.62, 0.85, 1.0)
-const BRANCO := Color(0.93, 0.96, 1.0)
+const GELO := Color(0.42, 0.6, 0.72)
+const BRANCO := Color(0.8, 0.85, 0.92)
 
 
 static func abismo(x: float) -> float:
@@ -79,9 +79,7 @@ static func fogueira(m: Mundo, praca: Vector2) -> void:
 	for i in 5:
 		var a: float = TAU * i / 5.0
 		f.osso(Vector3(cos(a) * 0.95, y + 0.1, praca.y + sin(a) * 0.95), Vector3(-cos(a) * 0.1, y + 0.95, praca.y - sin(a) * 0.1), 0.13, 0.1, Mundo.MADEIRA)
-	for i in 6:
-		var a: float = i * 2.4
-		f.cil(0.32, 0.0, 1.2 + 0.4 * (i % 3), Vector3(cos(a) * 0.3, y + 0.8, praca.y + sin(a) * 0.3), [Color(1, 0.45, 0.1), Color(1, 0.75, 0.2)][i % 2], Vector3(sin(a) * 10, 0, cos(a) * 10), Forma.BRILHO, 6)
+	Mundo.fogo(m, Vector3(0, y + 0.45, praca.y), 2.3)
 	m._cilindro(praca.x, praca.y, 1.5, 2.0)
 	f.no(m)
 
@@ -111,7 +109,7 @@ static func _aldeia(m: Mundo) -> void:
 		var h: float = Mundo.altura(p.x, p.y)
 		f.cil(0.1, 0.13, 1.9, Vector3(p.x, h + 0.9, p.y), Mundo.MADEIRA, Vector3.ZERO, Forma.FOSCO, 7)
 		f.cil(0.13, 0.24, 0.3, Vector3(p.x, h + 1.95, p.y), Color(0.25, 0.25, 0.32), Vector3.ZERO, Forma.FOSCO, 7)
-		f.cil(0.18, 0.0, 0.6, Vector3(p.x, h + 2.35, p.y), Color(1, 0.6, 0.15), Vector3.ZERO, Forma.BRILHO, 6)
+		Mundo.fogo(m, Vector3(p.x, h + 2.0, p.y), 1.0)
 		m._cilindro(p.x, p.y, 0.2)
 	f.no(m)
 
@@ -138,7 +136,7 @@ static func _abismo(m: Mundo) -> void:
 	var n := MeshInstance3D.new()
 	n.mesh = p
 	n.position = Vector3(0, -8.5, -34)
-	n.material_override = Mundo.luz(Color(0.25, 0.5, 0.95), 0.8, 0.5)
+	n.material_override = Mundo.luz(Color(0.12, 0.17, 0.22), 0.7, 0.6)
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.add_child(n)
 	var f: Forma = m._forma()
@@ -185,11 +183,11 @@ static func _natureza(m: Mundo) -> void:
 		if not livre:
 			continue
 		var h: float = rng.randf_range(4.5, 7.5) if jogavel else rng.randf_range(6.0, 11.0)
-		xfs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(h, h, h)), Vector3(p.x, y - 0.1, p.y)))
+		xfs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * h * 0.115), Vector3(p.x, y - 0.1, p.y)))
 		if jogavel:
 			dentro += 1
 			m._cilindro(p.x, p.y, h * 0.09)
-	m._copias(_pinheiro(), null, xfs, [], 0.0, true)
+	m._copias(Mundo.velha(true, "pinheiro"), null, xfs, [], 0.0, true)
 	var f: Forma = m._forma()
 	for i in 60:
 		var p := Vector2(rng.randf_range(-42, 42), rng.randf_range(-82, 56))

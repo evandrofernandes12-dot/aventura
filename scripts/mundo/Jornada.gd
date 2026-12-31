@@ -90,7 +90,7 @@ func monta() -> void:
 	if not Chegada.tem():
 		return
 	if etapa == TRILHA and Mundo.regiao != 4:
-		for sx: float in [-3.0, 3.0]:
+		for sx: float in [-3.0, 3.0] if Nivel.n == 0 else [-3.6, 0.0, 3.6]:
 			bicho(Vector2(Chegada.eixo(125.0) + sx, 125.0), Vector4(Chegada.eixo(126.0), 126.0, 8.0, 0))
 	if etapa <= CERCO:
 		_monta_gaiola()
@@ -149,10 +149,11 @@ func _chama_onda() -> void:
 	_onda += 1
 	var c: Vector2 = Chegada.arena()
 	Som.toca("rainha", -6.0, 1.2)
-	jogo.hud.avisa(["", "É uma emboscada!", "Lá vem mais!"][_onda], 2.2)
-	for i in 3:
-		var a: float = PI + PI * (i + 0.5) / 3.0
-		bicho(c + Vector2(cos(a), sin(a)) * 6.0, Vector4(c.x, c.y, 11.0, 0), _onda == 2 and i == 1)
+	jogo.hud.avisa(["", "É uma emboscada!", "Lá vem mais!", "A última leva!"][_onda], 2.2)
+	var quantos: int = Nivel.onda(3) - (1 if _onda == 3 else 0)
+	for i in quantos:
+		var a: float = PI + TAU * 0.8 * (i + 0.5) / quantos - TAU * 0.15
+		bicho(c + Vector2(cos(a), sin(a)) * 6.0, Vector4(c.x, c.y, 11.0, 0), _onda >= 2 and i < _onda - 1 + Nivel.n / 2)
 
 
 func _chama_capitao() -> void:
@@ -172,7 +173,7 @@ func _chama_capitao() -> void:
 
 func reforco(c: Capitao) -> void:
 	jogo.hud.avisa("Ele chamou reforços!", 2.0)
-	for sx: float in [-1.0, 1.0]:
+	for sx: float in [-1.0, 1.0] if Nivel.n < 2 else [-1.0, 0.0, 1.0]:
 		bicho(Vector2(c.ilha.x + sx * 5.0, c.ilha.y - 3.0), c.ilha)
 
 
@@ -183,7 +184,7 @@ func sumiu(s: Sombra) -> void:
 		return
 	jogo._solta_coleta("lasca", s.global_position)
 	jogo._solta_coleta("lasca", s.global_position + Vector3(0.7, 0, 0.2))
-	if s.tamanho > 1.2 or jogo.heroi.vida * 2 < jogo.heroi.vida_max():
+	if s.tamanho > 1.2 or Nivel.solta_coracao(jogo.heroi):
 		jogo._solta_coleta("coracao", s.global_position + Vector3(-0.6, 0, 0.4))
 
 
@@ -438,8 +439,8 @@ func _monta_coisas() -> void:
 		_coisas.append(n)
 		if lista[i][2]:
 			var ilha := Vector4(p.x, p.z, 9.0, 0) if Mundo.regiao != 4 else Vector4(0, 4, 9.6, 0)
-			for k in 1 if Mundo.regiao == 4 else 2:
-				bicho(Vector2(p.x + 1.8 - 3.6 * k, p.z + 1.5), ilha)
+			for k in 1 + Nivel.n / 2 if Mundo.regiao == 4 else 2 + (1 if Nivel.n > 0 else 0):
+				bicho(Vector2(p.x + 1.8 - 1.8 * k, p.z + 1.5 - (k % 2)), ilha)
 
 
 ## Lugar livre de árvore, casa e pedra mais perto deste ponto.
@@ -689,7 +690,7 @@ func anima(dt: float) -> void:
 				_pausa -= dt
 				if _pausa <= 0.0:
 					_pausa = 1.2
-					if _onda < 2:
+					if _onda < (2 if Nivel.n == 0 else 3):
 						_chama_onda()
 					else:
 						_solta_preso()

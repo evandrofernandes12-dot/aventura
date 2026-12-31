@@ -2,12 +2,13 @@ class_name Raptor
 extends Sombra
 ## Raptor enfeitiçado: rápido, anda em bando. A coleira violeta da Rainha o deixa bravo.
 
-const PELES: Array[Color] = [Color(0.93, 0.5, 0.15), Color(0.2, 0.62, 0.72), Color(0.82, 0.28, 0.34)]
+const PELES: Array[Color] = [Color(1.0, 0.95, 0.85), Color(0.75, 0.9, 0.85), Color(1.0, 0.72, 0.62)]
 var _rabo := Node3D.new()
 var _boca := Node3D.new()
 
 
 func _ready() -> void:
+	vida = Nivel.inimigo(vida)
 	vida_max = vida
 	corrida = 5.0
 	voz = "raptor"
@@ -15,7 +16,7 @@ func _ready() -> void:
 	scale = Vector3.ONE * tamanho
 	add_child(_corpo)
 	var pele: Color = PELES[indice % 3]
-	var claro := Color(0.98, 0.9, 0.7)
+	var claro := Color(0.5, 0.45, 0.36)
 	_corpo.position.y = 0.0
 	var f := Forma.new()
 	f.bola(0.4, Vector3(0, 1.05, 0.1), pele, Vector3(0.82, 0.85, 1.4))
@@ -77,6 +78,7 @@ func _ready() -> void:
 	for m in find_children("*", "MeshInstance3D", true, false):
 		_malhas.append(m as MeshInstance3D)
 		(m as MeshInstance3D).visibility_range_end = 42.0
+	Fera.veste(self, "raptor", {"corpo": _corpo, "cab": _cab, "boca": _boca, "rabo": _rabo, "braco_e": _br[0], "braco_d": _br[1], "perna_e": _pe[0], "perna_d": _pe[1]}, {"solta": true, "olho": Vector3(0.088, 1.71, -0.855), "rumo": Vector3(1, 0.1, -0.45), "tamanho": 3.2, "fino": -0.6, "tinta": PELES[indice % 3], "fonte": Vector4(0, 1.3, -0.6, 0.35), "longe": 46.0})
 	if _branco == null:
 		_branco = Mundo.luz(Color(1, 0.9, 1), 1.0, 0.8)
 
@@ -113,6 +115,16 @@ func _anima(dt: float) -> void:
 		"descansa":
 			inc = -0.12
 			boca = 0.25 + 0.1 * sin(t * 14.0)
+		"defende":
+			inc = 0.16
+			y = -0.3
+			boca = 0.55
+			br = 0.9
+			olho = 1.5
+		"esquiva":
+			inc = 0.1
+			y = 0.45 * sin(clampf(t / 0.3, 0.0, 1.0) * PI)
+			br = 1.0
 		"tonta":
 			inc = -0.15
 			cab = 0.6 * sin(t * 9.0)

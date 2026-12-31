@@ -231,3 +231,6 @@ for ini, d, m in [(0, .2, 1.0), (.3, .55, .93)]: u = T(d); i = int(ini * R); h =
 salva("coruja", x, .6)
 t = T(.85); f = 2500 - 900 * (t / .85) ** .7 + 90 * np.sin(2 * np.pi * 24 * t); x = (np.sin(fase(f)) + .45 * np.sin(fase(f * 2)) + .2 * np.sin(fase(f * 3)) + .22 * (ruido(.85) - passa_baixa(ruido(.85), 5))) * np.minimum(t / .025, 1) * np.exp(-2.4 * t) * np.minimum((.85 - t) / .08, 1)
 salva("aguia", x, .5)
+# a onda do Valete: pancada grave, metal cantando e cinco batidas que se afastam
+t = T(1.5); bate = sum(np.where(t > .115 * i, np.exp(-9 * (t - .115 * i).clip(0)) * .75 ** i, 0) for i in range(5))
+salva("onda", np.sin(fase(92 - 34 * t.clip(0, 1))) * bate * 1.6 + sum(np.sin(2 * np.pi * f * t + 2 * np.sin(2 * np.pi * 8.7 * t)) * a for f, a in [(311, .3), (466, .22), (747, .14), (1180, .08)]) * np.exp(-3.2 * t) * (.4 + .6 * bate) + passa_baixa(ruido(1.5), 22) * bate * 2.2, .95)

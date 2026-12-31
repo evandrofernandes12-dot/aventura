@@ -57,7 +57,7 @@ func monta(mortas: int) -> void:
 		var b := BolaPedra.new()
 		b.jogo = jogo
 		b.sentido = 1.0 if i % 2 == 0 else -1.0
-		b.rapidez = 7.0 + i * 0.5
+		b.rapidez = (7.0 + i * 0.5) * [1.1, 1.25, 1.4][Nivel.n]
 		b.t = i * 1.7
 		add_child(b)
 		b.position.z = Deserto.PISTAS[i]

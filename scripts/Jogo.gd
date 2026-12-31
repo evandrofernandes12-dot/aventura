@@ -106,8 +106,16 @@ func _le_args() -> void:
 			_args[p[0]] = p[1]
 
 
+## Câmera lenta curtinha.
+func devagar(quanto: float, dura: float) -> void:
+	Engine.time_scale = quanto
+	get_tree().create_timer(dura, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
+
+
 func _ready() -> void:
 	_le_args()
+	Engine.time_scale = 1.0
+	Nivel.n = clampi(int(arg("dif")) if arg("dif") != "" else int(Save.le("dificuldade", 0)), 0, 2)
 	if arg("foto") != "":
 		RenderingServer.render_loop_enabled = false
 	get_viewport().size_changed.connect(_resolucao)
@@ -154,6 +162,8 @@ func _ready() -> void:
 		_comeca(false, ir)
 	if arg("robo") != "" and ResourceLoader.exists("res://testes/Robo.gd"):
 		add_child((load("res://testes/Robo.gd") as GDScript).new() as Node)
+		if arg("filme") != "":
+			add_child((load("res://testes/Filme.gd") as GDScript).new() as Node)
 	if arg("foto") != "":
 		_foto()
 
@@ -840,7 +850,7 @@ func caiu_no_abismo(p: Vector3) -> void:
 	heroi.velocity = Vector3.ZERO
 	heroi.acao = ""
 	heroi.folego = Heroi.VOO_TEMPO
-	heroi.vida = maxi(1, heroi.vida - 1)
+	heroi.vida = maxi(1, heroi.vida - Nivel.fere(1))
 	Som.toca("derrota", -8.0)
 	camera.encaixa()
 	hud.avisa("Tico puxou você de volta!" if Mundo.regiao != 2 else "Ai, quente! Tico puxou você de volta!", 2.0)
@@ -1332,10 +1342,12 @@ func sombra_sumiu(s: Sombra) -> void:
 		_venceu_guardiao()
 		return
 	if Mundo.regiao > 0:
-		_solta_coleta("coracao", s.global_position)
+		if Nivel.solta_coracao(heroi):
+			_solta_coleta("coracao", s.global_position)
 		_grava()
 		return
-	_solta_coleta("coracao", s.global_position + Vector3(0.8, 0, 0.4))
+	if Nivel.solta_coracao(heroi):
+		_solta_coleta("coracao", s.global_position + Vector3(0.8, 0, 0.4))
 	_solta_coleta("caco", s.global_position)
 
 
@@ -1477,6 +1489,9 @@ func heroi_caiu() -> void:
 	Controle.limpa()
 	hud.avisa("O tempo volta atrás...", 2.4)
 	await get_tree().create_timer(2.3).timeout
+	for s in sombras:
+		if is_instance_valid(s) and s.alerta() and s.nome_chefe != "":
+			s.recupera()
 	var p := Vector3(0, 1.2, 11.0) if heroi.global_position.z < 5.0 else INICIO
 	if Mundo.regiao == 1:
 		p = INICIO_NORTE if heroi.global_position.z > 22.0 else (Mundo.no_chao(3, 20) if heroi.global_position.z > -40.0 else Mundo.no_chao(0, -45.5)) + Vector3(0, 0.3, 0)
@@ -1563,6 +1578,7 @@ func _quadro(dt: float) -> void:
 		if perto_de != null and Controle.usou("falar"):
 			_conversa_com(perto_de as Boneco)
 	jornada.anima(dt)
+	_ameaca(dt)
 	if estado == "jogo" and Controle.usou("forja"):
 		abre_forja()
 	for b in aldeoes: # não deixa atravessar as pessoas
@@ -1606,6 +1622,34 @@ func _quadro(dt: float) -> void:
 		if _dica_golpe <= 0.0 and estado == "jogo":
 			_dica_golpe = 6.0
 			hud.avisa("PULE e aperte ATACAR no ar!", 4.0)
+
+
+var _perigo_t: float = 8.0
+
+
+## A Fenda rasga o chão perto do herói enquanto ele explora. Nas aldeias e nas arenas, não.
+func _ameaca(dt: float) -> void:
+	if Mundo.salvo or estado != "jogo" or not heroi.livre or heroi.vida <= 0 or heroi.montaria != null or (Controle.robo and arg("robo") == ""):
+		return
+	var p: Vector3 = heroi.global_position
+	var solto: bool = (p.z < -4.0 and fase >= CACAR) if Mundo.regiao == 0 else p.z < 15.0 or (Chegada.tem() and jornada.na_trilha() and p.z > 66.0)
+	if not solto or Vector2(p.x, p.z).distance_to(Mundo.CIRCULO) < 20.0 or not heroi.is_on_floor():
+		return
+	_perigo_t -= dt
+	if _perigo_t > 0.0:
+		return
+	_perigo_t = Nivel.ameaca()
+	for i in 2 + Nivel.n * 2:
+		var q: Vector3 = p + heroi.velocity * Vector3(1, 0, 1) * (1.0 if i > 0 else 0.35)
+		if i > 1:
+			q += Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
+		var y: float = Mundo.altura(q.x, q.z)
+		if y < -0.5 or absf(y - p.y) > 2.0: # nada de abismo nem de telhado
+			continue
+		if Mundo.regiao == 2:
+			Pedregulho.cai(self, q.x, q.z, i * 0.3)
+		else:
+			Perigo.nasce(self, q, Perigo.da_epoca(), i * 0.3, 1.25)
 
 
 # ------------------------------------------------------------------ fotos para conferir
@@ -1676,6 +1720,11 @@ func _foto() -> void:
 		if arg("faz") != "" and i == quando - (int(arg("antes")) if arg("antes") != "" else 14):
 			for a: String in arg("faz").split("+"):
 				Controle.aperta(a)
+	if arg("sotico") != "":
+		tico.visible = false
+		if hud.falando():
+			hud.falas.clear()
+		estado = "jogo"
 	if arg("limpo") != "": # foto de capa, sem painel
 		hud.visible = false
 		toque.visible = false
@@ -1684,5 +1733,67 @@ func _foto() -> void:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	print("DESENHO chamadas ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " triângulos ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	if arg("cam") != "": # foto livre: cam=x,y,z,ax,ay,az,campo
+		var q: PackedStringArray = arg("cam").split(",")
+		var k3 := Camera3D.new()
+		add_child(k3)
+		k3.global_position = Vector3(float(q[0]), float(q[1]), float(q[2]))
+		k3.look_at(Vector3(float(q[3]), float(q[4]), float(q[5])))
+		k3.fov = float(q[6])
+		k3.make_current()
+		for z in 3:
+			await get_tree().process_frame
+	if arg("livre") != "":
+		chefe._fera.feitico(0.0)
+	if arg("perto") != "": # retrato do chefe: perto=osso,x,y,z,dx,dy,dz,campo (medidas do corpo em repouso)
+		var q: PackedStringArray = arg("perto").split(",")
+		var esq: Skeleton3D = chefe.find_children("*", "Skeleton3D", true, false)[0]
+		var o: int = esq.find_bone(q[0])
+		var xf: Transform3D = esq.global_transform * esq.get_bone_global_pose(o) * esq.get_bone_global_rest(o).affine_inverse()
+		var a := Vector3(float(q[1]), float(q[2]), float(q[3]))
+		var k3 := Camera3D.new()
+		add_child(k3)
+		k3.near = 0.02
+		k3.global_position = xf * (a + Vector3(float(q[4]), float(q[5]), float(q[6])))
+		k3.look_at(xf * a)
+		k3.fov = float(q[7])
+		k3.make_current()
+		for z in 3:
+			await get_tree().process_frame
+	if arg("eu") != "": # retrato do herói: eu=dist,altura,lado,campo,altura do alvo
+		var q: PackedStringArray = arg("eu").split(",")
+		var fr: Vector3 = heroi.frente()
+		var k3 := Camera3D.new()
+		add_child(k3)
+		k3.near = 0.05
+		k3.global_position = heroi.global_position + fr * float(q[0]) + Vector3(0, float(q[1]), 0) + fr.cross(Vector3.UP) * float(q[2])
+		k3.look_at(heroi.global_position + Vector3(0, float(q[4]), 0))
+		k3.fov = float(q[3])
+		k3.make_current()
+		for z in 3:
+			await get_tree().process_frame
+	if arg("frente") != "": # frente=dist,altura,lado,campo
+		var q: PackedStringArray = arg("frente").split(",")
+		var b: Node3D = chefe if chefe != null and arg("bicho") == "" else null
+		if arg("bicho") == "2":
+			b = jornada.capitao
+		elif arg("bicho") == "3":
+			for s in sombras:
+				if s is Mumia and (s as Mumia).chacal:
+					b = s
+		if b == null:
+			for s in sombras:
+				if is_instance_valid(s) and (b == null or s.global_position.distance_to(heroi.global_position) < b.global_position.distance_to(heroi.global_position)):
+					b = s
+		var fr: Vector3 = (b as Sombra).frente()
+		var k3 := Camera3D.new()
+		add_child(k3)
+		k3.global_position = b.global_position + fr * float(q[0]) + Vector3(0, float(q[1]), 0) + fr.cross(Vector3.UP) * float(q[2])
+		k3.look_at(b.global_position + Vector3(0, float(q[1]) * (float(q[4]) if q.size() > 4 else 0.85), 0))
+		k3.fov = float(q[3])
+		k3.make_current()
+		for z in 3:
+			await get_tree().process_frame
+	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(arg("foto"))
 	get_tree().quit()

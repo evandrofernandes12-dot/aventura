@@ -11,6 +11,7 @@ var _onda_c := Vector3.ZERO
 var _bateu: bool = false
 var _onda_no: MeshInstance3D
 var _chamou: bool = false
+var _pulos: int = 0
 
 
 func _ready() -> void:
@@ -23,22 +24,6 @@ func _ready() -> void:
 	PRETO = [Color.BLACK, Color(0.24, 0.36, 0.6), Color(0.36, 0.16, 0.12), Color(0.34, 0.24, 0.14), Color(0.22, 0.2, 0.36)][r]
 	_racha = [Color.WHITE, Color(0.5, 0.92, 1.0), Color(1.0, 0.45, 0.1), Color(1.0, 0.8, 0.25), Color(1.0, 0.32, 0.68)][r]
 	super()
-	var metal: Color = [Color.WHITE, Color(0.75, 0.88, 1.0), Color(0.93, 0.88, 0.76), Deserto.OURO, Futuro.BRANCO][r]
-	var f := Forma.new() # armadura
-	var g: int = Forma.FOSCO if r == 2 else Forma.METAL
-	for sx: float in [-1.0, 1.0]:
-		f.bola(0.3, Vector3(sx * 0.52, 1.36, 0.02), metal, Vector3(1.1, 0.7, 1.1), Vector3(0, 0, sx * -20), g)
-		f.cil(0.1, 0.0, 0.45, Vector3(sx * 0.68, 1.62, 0.02), _racha, Vector3(0, 0, sx * -28), Forma.BRILHO, 6)
-	f.caixa(Vector3(0.62, 0.36, 0.12), Vector3(0, 1.0, -0.5), metal, Vector3(-8, 0, 0), 0.05, g)
-	f.bola(0.11, Vector3(0, 1.02, -0.58), _racha, Vector3(1, 1, 0.5), Vector3.ZERO, Forma.BRILHO)
-	f.anel(0.4, 0.5, Vector3(0, 0.62, 0), metal, Vector3.ZERO, g)
-	_malhas.append(f.no(_corpo))
-	f = Forma.new() # elmo
-	f.anel(0.24, 0.36, Vector3(0, 0.24, 0), metal, Vector3(-8, 0, 0), g)
-	for k in 5:
-		var a: float = PI + PI * (k + 0.5) / 5.0
-		f.cil(0.06, 0.0, 0.3 + 0.16 * float(k == 2), Vector3(cos(a) * 0.3, 0.42, sin(a) * 0.3), _racha if k == 2 else metal, Vector3.ZERO, Forma.BRILHO if k == 2 else g, 5)
-	_malhas.append(f.no(_cab))
 	_onda_no = MeshInstance3D.new()
 	var t2 := TorusMesh.new()
 	t2.inner_radius = 0.9
@@ -74,7 +59,7 @@ func _physics_process(dt: float) -> void:
 	match estado:
 		"carrega":
 			_vira(para, dt, 8.0)
-			if t > 0.75:
+			if t > (0.75 if _pulos == 0 else 0.4) * Nivel.aviso():
 				_muda("salto")
 				_de = global_position
 				_para = limita(h.global_position - para.normalized() * 1.2)
@@ -85,8 +70,13 @@ func _physics_process(dt: float) -> void:
 			p.y = Mundo.altura(p.x, p.z) + 4.2 * 4.0 * k * (1.0 - k)
 			global_position = p
 			if k >= 1.0:
-				_muda("cansa")
-				_salta = 5.0 if vida * 2 > vida_max else 3.6
+				_pulos += 1
+				if _pulos > (0 if vida * 2 > vida_max else 1) + Nivel.n / 2: # bravo, emenda outro salto
+					_pulos = 0
+					_muda("cansa")
+				else:
+					_muda("carrega")
+				_salta = (5.0 if vida * 2 > vida_max else 3.6) * Nivel.descanso()
 				_onda = 0.8
 				_onda_c = global_position
 				_bateu = false
@@ -100,7 +90,7 @@ func _physics_process(dt: float) -> void:
 					_chamou = true
 					jogo.jornada.reforco(self)
 		"cansa":
-			if t > 2.0:
+			if t > 2.0 * Nivel.aberto():
 				_muda("persegue")
 	_vel = Vector3.ZERO
 	_anima(dt)

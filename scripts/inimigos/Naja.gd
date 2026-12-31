@@ -19,7 +19,7 @@ var _tiros: int = 0
 
 func _ready() -> void:
 	tamanho = 2.2
-	vida = 30
+	vida = Nivel.chefe(30)
 	vida_max = vida
 	nome_chefe = "NAJA DO SOL PARADO"
 	casa = global_position
@@ -81,6 +81,10 @@ func _ready() -> void:
 	_monte.visible = false
 	for m in _cab.find_children("*", "MeshInstance3D", true, false):
 		_malhas.append(m as MeshInstance3D)
+	var nos: Dictionary = {"cab": _cab, "boca": _boca}
+	for i in N:
+		nos["n%d" % i] = _segs[i]
+	Fera.veste(self, "naja", nos, {"solta": true, "direto": true, "fica": [_monte], "tamanho": 1.5, "fino": -99.0, "molhado": 0.7, "fonte": Vector4(0, 0.62, -0.4, 0.95), "olho": Vector3(0.33849624060150374, 0.38, -0.66), "rumo": Vector3(1, 0.12, -0.5), "brilho": 1.5})
 	if _branco == null:
 		_branco = Mundo.luz(Color(1, 0.9, 1), 1.0, 0.8)
 	_anima(1.0)
@@ -95,7 +99,7 @@ func aberto() -> bool:
 
 
 func _raiva() -> float:
-	return 1.0 if vida * 2 > vida_max else 1.25
+	return _pressa()
 
 
 func _physics_process(dt: float) -> void:
@@ -154,8 +158,12 @@ func _physics_process(dt: float) -> void:
 				jogo.camera.treme(0.35)
 				if Vector2(heroi_p.x - _alvo.x, heroi_p.z - _alvo.z).length() < 1.9 and baixo < 2.0 and h.recebe(2, _base) == "acertou":
 					_muda("volta")
+				elif _combo > 0: # errou de propósito: já dá outro bote
+					_combo -= 1
+					_muda("bote")
+					Som.toca("naja", -3.0, 1.4)
 				else:
-					_presa = 2.5
+					_presa = 2.5 * Nivel.aberto()
 					_muda("tonta")
 					jogo.hud.avisa("Ela ficou presa! Ataque!", 1.6)
 		"volta":
@@ -173,10 +181,10 @@ func _physics_process(dt: float) -> void:
 					_muda("volta")
 		"cospe":
 			_vira(para, dt, 6.0)
-			if t > 0.5 + _tiros * 0.32 and _tiros < (3 if rv < 1.1 else 4):
+			if t > 0.5 + _tiros * 0.32 and _tiros < 3 + terco():
 				_tiros += 1
 				Gelo.atira(jogo, self, _cabeca + frente() * 1.3, 12.0, 0.36, true)
-			if t > 2.0:
+			if t > 2.0 + 0.3 * terco():
 				_muda("mergulha")
 		"mergulha":
 			if t < dt * 1.5:
@@ -191,6 +199,11 @@ func _physics_process(dt: float) -> void:
 			_base += ate.limit_length(1.0) * 7.0 * rv * dt
 			if pode and t > 1.5 / rv and (ate.length() < 2.0 or t > 3.0):
 				_muda("aviso")
+				for i in terco() + Nivel.n: # a areia sobe em outros lugares também
+					var a: float = randf() * TAU
+					var q: Vector3 = heroi_p + h.velocity * Vector3(1, 0, 1) * 0.6 if i == 0 else heroi_p + Vector3(cos(a), 0, sin(a)) * randf_range(2.6, 5.5)
+					if Vector2(q.x, q.z).distance_to(Mundo.CIRCULO) < 13.0:
+						Perigo.nasce(jogo, q, "areia", 0.35 + i * 0.2, 0.9)
 		"aviso": # a areia ferve: hora de sair de cima
 			_treme_areia(dt)
 			if t > 0.75:
@@ -242,6 +255,7 @@ func _escolhe() -> void:
 	l.erase(_ultimo)
 	_ultimo = l[randi() % l.size()] if _ultimo != "" else "bote"
 	_tiros = 0
+	_combo = mini(2, terco() + (1 if Nivel.n == 2 else 0)) if _ultimo == "bote" else 0
 	_muda(_ultimo)
 	Som.toca("naja", -4.0, 1.3)
 	if _ultimo == "mira":
@@ -251,7 +265,7 @@ func _escolhe() -> void:
 func cega() -> void:
 	if estado != "mira":
 		return
-	_presa = 3.2
+	_presa = 3.2 * Nivel.aberto()
 	_muda("tonta")
 	Som.toca("sol", 0.0)
 	jogo.hud.avisa("O escudo devolveu o olhar! Ataque!", 1.6)
@@ -325,7 +339,7 @@ func _anima(dt: float) -> void:
 	_cabeca = _cabeca.lerp(quer, a)
 	var pe: Vector3 = _base - Vector3(0, 0.6 + 2.6 * (1.0 - _fora), 0)
 	var c1: Vector3 = pe + Vector3(0, 3.4 * _fora, 0) - fr * 0.9
-	var c2: Vector3 = _cabeca + Vector3(0, 0.3 if estado != "tonta" else 1.6, 0) - fr * 1.7
+	var c2: Vector3 = _cabeca + (Vector3(0, -2.0, 0) - fr * 0.75 if estado != "tonta" else Vector3(0, 1.6, 0) - fr * 1.7)
 	for i in N:
 		var k: float = i / float(N - 1) * 0.96
 		var p: Vector3 = pe.bezier_interpolate(c1, c2, _cabeca, k)
@@ -354,10 +368,7 @@ func apanha(dano: int, _empurra: Vector3) -> void:
 	Efeito.faisca(jogo, _cabeca if aberto() else _base + Vector3(0, 1.4, 0), Color(1.0, 0.8, 0.35), 16)
 	_pisca()
 	jogo.camera.treme(0.15)
-	for limite: int in [20, 10]:
-		if antes > limite and vida <= limite:
-			jogo._solta_coleta("coracao", _base + frente() * 3.0)
-			jogo._solta_coleta("coracao", _base + frente() * 3.0 + Vector3(1, 0, 0))
+	_coracoes(antes)
 	if vida <= 0:
 		_muda("morre")
 		Som.toca("naja", 2.0, 0.7)

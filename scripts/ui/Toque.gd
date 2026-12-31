@@ -33,6 +33,7 @@ func botoes() -> Dictionary:
 		"rolar": [Vector2(w - 322, h - 222), 54.0, "IMPULSO" if jogo.heroi != null and jogo.heroi.tem_impulso and not jogo.heroi.is_on_floor() else "ROLAR", Color(0.18, 0.46, 0.8)],
 		"escudo": [Vector2(w - 224, h - 322), 54.0, "ESCUDO", Color(1.0, 0.72, 0.1) if jogo.heroi != null and jogo.heroi.tem_sol and jogo.heroi.sol <= 0.0 else Color(0.62, 0.44, 0.2)],
 		"poder": [Vector2(w - 88, h - 316), 54.0, str(Classe.DADOS[jogo.heroi.quem]["botao"]) if jogo.heroi != null else "PODER", Color(0.52, 0.3, 0.86)],
+		"golpe": [Vector2(w - 92, h - 438), 54.0, str(Classe.DADOS[jogo.heroi.quem]["botao2"]) if jogo.heroi != null else "GOLPE", Color(0.62, 0.2, 0.24)],
 		"especial": [Vector2(w - 364, h - 348), 56.0, "ESPECIAL", Color(1.0, 0.66, 0.08)],
 	}
 	if jogo.pode_forja():
@@ -118,11 +119,11 @@ func _draw() -> void:
 		var aperta: bool = nome in _dedos.values()
 		var r: float = float(a[1]) * (0.92 if aperta else 1.0)
 		var cor: Color = a[3]
-		var fraco: bool = jogo.heroi != null and (nome == "poder" and not jogo.heroi.tem_poder() or nome == "especial" and not jogo.heroi.tem_especial())
+		var fraco: bool = jogo.heroi != null and (nome == "poder" and not jogo.heroi.tem_poder() or nome == "golpe" and not jogo.heroi.tem_golpe() or nome == "especial" and not jogo.heroi.tem_especial())
 		draw_circle(a[0] + Vector2(0, 5), r, Color(0, 0, 0, 0.3))
 		draw_circle(a[0], r, Color(cor, 0.3 if fraco else (0.95 if aperta else 0.72)))
-		if nome in ["poder", "especial"] and jogo.heroi != null:
+		if nome in ["poder", "golpe", "especial"] and jogo.heroi != null:
 			HUD.enche(self, a[0], r, jogo.heroi, nome)
 		else:
 			draw_arc(a[0], r - 2, 0, TAU, 48, Color(1, 1, 1, 0.8), 3.0, true)
-		HUD.escreve(self, a[0], a[2], 25 if r > 70 else 16 if r < 45 else 18 if (a[2] as String).length() > 6 else 20, Color.WHITE, 0.5)
+		HUD.escreve(self, a[0], a[2], 25 if r > 70 else 16 if r < 45 else 16 if (a[2] as String).length() > 8 else 18 if (a[2] as String).length() > 6 else 20, Color.WHITE, 0.5)

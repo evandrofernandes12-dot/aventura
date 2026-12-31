@@ -9,11 +9,13 @@ var _onda_no: MeshInstance3D
 var _onda_centro := Vector3.ZERO
 var _onda_bateu: bool = false
 var _nucleo: MeshInstance3D
+var _tiros: int = 0
+var _cravou: int = 0
 
 
 func _ready() -> void:
 	tamanho = 2.6
-	vida = 24
+	vida = Nivel.chefe(30)
 	vida_max = vida
 	nome_chefe = "GIGANTE DE GELO"
 	casa = global_position
@@ -69,6 +71,7 @@ func _ready() -> void:
 		f.no(p)
 	for m in find_children("*", "MeshInstance3D", true, false):
 		_malhas.append(m as MeshInstance3D)
+	Fera.veste(self, "gigante", {"corpo": _corpo, "cab": _cab, "braco_e": _br[0], "braco_d": _br[1], "perna_e": _pe[0], "perna_d": _pe[1]}, {"solta": true, "escama": "casca", "tamanho": 0.55, "fino": -9.0, "relevo": 1.1, "tinta": Color(0.8, 0.85, 0.95), "fonte": Vector4(0, 2.93, -0.8, 1.5), "olho": Vector3(0.17, 4.37, -0.9), "rumo": Vector3(0.3, 0.0, -1.0), "brilho": 1.8})
 	if _branco == null:
 		_branco = Mundo.luz(Color(1, 0.9, 1), 1.0, 0.8)
 	_onda_no = MeshInstance3D.new()
@@ -93,7 +96,7 @@ func aberto() -> bool: # hora em que os golpes valem em dobro
 
 
 func _raiva() -> float: # com pouca vida fica mais rápido
-	return 1.0 if vida * 2 > vida_max else 1.3
+	return _pressa()
 
 
 func _physics_process(dt: float) -> void:
@@ -124,12 +127,18 @@ func _physics_process(dt: float) -> void:
 				if d > 3.6:
 					alvo = para.normalized() * 2.3 * rv
 				if _espera <= 0.0:
-					if d > 7.5:
+					if (terco() > 0 or Nivel.n > 0) and _cravou <= 0 and randf() < 0.45:
+						_cravou = 2
+						_muda("crava")
+					elif d > 7.5:
 						_muda("atira")
 					elif d < 4.3 and randf() < 0.4:
 						_muda("varre")
 					else:
 						_muda("soca")
+					_cravou -= 1
+					_combo = 1 if terco() == 2 or terco() == 1 and Nivel.n > 0 else 0
+					_tiros = 0
 					Som.toca("sombra_avisa", -1.0, 0.55)
 			else:
 				var volta: Vector3 = casa - global_position
@@ -148,8 +157,31 @@ func _physics_process(dt: float) -> void:
 				if h.global_position.distance_to(_onda_centro) < 2.1:
 					h.recebe(2, global_position)
 					_onda_bateu = true
+				if terco() > 0: # a segunda onda vem logo atrás
+					Onda.solta(jogo, _onda_centro, 8.5, Neve.GELO, 0.7)
+		"crava": # fileira de gelo que rasga o chão até o herói
+			_vira(para, dt, 3.0 if t < 0.6 else 0.0)
+			if not _acertou and t > _bate() + 0.09: # os dois punhos batem no chão, e só então o gelo sai de baixo deles
+				_acertou = true
+				var punho: Vector3 = global_position + frente() * 2.3
+				punho.y = Mundo.altura(punho.x, punho.z)
+				Som.toca("fenda", 2.0, 0.7)
+				Som.toca("quebra", -2.0, 0.6)
+				jogo.camera.treme(0.75)
+				Efeito.poeira(jogo, punho, 20, 3.6)
+				Efeito.rachadura(jogo, punho, Neve.GELO)
+				Efeito.faisca(jogo, punho + Vector3(0, 0.3, 0), Neve.GELO, 24)
+				if h.global_position.distance_to(punho) < 2.1:
+					h.recebe(2, global_position)
+				for k in [0.0] if terco() == 0 and Nivel.n < 2 else [-0.45, 0.0, 0.45]:
+					for i in 7:
+						var q: Vector3 = global_position + frente().rotated(Vector3.UP, k) * (3.4 + i * 1.6)
+						if Vector2(q.x, q.z).distance_to(Mundo.CIRCULO) < 13.5:
+							Perigo.nasce(jogo, q, "gelo", i * 0.09, 0.55, 1.15)
+			if t > 2.1:
+				_descansa(0.6)
 		"preso":
-			if t > 2.3 / rv:
+			if t > 2.3 * Nivel.aberto():
 				_descansa(0.9)
 		"varre":
 			if t < 0.6:
@@ -160,16 +192,20 @@ func _physics_process(dt: float) -> void:
 				if d < 4.7 and frente().dot(para.normalized()) > 0.05 and h.global_position.y - global_position.y < 2.4:
 					h.recebe(2, global_position)
 			if t > 1.25:
-				_descansa(0.8)
+				if _combo > 0 and d < 6.0:
+					_combo -= 1
+					_muda("varre")
+				else:
+					_descansa(0.8)
 		"atira":
 			_vira(para, dt, 4.0)
-			if not _acertou and t > 0.85:
-				_acertou = true
+			if _tiros <= terco() and t > 0.85 + _tiros * 0.5:
+				_tiros += 1
 				Gelo.atira(jogo, self, global_position + Vector3(0, 4.4, 0) + frente() * 1.2, 12.0 * rv, 0.55)
-			if t > 1.35:
+			if t > 1.35 + 0.5 * terco():
 				_descansa(1.0)
 		"tonta":
-			if t > 2.8:
+			if t > 2.8 * Nivel.aberto():
 				_descansa(0.6)
 		"morre":
 			_corpo.position.y = lerpf(0.0, -4.5, smoothstep(1.0, 3.0, t))
@@ -192,6 +228,11 @@ func _physics_process(dt: float) -> void:
 		h.global_position.x = fora.x
 		h.global_position.z = fora.z
 	_anima(dt)
+
+
+## Hora em que os punhos descem no golpe dos espinhos.
+func _bate() -> float:
+	return 0.85 / _raiva()
 
 
 func _descansa(tempo: float) -> void:
@@ -242,11 +283,17 @@ func _anima(dt: float) -> void:
 			bd = -0.9 * k
 			olho = 1.6
 			cab = 0.12 * sin(t * 40.0) * k
-		"soca":
+		"soca", "crava":
 			inc = 0.28
 			be = 2.7
 			bd = 2.7
 			olho = 1.8
+			if estado == "crava" and t > _bate(): # desce com tudo e fica com os punhos cravados
+				inc = -0.62 + 0.02 * sin(t * 26.0)
+				be = 1.05
+				bd = 1.05
+				y = -0.45
+				rapido = 26.0
 		"preso":
 			inc = -0.62 + 0.03 * sin(t * 22.0)
 			be = 1.05
@@ -301,10 +348,7 @@ func apanha(dano: int, _empurra: Vector3) -> void:
 	Efeito.faisca(jogo, global_position + Vector3(0, 2.4, 0) + frente(), Boneco.VIOLETA.lightened(0.3) if aberto() else Neve.GELO, 16)
 	_pisca()
 	jogo.camera.treme(0.15)
-	for limite: int in [16, 8]: # solta coração em duas partes da luta
-		if antes > limite and vida <= limite:
-			jogo._solta_coleta("coracao", global_position + frente() * 3.0)
-			jogo._solta_coleta("coracao", global_position + frente() * 3.0 + Vector3(1, 0, 0))
+	_coracoes(antes)
 	if vida <= 0:
 		_onda = -1.0
 		_muda("morre")

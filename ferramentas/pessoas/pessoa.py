@@ -1,11 +1,12 @@
 """Monta uma pessoa do jogo: corpo + pele + olhos + cabelo + roupas -> um .glb leve (3 malhas, esqueleto, piscar e falar).
 Uso: pessoa.py <pasta de saída> <nome> [nome...]   (veja receitas.py; materiais CC0 do MakeHuman)"""
+import re
 import sys, os, glob, json, struct, io, math
 import numpy as np
 import bpy  # traz o mathutils junto
 from PIL import Image, ImageFilter
 import corpo as C
-PAC = os.environ.get("PACOTES", "/tmp/claude-0/s/340571238469/scratchpad/pac/x")
+PAC = os.environ.get("PACOTES", "trabalho/pac/x")
 VIRA = np.array([-1.0, 1.0, -1.0])  # frente do jogo = -Z
 
 def acha(nome):
@@ -74,7 +75,7 @@ class Peca:
         s.nome, s.v, s.vt, s.f, s.ft, s.w, s.im, s.tam = nome, v, vt, f, ft, w, im, tam
         s.ref, s.rw = ref, rw  # de onde vem no corpo (para o rosto mexer junto)
 
-def veste(v, d, cor=None, forca=1.0, tex=None, tam=512, incha=0.0, contraste=1.0, cores=None, acima=None, abaixo=None, desenho=None, corta=None, forro=None):
+def veste(v, d, cor=None, forca=1.0, tex=None, tam=512, incha=0.0, contraste=1.0, cores=None, acima=None, abaixo=None, desenho=None, corta=None, forro=None, visual=None, placas=3000):
     r = le_mhclo(d); esc = []
     for k, i in (("x_scale", 0), ("y_scale", 1), ("z_scale", 2)):
         a, b, den = r.get(k, (0, 0, 0)); esc.append(abs(v[a][i] - v[b][i]) / den if den else .1)
@@ -88,6 +89,8 @@ def veste(v, d, cor=None, forca=1.0, tex=None, tam=512, incha=0.0, contraste=1.0
     if acima is not None or abaixo is not None:  # calça para dentro da bota, luva sem cano...
         h = C.junta(v, "l-knee")[1]; k = [i for i, q in enumerate(f) if (acima is None or max(p[x][1] for x in q) > h * acima) and (abaixo is None or min(p[x][1] for x in q) < h * abaixo)]
         f, ft = [f[i] for i in k], [ft[i] for i in k]
+    if visual:
+        return arma(v, d, p, w, vt, f, ft, tam, corta, forro, visual, placas), (set() if corta != "gola_baixa" else {x for x in r["apaga"] if v[x][1] < C.juntas(v)["bracoE"][0][1] - .075}) if corta else r["apaga"]
     if corta or desenho:
         import trajes
         jt = {o: a for o, (a, b) in C.juntas(v).items()}
@@ -97,6 +100,20 @@ def veste(v, d, cor=None, forca=1.0, tex=None, tam=512, incha=0.0, contraste=1.0
         q = Peca(os.path.basename(d), p, vt, f, ft, w, im, None, None, tam)
         return q, set() if corta else r["apaga"]
     return Peca(os.path.basename(d), p, vt, f, ft, w, im, r["ref"], r["w"], tam), r["apaga"]
+
+def arma(v, d, p, w, vt, f, ft, tam, corta, forro, visual, placas):
+    """roupa de herói: pano ou couro pintado com relevo e, por cima, as placas com volume"""
+    import trajes, armadura as A
+    from visuais import VISUAL
+    vis = VISUAL[visual]; jt = {o: a for o, (a, b) in C.juntas(v).items()}; nome = os.path.basename(d); pl = None
+    if corta: p, w, vt, f, ft = trajes.recorta(p, w, vt, f, ft, getattr(trajes, corta), jt)
+    ims = A.pintura(p, w, vt, f, ft, jt, vis, tam, vis.get("tinta"))
+    if vis["placas"]:
+        q, qw, qt, qf, qft = A.ergue(p, w, vt, f, ft, jt, vis["placas"]); pl = Peca(nome + "_placas", q, qt, qf, qft, qw, ims[0], None, None, tam); pl.alvo = placas; print(nome, "placas", len(qf), flush=True)
+    if forro: p, w, vt, f, ft, im = trajes.forra(p, w, vt, f, ft, ims[0], forro); ims = (im,) + tuple(ims[1:])
+    pano = Peca(nome, p, vt, f, ft, w, ims[0], None, None, tam); pano.mapas = ims[1:]
+    if pl: pl.mesmo = pano; pano.placas = pl
+    return pano
 
 def barba(v, cor, comp=.03, larga=1.0):
     """casca do queixo e das bochechas, com fios desenhados"""
@@ -183,21 +200,23 @@ def leva(p, delta):
 
 def atlas(pecas, lado):
     """junta as texturas em uma só; UV fora de 0..1 é enrolado"""
-    ordem = sorted(pecas, key=lambda p: -p.tam); ims = Image.new("RGBA", (lado, lado)); livres = [(0, 0, lado)]; pos = {}
+    ordem = sorted([p for p in pecas if not hasattr(p, "mesmo")], key=lambda p: -p.tam); ims = Image.new("RGBA", (lado, lado)); extra = [Image.new("RGB", (lado, lado), c) for c in ((128, 128, 255), (255, 158, 0), (0, 0, 0))]; livres = [(0, 0, lado)]; pos = {}
     for p in ordem:
         livres.sort(key=lambda q: q[2]); q = next(q for q in livres if q[2] >= p.tam); livres.remove(q); x, y, t = q
         while t > p.tam: t //= 2; livres += [(x + t, y, t), (x, y + t, t), (x + t, y + t, t)]
         pos[id(p)] = (x, y, t); im = p.im.convert("RGBA")
         a = np.asarray(im).astype(float)
         im = im.resize((t, t), Image.LANCZOS); ims.paste(im, (x, y))
+        for e, m in zip(extra, getattr(p, "mapas", ())): e.paste(m.resize((t, t), Image.LANCZOS), (x, y))
     for p in pecas:
-        x, y, t = pos[id(p)]; u = p.vt.copy(); u = np.where((u < -1e-4) | (u > 1.0001), u - np.floor(u), u); m = .75 / t; u = np.clip(u, m, 1 - m)
+        x, y, t = pos[id(getattr(p, "mesmo", p))]; u = p.vt.copy(); u = np.where((u < -1e-4) | (u > 1.0001), u - np.floor(u), u); m = .75 / t; u = np.clip(u, m, 1 - m)
         p.uv = np.stack([(x + u[:, 0] * t) / lado, (y + (1 - u[:, 1]) * t) / lado], 1)
-    return ims
+    ims.extra = extra; return ims
 
+SOLTA = {}
 def malha(pecas, formas=None):
     """junta peças em vértices únicos (posição+uv)"""
-    P, N, U, J, W, I, F = [], [], [], [], [], [], {k: [] for k in (formas or {})}; base = 0
+    P, N, U, J, W, I, F = [], [], [], [], [], [], {k: [] for k in (formas or {})}; base = 0; PANO = []
     for p in pecas:
         n = normais(p.v, p.f); mapa = {}; idx = []; quem = []
         for q, qt in zip(p.f, p.ft):
@@ -209,7 +228,8 @@ def malha(pecas, formas=None):
         quem = np.array(quem); P.append(p.v[quem[:, 0]]); N.append(n[quem[:, 0]]); U.append(p.uv[quem[:, 1]])
         w = p.w[quem[:, 0]]; o = np.argsort(-w, 1)[:, :4]; x = np.take_along_axis(w, o, 1); x /= x.sum(1, keepdims=True); J.append(o); W.append(x)
         for k in F: F[k].append(leva(p, formas[k])[quem[:, 0]])
-        I.append(np.array(idx) + base); base += len(quem)
+        PANO.append(np.clip((.98 - p.v[quem[:, 0], 1]) / .8, 0, 1) if re.search("robe|kimono", p.nome) else np.zeros(len(quem))); I.append(np.array(idx) + base); base += len(quem)
+    SOLTA[base] = np.concatenate(PANO)  # quanto a barra do casaco balança
     r = [np.concatenate(x) for x in (P, N, U, J, W, I)]; return r + [{k: np.concatenate(x) for k, x in F.items()}]
 
 def alinha(d):
@@ -257,6 +277,7 @@ def glb(saida, corpo_m, rosto_m, cabelo_m, tex, tex_cab, jt, extra):
         P, N, U, J, W, I, F = m; f4 = lambda a: a.astype("<f4")
         pr = {"attributes": {"POSITION": poe(f4(P), "VEC3", 5126, 34962, True), "NORMAL": poe(f4(N), "VEC3", 5126, 34962), "TEXCOORD_0": poe(f4(U), "VEC2", 5126, 34962), "JOINTS_0": poe(J.astype("<u2"), "VEC4", 5123, 34962), "WEIGHTS_0": poe(f4(W), "VEC4", 5126, 34962)},
               "indices": poe(I.astype("<u4").ravel(), "SCALAR", 5125, 34963), "material": mt}
+        if nome == "corpo": c = SOLTA[len(P)]; pr["attributes"]["COLOR_0"] = poe(f4(np.stack([c, c, c, c * 0 + 1], 1)), "VEC4", 5126, 34962)
         me = {"name": nome, "primitives": [pr]}
         if F:
             pr["targets"] = []
@@ -286,6 +307,7 @@ def faz(nome, r, pasta):
     for it in r["roupas"]:
         it = dict(it); d = acha(it.pop("n")); tris = it.pop("tris", 2200); some = it.pop("apaga", True); so_alfa = it.pop("alfa", False); sob_ = it.pop("sob", False)
         p, a = veste(v, d, **it); p.alvo = tris; p.sob = sob_; (alfa if so_alfa else opacas).append(p)
+        if hasattr(p, "placas"): p.placas.sob = False; opacas.append(p.placas)
         if some: apaga |= a
     c = dict(r["cabelo"]); ct = c.pop("tris", 2600); sv = c.pop("suave", False); cab, _ = veste(v, acha(c.pop("n")), **({"tam": 1024} | c)); cab.alvo = ct; cab.suave = sv
     if r.get("sem_cabelo"): cab = None
@@ -293,7 +315,9 @@ def faz(nome, r, pasta):
     cil, _ = veste(v, acha(r.get("cilios", "eyelashes02")), tam=256); cil.alvo = 200
     olho, _ = veste(v, f"{PAC}/makehuman_system_assets/eyes/low-poly", tam=256); olho.im = textura(f"{PAC}/makehuman_system_assets/eyes/materials", r["olho"] + "_eye"); olho.alvo = 400
     alfa += [p for p in (cab, sob, cil) if p]
-    if "barba" in r: alfa.append(barba(v, *r["barba"]))
+    if "barba" in r:
+        b_ = barba(v, *r["barba"])
+        if not r.get("rala"): alfa.append(b_)
     # pele: rosto separado do corpo, sem o que a roupa esconde
     pele = textura(acha(r["pele"]))
     if r.get("sombra"):
@@ -303,7 +327,9 @@ def faz(nome, r, pasta):
         k = np.asarray(mk.filter(ImageFilter.GaussianBlur(W0 / 260))).astype(float)[..., None] / 255 * .62; a = np.asarray(pele).astype(float); rr = np.random.default_rng(5).random((H0, W0, 1)) * .5 + .75
         a[..., :3] = a[..., :3] * (1 - k) + np.array(cb) * 255 * rr * k; pele = Image.fromarray(np.clip(a, 0, 255).astype("uint8"), "RGBA")
     if "tom" in r:
-        a = np.asarray(pele).astype(float); a[..., :3] = np.clip(a[..., :3] * np.array(r["tom"]), 0, 255); pele = Image.fromarray(a.astype("uint8"), "RGBA")
+        a = np.asarray(pele).astype(float); m_ = np.median(a[..., :3].reshape(-1, 3), 0); b_ = np.asarray(pele.convert("RGB").filter(ImageFilter.GaussianBlur(pele.size[0] / 90))).astype(float)
+        a[..., :3] = b_ + (a[..., :3] - b_) * 1.7; l_ = a[..., :3] @ np.array([.3, .59, .11]); a[..., :3] = l_[..., None] * .22 + a[..., :3] * .78  # poros e marcas mais fortes, cor menos boneca
+        a[..., :3] = np.clip(a[..., :3] * (np.clip(l_ / max(1, m_ @ np.array([.3, .59, .11])), .2, 1.4) ** .5)[..., None] * np.array(r["tom"]), 0, 255); pele = Image.fromarray(a.astype("uint8"), "RGBA")
     bi = grupos.index("body"); cabeca = C.pesos()[:, C.OSSOS.index("cabeca")] > .35
     nb = normais(v, [q for q, gg in zip(f, g) if gg == bi]); cob = np.zeros(len(v), bool); ids = corpo_ids[C.pesos()[corpo_ids, 4] < .5]
     cob[ids] = coberto(v[ids], nb[ids], opacas, .05, .014); apaga = {x for x in apaga if x < 13380 and C.pesos()[x, 4] < .5} | set(np.nonzero(cob)[0].tolist())
@@ -328,7 +354,15 @@ def faz(nome, r, pasta):
     if cor: cor.alvo = 2600
     ros.alvo = 4200
     red = lambda p: reduz(p, int(p.alvo * q), None, getattr(p, 'suave', False))
-    pecas_c = [red(p) for p in pecas_c]; ros = red(ros); olho = red(olho); alfa = [red(p) for p in alfa]
+    def leve(p):
+        q = red(p)
+        for k in ("mapas",):
+            if hasattr(p, k): setattr(q, k, getattr(p, k))
+        q.velha = p; return q
+    pecas_c = [leve(p) for p in pecas_c]
+    for p in pecas_c:
+        if hasattr(p.velha, "mesmo"): p.mesmo = next(q for q in pecas_c if q.velha is p.velha.mesmo)
+    ros = red(ros); olho = red(olho); alfa = [red(p) for p in alfa]
     ims = [ros] + pecas_c + [olho]
     for p in pecas_c:
         if p.nome == "corpo": pass
@@ -346,6 +380,8 @@ def faz(nome, r, pasta):
     mc, mr, mh = malha(pecas_c), malha([ros, olho], formas), malha(alfa, formas)
     sai = f"{pasta}/{nome}.glb"; reduz_tex = r.get("reduz_tex", 1024)
     tx = Image.fromarray(fundo).convert("RGB"); tx = tx.resize((reduz_tex, reduz_tex), Image.LANCZOS) if tx.width > reduz_tex else tx
+    if any(hasattr(p, "mapas") for p in pecas_c):
+        for k, (e, l) in enumerate(zip(tex.extra, (r.get("lado_relevo", 1024), 1024, 512))): e.resize((l, l), Image.LANCZOS).save(f"{pasta}/{nome}_{('relevo', 'metal', 'luz')[k]}.png")
     tc = sangra(tc); lc = r.get("tex_cabelo", 512); tc = tc.resize((lc, lc), Image.LANCZOS)
     neutro = glb(sai, mc, mr, mh, tx, tc, jt, {})
     topo = max(p.v[:, 1].max() for p in [ros] + alfa)

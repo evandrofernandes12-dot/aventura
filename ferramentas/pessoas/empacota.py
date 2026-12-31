@@ -12,12 +12,12 @@ for arq in sorted(glob.glob(ORIG + "/*.glb")):
     nome = os.path.basename(arq)[:-4]; b = open(arq, "rb").read(); n = struct.unpack("<I", b[12:16])[0]; j = json.loads(b[20:20 + n]); bi = b[28 + n:]
     def vista(i): v = j["bufferViews"][i]; o = v.get("byteOffset", 0); return bi[o:o + v["byteLength"]]
     def le(i): a = j["accessors"][i]; return np.frombuffer(vista(a["bufferView"]), T[a["componentType"]]).reshape(a["count"], N[a["type"]])
-    for i, (im, lado) in enumerate(zip(j["images"], (1024, 512))):
+    for i, (im, lado) in enumerate(zip(j["images"], (2048 if nome in LUZ else 1024, 512))):
         p = Image.open(io.BytesIO(vista(im["bufferView"]))); p = p if p.width <= lado else p.resize((lado, lado), Image.LANCZOS)
         d = f"{DEST}/{nome}_{('corpo', 'cabelo')[i]}.webp"; p.convert("RGB" if i == 0 else "RGBA").save(d, quality=84 if i == 0 else 80, method=6); total += os.path.getsize(d)
-    if nome in LUZ:  # o que é claro e colorido no traje dos heróis brilha no escuro
-        p = np.asarray(Image.open(f"{DEST}/{nome}_corpo.webp").convert("RGB")).astype(float) / 255; mx, mn = p.max(2), p.min(2); sat = (mx - mn) / np.maximum(mx, .01)
-        m = np.clip((mx - LUZ[nome]) / .12, 0, 1) * np.clip((sat - .5) / .2, 0, 1); Image.fromarray((p * m[..., None] * 255).astype("uint8")).save(f"{DEST}/{nome}_luz.webp", quality=80)
+    if nome in LUZ:  # heróis: relevo, metal e luz vêm prontos
+        for m, q in (("relevo", 90), ("metal", 82), ("luz", 80)):
+            d = f"{DEST}/{nome}_{m}.webp"; Image.open(f"{ORIG}/{nome}_{m}.png").save(d, quality=q, method=6); total += os.path.getsize(d)
     novo, vis, acc = bytearray(), [], []
     def poe(x, tipo, alvo=None, minmax=False):
         while len(novo) % 4: novo.append(0)
@@ -32,6 +32,7 @@ for arq in sorted(glob.glob(ORIG + "/*.glb")):
         _, pri, inv = np.unique(chave, axis=0, return_index=True, return_inverse=True); ordem = np.argsort(pri); troca = np.empty_like(ordem); troca[ordem] = np.arange(len(ordem)); pri = pri[ordem]
         idx = troca[inv.ravel()][le(p["indices"])[:, 0]].reshape(-1, 3); idx = idx[(idx[:, 0] != idx[:, 1]) & (idx[:, 1] != idx[:, 2]) & (idx[:, 0] != idx[:, 2])]; tris += len(idx); verts += len(pri)
         p["attributes"] = {"POSITION": poe(pos[pri], "VEC3", 34962, True), "NORMAL": poe(nor[pri], "VEC3", 34962), "TEXCOORD_0": poe(uv[pri], "VEC2", 34962), "JOINTS_0": poe(jo[pri], "VEC4", 34962), "WEIGHTS_0": poe(pe[pri], "VEC4", 34962)}
+        if "COLOR_0" in A: p["attributes"]["COLOR_0"] = poe(np.round(le(A["COLOR_0"])[pri] * 255).astype(np.uint8), "VEC4", 34962); acc[-1]["normalized"] = True
         p["indices"] = poe(idx.reshape(-1, 1).astype(np.uint16), "SCALAR", 34963); assert len(pri) < 65535
         al = [al[k] for k in ALVOS] if al else al
         if al: p["targets"] = [{"POSITION": poe(a[pri], "VEC3", None, True)} for a in al]

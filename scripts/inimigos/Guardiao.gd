@@ -18,11 +18,12 @@ var _ultimo: String = ""
 var _tiros: int = 0
 var _alto: float = 0.6
 var _n: int = 2 # ponteiros desta vez
+var _virou: bool = false
 
 
 func _ready() -> void:
 	tamanho = 2.2
-	vida = 40
+	vida = Nivel.chefe(40)
 	vida_max = vida
 	nome_chefe = "GUARDIÃO DO AMANHÃ"
 	voz = "guardiao"
@@ -67,6 +68,8 @@ func _ready() -> void:
 		_aneis.append(n)
 	for m in find_children("*", "MeshInstance3D", true, false):
 		_malhas.append(m as MeshInstance3D)
+	_miolo.material_override = Mundo.luz(Color(1.0, 0.28, 0.12), 1.3, 0.9)
+	Fera.veste(self, "guardiao", {"corpo": _corpo, "anel0": _aneis[0], "anel1": _aneis[1]}, {"fica": [_miolo], "olho": Vector3(0, 0, -0.86), "rumo": Vector3(0, 0, -1), "brilho": 1.5, "redondo": 1.0, "polido": 1.0})
 	if _branco == null:
 		_branco = Mundo.luz(Color(1, 0.9, 1), 1.0, 0.8)
 	_faz_raios(Futuro.ROSA, Futuro.CIANO)
@@ -120,7 +123,7 @@ func aberto() -> bool:
 
 
 func _furia() -> bool:
-	return vida * 2 <= vida_max
+	return terco() > 0
 
 
 func _physics_process(dt: float) -> void:
@@ -130,7 +133,7 @@ func _physics_process(dt: float) -> void:
 	var para := Vector3(hp.x - global_position.x, 0, hp.z - global_position.z)
 	var d: float = para.length()
 	var pode: bool = h.livre and h.vida > 0 and Vector2(hp.x, hp.z).distance_to(Mundo.CIRCULO) < 16.0
-	var rv: float = 1.25 if _furia() else 1.0
+	var rv: float = _pressa()
 	var alvo := Vector3.ZERO
 	match estado:
 		"dorme":
@@ -163,7 +166,7 @@ func _physics_process(dt: float) -> void:
 				Som.toca("raio", -2.0)
 		"ponteiros":
 			if t > 0.9:
-				_ang += _sentido * 1.0 * rv * dt
+				_ang += _sentido * _giro_raio(terco() == 2 or Nivel.n == 2) * rv * dt
 				_corta_com_raios(h)
 			if t > 6.4:
 				Som.toca("guardiao", -2.0, 0.6)
@@ -173,6 +176,9 @@ func _physics_process(dt: float) -> void:
 			_vira(para, dt, 7.0)
 			if t > 0.6 + _tiros * 0.45 and _tiros < (3 if not _furia() else 5):
 				_tiros += 1
+				if terco() == 2 and _tiros % 2 == 0: # leque
+					for k in [-0.32, 0.32]:
+						Gelo.atira(jogo, self, global_position + Vector3(0, 2.6, 0) + frente() * 1.6, 12.5, 0.36, false, k)
 				Gelo.atira(jogo, self, global_position + Vector3(0, 2.6, 0) + frente() * 1.6, 12.5, 0.36)
 			if t > 3.1:
 				_muda("flutua")
@@ -190,11 +196,23 @@ func _physics_process(dt: float) -> void:
 				if d < 2.5 and hp.y - global_position.y < 2.5:
 					h.recebe(2, global_position)
 					_onda_bateu = true
+		"orbital": # feixes caem do céu atrás do herói
+			_vira(para, dt, 4.0)
+			if t > 0.5 + _tiros * 0.42 / rv and _tiros < 5 + 2 * terco() + Nivel.n:
+				_tiros += 1
+				var q: Vector3 = hp + h.velocity * Vector3(1, 0, 1) * (0.5 if _tiros % 2 == 0 else 0.0)
+				if Vector2(q.x, q.z).distance_to(Mundo.CIRCULO) < 14.5:
+					Perigo.nasce(jogo, q, "luz", 0.0, 0.95)
+			if t > 1.6 + (5 + 2 * terco() + Nivel.n) * 0.42 / rv:
+				_muda("flutua")
 		"preso":
-			if t > 2.2:
+			if _combo > 0 and t > 0.55: # sobe de novo
+				_combo -= 1
+				_muda("sobe")
+			elif t > 2.2 * Nivel.aberto():
 				_muda("flutua")
 		"tonta":
-			if t > 3.4:
+			if t > 3.4 * Nivel.aberto():
 				_muda("flutua")
 		"morre":
 			if fmod(t, 0.22) < dt and t < 2.4:
@@ -214,6 +232,19 @@ func _physics_process(dt: float) -> void:
 	_anima(dt)
 
 
+## Velocidade dos ponteiros. Bravo, ele freia no meio e volta ao contrário.
+func _giro_raio(vira: bool) -> float:
+	if not vira or t < 3.0:
+		return 1.0
+	if t < 3.5:
+		if not _virou:
+			_virou = true
+			_sentido = -_sentido
+			Som.toca("guardiao", -6.0, 1.6)
+		return 0.0
+	return 1.0
+
+
 func _corta_com_raios(h: Heroi) -> void:
 	var p := Vector2(h.global_position.x - global_position.x, h.global_position.z - global_position.z)
 	if h.global_position.y - global_position.y > 0.62:
@@ -228,9 +259,13 @@ func _corta_com_raios(h: Heroi) -> void:
 
 func _escolhe() -> void:
 	var l: Array[String] = ["vai", "plasma", "sobe"]
+	if terco() > 0 or Nivel.n > 0:
+		l.append("orbital")
 	l.erase(_ultimo)
 	_ultimo = l[randi() % l.size()] if _ultimo != "" else "vai"
 	_tiros = 0
+	_virou = false
+	_combo = terco() if _ultimo == "sobe" else 0
 	_muda(_ultimo)
 	Som.toca("guardiao", -5.0, 1.3)
 
@@ -271,7 +306,7 @@ func _anima(dt: float) -> void:
 			y = 2.1
 			gira = 9.0
 			olho = 1.4
-		"plasma":
+		"plasma", "orbital":
 			inc = 0.15
 			olho = 1.3 + 0.3 * sin(t * 14.0)
 			gira = 5.0
@@ -330,10 +365,7 @@ func apanha(dano: int, _empurra: Vector3) -> void:
 	Efeito.faisca(jogo, global_position + Vector3(0, _alto, 0) + frente() * 1.2, Futuro.CIANO if aberto() else Color(0.8, 0.8, 1.0), 16)
 	_pisca()
 	jogo.camera.treme(0.15)
-	for limite: int in [27, 13]:
-		if antes > limite and vida <= limite:
-			jogo._solta_coleta("coracao", global_position + frente() * 3.0)
-			jogo._solta_coleta("coracao", global_position + frente() * 3.0 + Vector3(1, 0, 0))
+	_coracoes(antes)
 	if vida <= 0:
 		_onda = -1.0
 		_muda("morre")

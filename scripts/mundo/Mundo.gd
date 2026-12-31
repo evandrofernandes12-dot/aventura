@@ -152,6 +152,27 @@ func _ready() -> void:
 	_natureza()
 
 
+## O tempo fechado de cada época. chuva: 1 = água, 2 = neve, 3 = areia no vento.
+static func clima() -> Dictionary:
+	var c: Dictionary = [
+		{"alto": Color(0.1, 0.115, 0.16), "baixo": Color(0.42, 0.37, 0.35), "nuvens": 1.0, "fenda": 0.3, "aurora": 0.0, "ambiente": Color(0.62, 0.68, 0.8), "forca": 0.72, "nevoa": Color(0.3, 0.285, 0.295), "densa": 0.0115, "sol": Color(1.0, 0.78, 0.6), "brilho": 1.15, "rumo": Vector3(-30, 138, 0), "chuva": 0.0},
+		{"alto": Color(0.13, 0.17, 0.23), "baixo": Color(0.47, 0.53, 0.6), "nuvens": 1.0, "fenda": 0.1, "aurora": 0.18, "ambiente": Color(0.55, 0.66, 0.86), "forca": 0.5, "nevoa": Color(0.4, 0.46, 0.53), "densa": 0.018, "sol": Color(0.76, 0.86, 1.0), "brilho": 0.72, "rumo": Vector3(-30, 140, 0), "chuva": 2.0},
+		{"alto": Color(0.13, 0.17, 0.21), "baixo": Color(0.46, 0.48, 0.47), "nuvens": 1.0, "fenda": 0.05, "aurora": 0.0, "ambiente": Color(0.6, 0.7, 0.8), "forca": 0.8, "nevoa": Color(0.36, 0.405, 0.42), "densa": 0.017, "sol": Color(0.8, 0.88, 1.0), "brilho": 1.35, "rumo": Vector3(-34, 142, 0), "chuva": 1.0},
+		{"alto": Color(0.13, 0.115, 0.115), "baixo": Color(0.52, 0.41, 0.3), "nuvens": 0.9, "fenda": 0.1, "aurora": 0.0, "ambiente": Color(0.66, 0.68, 0.78), "forca": 0.85, "nevoa": Color(0.37, 0.3, 0.235), "densa": 0.013, "sol": Color(1.0, 0.8, 0.62), "brilho": 1.2, "rumo": Vector3(-26, 145, 0), "chuva": 3.0},
+		{"alto": Color(0.04, 0.055, 0.1), "baixo": Color(0.2, 0.25, 0.32), "nuvens": 1.0, "fenda": 0.3, "aurora": 0.0, "ambiente": Color(0.55, 0.66, 0.9), "forca": 0.7, "nevoa": Color(0.13, 0.17, 0.225), "densa": 0.0075, "sol": Color(0.72, 0.84, 1.0), "brilho": 1.2, "rumo": Vector3(-34, 140, 0), "chuva": 1.0},
+		{"alto": Color(0.03, 0.022, 0.045), "baixo": Color(0.3, 0.075, 0.085), "nuvens": 1.0, "fenda": 0.6, "aurora": 0.0, "ambiente": Color(0.6, 0.6, 0.72), "forca": 0.9, "nevoa": Color(0.15, 0.05, 0.07), "densa": 0.009, "sol": Color(1.0, 0.82, 0.76), "brilho": 1.0, "rumo": Vector3(-34, -140, 0), "chuva": 0.0},
+	][regiao]
+	if salvo: # a Rainha caiu: o céu abre um pouco
+		c["alto"] = (c["alto"] as Color).lerp(Color(0.2, 0.34, 0.55), 0.6)
+		c["baixo"] = (c["baixo"] as Color).lerp(Color(0.85, 0.72, 0.58), 0.6)
+		c["nevoa"] = (c["nevoa"] as Color).lerp(Color(0.6, 0.55, 0.5), 0.5)
+		c["nuvens"] = 0.35
+		c["densa"] = float(c["densa"]) * 0.5
+		c["forca"] = float(c["forca"]) * 1.25
+		c["chuva"] = 0.0
+	return c
+
+
 func _luz() -> void:
 	var env: Environment = ambiente
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
@@ -163,29 +184,9 @@ func _luz() -> void:
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	var m := ShaderMaterial.new()
 	m.shader = load("res://assets/shaders/ceu.gdshader") as Shader
-	if regiao == 1:
-		m.set_shader_parameter("alto", Color(0.07, 0.12, 0.38))
-		m.set_shader_parameter("baixo", Color(0.62, 0.78, 0.98))
-		m.set_shader_parameter("aurora", 1.0)
-	elif regiao == 2:
-		m.set_shader_parameter("alto", Color(0.05, 0.32, 0.5))
-		m.set_shader_parameter("baixo", Color(1.0, 0.72, 0.42))
-	elif regiao == 3:
-		m.set_shader_parameter("alto", Color(0.01, 0.2, 0.62))
-		m.set_shader_parameter("nuvens", 0.25)
-		m.set_shader_parameter("baixo", Color(1.0, 0.8, 0.5))
-	elif regiao == 4:
-		m.set_shader_parameter("alto", Color(0.1, 0.1, 0.52))
-		m.set_shader_parameter("baixo", Color(1.0, 0.6, 0.72))
-		m.set_shader_parameter("nuvens", 0.5)
-	elif regiao == 5 and not salvo:
-		m.set_shader_parameter("alto", Color(0.07, 0.03, 0.26))
-		m.set_shader_parameter("baixo", Color(0.95, 0.34, 0.5))
-		m.set_shader_parameter("nuvens", 0.7)
-	elif salvo: # céu limpo de novo
-		m.set_shader_parameter("alto", Color(0.08, 0.4, 0.98))
-		m.set_shader_parameter("baixo", Color(1.0, 0.84, 0.62))
-		m.set_shader_parameter("nuvens", 0.12)
+	var cl: Dictionary = clima()
+	for k: String in ["alto", "baixo", "nuvens", "fenda", "aurora"]:
+		m.set_shader_parameter(k, cl[k])
 	if salvo:
 		m.set_shader_parameter("fenda", 0.0)
 	_ceu = m
@@ -195,36 +196,21 @@ func _luz() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = ceu
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.72, 0.66, 0.9)
-	env.ambient_light_energy = 0.62
+	env.ambient_light_color = cl["ambiente"]
+	env.ambient_light_energy = cl["forca"]
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.84, 0.64, 0.7)
-	env.fog_density = 0.0032
+	env.fog_light_color = cl["nevoa"]
+	env.fog_density = cl["densa"]
 	env.fog_sky_affect = 0.0
-	if regiao == 1:
-		env.fog_light_color = Color(0.62, 0.74, 0.94)
-		env.ambient_light_color = Color(0.6, 0.7, 1.0)
-		env.ambient_light_energy = 0.55
-	elif regiao == 2:
-		env.fog_light_color = Color(0.86, 0.72, 0.5)
-		env.ambient_light_color = Color(0.7, 0.78, 0.78)
-	elif regiao == 3:
-		env.fog_light_color = Color(0.98, 0.78, 0.52)
-		env.ambient_light_color = Color(0.72, 0.68, 0.86)
-	elif regiao == 4:
-		env.fog_light_color = Color(0.8, 0.58, 0.82)
-		env.ambient_light_color = Color(0.7, 0.68, 0.98)
-	elif regiao == 5:
-		env.fog_light_color = Color(0.62, 0.32, 0.6) if not salvo else Color(0.95, 0.8, 0.76)
-		env.ambient_light_color = Color(0.7, 0.6, 1.0)
-		env.ambient_light_energy = 0.7
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	var sol := DirectionalLight3D.new()
-	sol.rotation_degrees = Vector3(-37, -42, 0)
-	sol.light_color = Color(1.0, 0.86, 0.66)
-	sol.light_energy = 0.8 if regiao == 1 else 1.05
+	sol.rotation_degrees = cl["rumo"]
+	sol.light_color = cl["sol"]
+	sol.light_energy = cl["brilho"]
+	if cl["chuva"] > 0.0:
+		_chuva()
 	sol.shadow_enabled = true
 	sol.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sol.directional_shadow_max_distance = 42.0
@@ -250,6 +236,94 @@ func _poe_luz(k: float) -> void:
 	ambiente.ambient_light_energy = float(_claro[1]) * lerpf(1.0, k, 0.75)
 	ambiente.background_energy_multiplier = float(_claro[2]) * k
 	ambiente.fog_light_energy = float(_claro[3]) * k
+
+
+var _fogos: Array[Vector3] = []
+var _luzes: Array[OmniLight3D] = []
+
+
+## Só quatro luzes de verdade: elas acompanham as tochas mais perto da câmera e tremem como fogo.
+func _tochas() -> void:
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if _fogos.is_empty() or cam == null:
+		return
+	if _luzes.is_empty():
+		for i in 4:
+			var l := OmniLight3D.new()
+			l.light_color = Color(1.0, 0.52, 0.2)
+			l.omni_range = 11.0
+			l.omni_attenuation = 1.2
+			add_child(l)
+			_luzes.append(l)
+	var o: Vector3 = cam.global_position - cam.global_basis.z * 6.0
+	_fogos.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(o) < b.distance_squared_to(o))
+	var tt: float = Time.get_ticks_msec() * 0.001
+	for i in 4:
+		_luzes[i].visible = i < _fogos.size()
+		if i < _fogos.size():
+			_luzes[i].global_position = _fogos[i]
+			_luzes[i].light_energy = 3.4 + 0.5 * sin(tt * 11.0 + i * 2.0) + 0.3 * sin(tt * 23.0 + i)
+
+
+func _chuva() -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = QuadMesh.new()
+	var tipo: float = clima()["chuva"]
+	mm.instance_count = 1500 if tipo == 1.0 else 900
+	for i in mm.instance_count:
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+		mm.set_instance_custom_data(i, Color(randf(), randf(), randf(), randf()))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/shaders/chuva.gdshader") as Shader
+	mat.set_shader_parameter("tipo", tipo)
+	n.material_override = mat
+	n.custom_aabb = AABB(Vector3(-500, -100, -500), Vector3(1000, 300, 1000))
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+
+
+static func fogo(pai: Node3D, p: Vector3, s: float = 1.0) -> void:
+	for k in 3:
+		var q := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.75, 1.15) * s * [1.0, 0.72, 0.45][k]
+		q.mesh = qm
+		q.position = p + Vector3(0, 0.36 * s * [1.0, 0.8, 0.6][k], 0)
+		var mt := StandardMaterial3D.new()
+		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mt.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mt.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		mt.albedo_texture = load("res://assets/feras/fogo.png") as Texture2D
+		mt.albedo_color = [Color(1.0, 0.28, 0.05), Color(1.3, 0.62, 0.15), Color(1.6, 1.2, 0.6)][k]
+		q.material_override = mt
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pai.add_child(q)
+	if pai is Mundo:
+		(pai as Mundo)._fogos.append(p + Vector3(0, 0.7, 0))
+
+
+static func velha(viva: bool, qual: String = "") -> Mesh:
+	var c: Node = (load("res://assets/feras/arvore_%s.glb" % (qual if qual != "" else "viva" if viva else "seca")) as PackedScene).instantiate()
+	var ms: Mesh = (c.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	c.free()
+	var casca := StandardMaterial3D.new()
+	casca.albedo_texture = load("res://assets/texturas/pedra.jpg") as Texture2D
+	casca.albedo_color = Color(0.36, 0.29, 0.24)
+	casca.uv1_scale = Vector3(1.0, 0.7, 1)
+	casca.roughness = 0.75
+	ms.surface_set_material(0, casca)
+	if viva:
+		var f: ShaderMaterial = _folha("galho", 0.03, 2.1)
+		f.set_shader_parameter("clima", {"pinheiro": Vector3(0.085, 0.13, 0.12), "palmeira": Vector3(0.27, 0.23, 0.13)}.get(qual, Vector3(0.2, 0.25, 0.14) if regiao != 4 else Vector3(0.13, 0.16, 0.2)))
+		if qual == "pinheiro":
+			f.set_shader_parameter("neve", 0.85)
+		ms.surface_set_material(1, f)
+	return ms
 
 
 func _relevo() -> void:
@@ -300,17 +374,17 @@ func _relevo() -> void:
 	if regiao == 1:
 		m.set_shader_parameter("grama", load("res://assets/texturas/neve.jpg"))
 		m.set_shader_parameter("areia", load("res://assets/texturas/pedra.jpg"))
-		m.set_shader_parameter("tom1", Vector3(0.78, 0.9, 1.12))
-		m.set_shader_parameter("tom2", Vector3(1.0, 1.02, 1.08))
+		m.set_shader_parameter("tom1", Vector3(0.6, 0.68, 0.82))
+		m.set_shader_parameter("tom2", Vector3(0.78, 0.82, 0.9))
 	elif regiao == 2:
 		m.set_shader_parameter("areia", load("res://assets/texturas/pedra.jpg"))
-		m.set_shader_parameter("tom1", Vector3(0.7, 1.35, 0.5))
-		m.set_shader_parameter("tom2", Vector3(1.12, 1.5, 0.6))
+		m.set_shader_parameter("tom1", Vector3(0.75, 0.85, 0.55))
+		m.set_shader_parameter("tom2", Vector3(1.05, 1.0, 0.66))
 	elif regiao == 3:
 		m.set_shader_parameter("grama", load("res://assets/texturas/areia.jpg"))
-		m.set_shader_parameter("tom1", Vector3(0.86, 0.66, 0.42))
-		m.set_shader_parameter("tom2", Vector3(1.0, 0.8, 0.5))
-		m.set_shader_parameter("tom_rocha", Vector3(1.3, 0.86, 0.6))
+		m.set_shader_parameter("tom1", Vector3(0.52, 0.44, 0.36))
+		m.set_shader_parameter("tom2", Vector3(0.66, 0.56, 0.45))
+		m.set_shader_parameter("tom_rocha", Vector3(0.75, 0.62, 0.52))
 	malha.surface_set_material(0, m)
 	var mi := MeshInstance3D.new()
 	mi.mesh = malha
@@ -694,10 +768,10 @@ func _longe() -> void:
 			f.cil(2.0, 0.1, 17.0, Vector3(-52 + cos(a) * 6.5, 56, -205 + sin(a) * 6.5), roxo, Vector3.ZERO, Forma.FOSCO, 6)
 		for i in 6:
 			f.caixa(Vector3(1.0, 3.0, 0.5), Vector3(-56 + i * 1.7, 22 + (i * 7) % 20, -196.5), Boneco.VIOLETA, Vector3.ZERO, 0.0, Forma.BRILHO)
-	for p: Array in [[-84.0, 40.0, -128.0, 9.0], [58.0, 52.0, -135.0, 11.0], [-88.0, 60.0, -90.0, 7.0], [84.0, 34.0, -70.0, 6.0]]:
+	for p: Array in [] if regiao != 4 else [[-84.0, 40.0, -128.0, 9.0], [58.0, 52.0, -135.0, 11.0], [-88.0, 60.0, -90.0, 7.0], [84.0, 34.0, -70.0, 6.0]]:
 		var c := Vector3(p[0], p[1], p[2])
 		var r: float = p[3]
-		f.cil(r * 0.12, r, r * 1.5, c - Vector3(0, r * 0.75, 0), Color(0.45, 0.36, 0.44), Vector3.ZERO, Forma.FOSCO, 9)
+		f.cil(r * 0.12, r, r * 1.5, c - Vector3(0, r * 0.75, 0), Color(0.3, 0.3, 0.32), Vector3.ZERO, Forma.FOSCO, 9)
 		f.cil(r, r * 0.92, r * 0.18, c + Vector3(0, r * 0.08, 0), Color(0.42, 0.68, 0.22), Vector3.ZERO, Forma.FOSCO, 9)
 		for k in 5:
 			var q: Vector3 = c + Vector3(cos(k * 2.4) * r * 0.55, r * 0.15, sin(k * 2.4) * r * 0.55)
@@ -713,11 +787,10 @@ func _natureza() -> void:
 	rng.seed = 77
 	var troncos: Array[Transform3D] = []
 	var copas: Array[Transform3D] = []
-	var cores_copa: Array[Color] = []
-	var verdes: Array[Color] = [Color(0.46, 0.8, 0.22), Color(0.6, 0.86, 0.24), Color(0.3, 0.7, 0.34), Color(0.95, 0.55, 0.12), Color(0.98, 0.48, 0.62), Color(0.5, 0.82, 0.26)]
 	var dentro: int = 0
 	var tenta: int = 0
-	while troncos.size() < 190 and tenta < 3000:
+	var longe: Array[Transform3D] = []
+	while troncos.size() + copas.size() + longe.size() < 150 and tenta < 3000:
 		tenta += 1
 		var p := Vector2(rng.randf_range(-40, 72), rng.randf_range(-108, 84))
 		var jogavel: bool = LIMITE.grow(3.0).has_point(p)
@@ -739,17 +812,19 @@ func _natureza() -> void:
 		if not livre:
 			continue
 		var h: float = rng.randf_range(3.6, 6.2) if jogavel else rng.randf_range(5.0, 8.5)
-		troncos.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(h * 0.068, h, h * 0.068)), Vector3(p.x, y + h * 0.62, p.y)))
-		var cor: Color = verdes[rng.randi() % verdes.size()]
-		for k in 4:
-			var o := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.25, 0.7), rng.randf_range(-1, 1)) * h * 0.3
-			copas.append(_solta(Vector3(p.x, y + h * 1.12, p.y) + o, h * rng.randf_range(0.36, 0.5), rng))
-			cores_copa.append(cor.darkened(rng.randf() * 0.2))
+		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * h * 0.17), Vector3(p.x, y - 0.1, p.y))
+		if not jogavel:
+			longe.append(xf)
+		elif dentro % 3 == 0:
+			troncos.append(xf)
+		else:
+			copas.append(xf)
 		if jogavel:
 			dentro += 1
 			_cilindro(p.x, p.y, h * 0.075)
-	_copias(_tronco(), _casca(), troncos, [], 0.0, true)
-	_copias(_copa(), _folha("galho", 0.03, 2.1), copas, cores_copa, 0.0, true)
+	_copias(velha(true), null, longe, [], 0.0, false)
+	_copias(velha(false), null, troncos, [], 0.0, true)
+	_copias(velha(true), null, copas, [], 0.0, true)
 
 	# capim e flores em blocos, para o celular só desenhar os de perto
 	var mat_capim: ShaderMaterial = _folha("capim", 0.16, 1.9)
@@ -773,7 +848,7 @@ func _natureza() -> void:
 					continue
 				if i % 6 == 0:
 					flores.append(_solta(Vector3(p.x, y, p.y), rng.randf_range(0.8, 1.35), rng))
-					cf.append([Color(1, 0.35, 0.5), Color(1, 0.85, 0.25), Color(0.95, 0.95, 1), Color(0.65, 0.45, 1), Color(1, 0.55, 0.2)][rng.randi() % 5])
+					cf.append([Color(0.35, 0.08, 0.1), Color(0.4, 0.36, 0.3), Color(0.45, 0.44, 0.46), Color(0.22, 0.14, 0.3), Color(0.35, 0.2, 0.1)][rng.randi() % 5])
 				else:
 					tufos.append(_solta(Vector3(p.x, y - 0.06, p.y), rng.randf_range(0.5, 1.05), rng))
 					cores.append(Color(0.42, 0.62, 0.14).lerp(Color(0.72, 0.78, 0.2), rng.randf()))
@@ -912,6 +987,7 @@ static func _flor() -> ArrayMesh:
 
 
 func _process(_dt: float) -> void:
+	_tochas()
 	var t: float = Time.get_ticks_msec() * 0.001
 	if not _fechando:
 		fenda_ceu.scale.x = 1.0 + 0.1 * sin(t * 1.3)

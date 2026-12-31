@@ -6,6 +6,7 @@ var chacal: bool = false # o guarda grande
 
 
 func _ready() -> void:
+	vida = Nivel.inimigo(vida)
 	vida_max = vida
 	corrida = 2.7 if not chacal else 3.4
 	voz = "mumia"
@@ -73,6 +74,7 @@ func _ready() -> void:
 	for m in find_children("*", "MeshInstance3D", true, false):
 		_malhas.append(m as MeshInstance3D)
 		(m as MeshInstance3D).visibility_range_end = 46.0
+	Fera.veste(self, "chacal" if chacal else "mumia", {"corpo": _corpo, "cab": _cab, "braco_e": _br[0], "braco_d": _br[1], "perna_e": _pe[0], "perna_d": _pe[1]}, {"escama": "casca" if chacal else "pano", "tamanho": 2.2, "fino": -9.0, "relevo": 0.9, "molhado": 0.15, "fonte": Vector4(0, 1.42, -0.15, 0.4), "olho": Vector3(0.062, 1.895, -0.165) if chacal else Vector3(0.05, 1.836, -0.118), "rumo": Vector3(0.35, 0.0, -1.0) if chacal else Vector3(0.12, 0.0, -1.0), "brilho": 2.0, "redondo": 1.0, "tinta": Color(0.95, 0.93, 0.9) if chacal else Color(0.62, 0.56, 0.5), "longe": 50.0})
 	if _branco == null:
 		_branco = Mundo.luz(Color(1, 0.9, 1), 1.0, 0.8)
 

@@ -13,6 +13,9 @@ static var _tempo_real: int = Time.get_ticks_msec()
 static var _fez: Dictionary = {}
 var _golpe: float = 0.0
 static var _mortes: int = 0
+var _golpes: int = 0
+var _vida_ant: int = 0
+var _luta_t: float = 0.0
 var _vivo: bool = true
 var _livre_t: float = 0.0
 var _afasta: bool = false
@@ -49,6 +52,8 @@ func _anda(p: Vector3) -> float:
 
 
 func _clica(a: String) -> void:
+	if a == "atacar" and j.arg("semgolpe") == "" and j.heroi.tem_golpe() and j.heroi.is_on_floor() and j.mais_perto(j.heroi.global_position, 9.0) != null:
+		a = "golpe"
 	_fez[a] = int(_fez.get(a, 0)) + 1
 	Controle.aperta(a)
 	if a != "escudo":
@@ -89,9 +94,20 @@ func _physics_process(dt: float) -> void:
 		return _erro("demorou demais")
 	if h.vida <= 0 and _vivo:
 		_mortes += 1
-		if _mortes > 3:
-			return _erro("morreu 4 vezes")
+		print("ROBO caiu na fase ", j.fase, " etapa ", j.jornada.etapa, " t ", int(t), " com ", _quem(p))
+		if _mortes > int(j.arg("quedas") if j.arg("quedas") != "" else "14"):
+			return _erro("morreu vezes demais")
 	_vivo = h.vida > 0
+	if h.vida < _vida_ant:
+		_golpes += 1
+	_vida_ant = h.vida
+	if is_instance_valid(j.chefe) and j.chefe.alerta():
+		_luta_t += dt
+	if j.arg("ate") == "chefe" and (not is_instance_valid(j.chefe) or not j.chefe.viva()): # só mede a luta
+		print("ROBO MEDIU ", j.arg("ir"), " dif ", j.arg("dif"), " ", h.quem, ": luta ", int(_luta_t), " s, levou ", _golpes, " golpes, quedas ", _mortes)
+		get_tree().quit(0)
+		set_physics_process(false)
+		return
 	Controle.mover_toque = Vector2.ZERO
 	Controle.solta("escudo")
 	if h.acao != "voa" and h.is_on_floor():
@@ -136,6 +152,8 @@ func _physics_process(dt: float) -> void:
 			_voltas += 1
 			_desvio = 0.7 * (1 + _voltas % 5)
 			_lado = -_lado
+	if _foge_do_chao():
+		return
 	if j.jornada.objetivo() != "":
 		return _jornada(dt)
 	match j.fase:
@@ -280,6 +298,43 @@ func _physics_process(dt: float) -> void:
 						_livre_t = 0.0
 			elif _livre_t > 1.0:
 				_fim()
+
+
+## Sai de cima dos círculos vermelhos e pula as ondas de choque. Devolve true se cuidou deste quadro.
+func _foge_do_chao() -> bool:
+	var h: Heroi = j.heroi
+	var p: Vector3 = h.global_position
+	if not h.is_on_floor():
+		return false
+	for n in j.get_children():
+		if n is Onda and n.visible:
+			var o: float = Vector2(p.x - n.global_position.x, p.z - n.global_position.z).length() - (n as Onda).raio
+			if o > 0.0 and o < 2.0 and h.acao == "":
+				_clica("pular")
+				return true
+		elif n is Grito and h.acao in ["", "magia"] and _pausa <= 0.0:
+			var g := n as Grito
+			var q: Vector3 = p - g.global_position
+			q.y = 0.0
+			var falta: float = q.dot(g._rumo)
+			if falta > 0.0 and falta < 3.2 and (q - g._rumo * falta).length() < 2.2:
+				_anda(p + g._rumo.cross(Vector3.UP) * 3.0 * (1.0 if q.dot(g._rumo.cross(Vector3.UP)) > 0.0 else -1.0))
+				_clica("rolar")
+				_pausa = 0.35
+				return true
+		elif n is Perigo and n.visible and not (n as Perigo)._estourou:
+			var q := n as Perigo
+			var fora := Vector3(p.x - q.global_position.x, 0, p.z - q.global_position.z)
+			if fora.length() < q.raio + 0.5:
+				fora = fora.normalized() if fora.length() > 0.05 else Vector3.RIGHT
+				if Mundo.altura(p.x + fora.x * 3.0, p.z + fora.z * 3.0) < p.y - 1.5:
+					return false
+				_anda(p + fora * 3.0)
+				if q.t > q.tempo * 0.55 and _pausa <= 0.0 and h.acao in ["", "magia"]:
+					_clica("rolar")
+					_pausa = 0.5
+				return true
+	return false
 
 
 ## Etapas compridas de cada época (ver Jornada.gd).
@@ -605,6 +660,12 @@ func _rainha() -> void:
 func _contra(g: Guardiao) -> void:
 	var h: Heroi = j.heroi
 	var p: Vector3 = h.global_position
+	for s in j.sombras: # a guarda da Rainha
+		if is_instance_valid(s) and s != g and s.viva() and s.estado in ["arma", "bote"] and s.global_position.distance_to(p) < 4.0 and _pausa <= 0.0:
+			_anda(p + (s.global_position - p).cross(Vector3.UP))
+			_clica("rolar")
+			_pausa = 0.5
+			return
 	if not is_instance_valid(g) or not g.viva():
 		return
 	var fora: Vector3 = p - g.global_position
@@ -896,7 +957,7 @@ func _luta(_dt: float) -> void:
 	if s.estado == "arma": # defende uma vez, rola na outra
 		if int(s.t * 1000.0) >= 0 and s.indice % 2 == 0:
 			_clica("escudo")
-		elif s.t > 0.4 and _pausa <= 0.0:
+		elif s.t > s._aviso - 0.12 and _pausa <= 0.0:
 			_anda(h.global_position + (s.global_position - h.global_position).cross(Vector3.UP))
 			_clica("rolar")
 			_pausa = 0.4

@@ -248,7 +248,7 @@ func _ergue(dt: float) -> void:
 		for s: Variant in _presos.keys():
 			if is_instance_valid(s):
 				var de: Vector3 = _presos[s]
-				(s as Sombra).global_position = de + Vector3(0.05 * sin(t * 40.0), 1.9 * sobe, 0)
+				(s as Sombra).global_position = de + Vector3(0.05 * sin(t * 40.0), 2.7 * sobe, 0)
 				(s as Sombra).rotation.y += dt * 5.0
 	elif t < 1.02: # arremessa todos contra o mesmo lugar
 		if _fez == 0:
@@ -316,6 +316,568 @@ func _pedras_de_fogo(dt: float) -> void:
 				jogo.jornada.bate(n.global_position - Vector3(0, 0.8, 0), Vector3.ZERO, 1.6, -1.0)
 	if foi or t > 3.0:
 		_fim()
+
+
+# ------------------------------------------------------------------ segundo golpe do Valete: o bastão bate e o som corre até os inimigos
+
+const SOM_V := 14.0 # rapidez da onda
+const SOM_R := 11.5 # até onde ela vai
+const SOM_A := 1.15 # meia abertura do leque
+var _im: ImmediateMesh
+
+
+func _luz_solta(caminho: String) -> ImmediateMesh:
+	var im := ImmediateMesh.new()
+	var n := MeshInstance3D.new()
+	n.mesh = im
+	n.top_level = true
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.extra_cull_margin = 40.0
+	var m := ShaderMaterial.new()
+	m.shader = load(caminho)
+	n.material_override = m
+	add_child(n)
+	n.global_transform = Transform3D.IDENTITY
+	return im
+
+
+func _comeca_onda() -> void:
+	_centro = _chao(h.global_position + _dir * 0.9)
+	if is_instance_valid(alvo) and alvo.viva():
+		var q: Vector3 = alvo.global_position - _centro
+		q.y = 0.0
+		if q.length() > 0.5:
+			_dir = q.normalized()
+	_im = _luz_solta("res://assets/shaders/onda.gdshader")
+	Som.toca("onda", 3.0)
+	Som.toca("quebra", -5.0, 0.6)
+	jogo.camera.treme(0.7)
+	Efeito.poeira(jogo, _centro, 22, 3.4)
+	Efeito.faisca(jogo, _centro + Vector3(0, 0.2, 0), Multi.ROSA, 14)
+	Efeito.faisca(jogo, _centro + Vector3(0, 0.2, 0), Multi.CIANO, 14)
+	h.boneco.sopra = -_dir * 40.0 + Vector3(0, 12, 0)
+	jogo.bateu_no_chao(_centro)
+
+
+func _onda(_dt: float) -> void:
+	_im.clear_surfaces()
+	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base: float = atan2(_dir.x, _dir.z)
+	var viva: bool = false
+	for k in 5: # cinco batidas: vermelha, azul, vermelha...
+		var r: float = (t - 0.115 * k) * SOM_V + 0.5
+		if r < 0.5 or r > SOM_R:
+			continue
+		viva = true
+		var some: float = (1.0 - smoothstep(SOM_R * 0.55, SOM_R, r)) * (1.0 - 0.13 * k)
+		var cor: Color = Multi.ROSA if k % 2 == 0 else Multi.CIANO
+		var alta: float = (1.75 - 0.16 * k) * (0.45 + 0.55 * smoothstep(0.5, 3.0, r))
+		var ant: Array = []
+		for i in 37:
+			var u: float = i / 36.0 * 2.0 - 1.0
+			var d := Vector3(sin(base + u * SOM_A), 0, cos(base + u * SOM_A))
+			var pe: Vector3 = _chao(_centro + d * r) + Vector3(0, 0.07, 0)
+			var atras: Vector3 = _chao(_centro + d * maxf(0.2, r - 1.3)) + Vector3(0, 0.07, 0)
+			var c := Color(cor, some * (1.0 - pow(absf(u), 4.0)))
+			var agora: Array = [pe, pe + Vector3(0, alta, 0) + d * 0.25, atras, u * SOM_A * maxf(2.0, r) * 0.5, c]
+			if i > 0:
+				_quadra(ant[0], agora[0], agora[1], ant[1], ant[3], agora[3], 0.0, 1.0, ant[4], c)
+				_quadra(ant[0], agora[0], agora[2], ant[2], ant[3], agora[3], 1.001, 2.0, ant[4], c)
+			ant = agora
+		if k == 0 and fmod(t, 0.05) < _dt:
+			var a: float = base + randf_range(-0.8, 0.8)
+			Efeito.poeira(jogo, _chao(_centro + Vector3(sin(a), 0, cos(a)) * r), 5, 2.0)
+		for s in _vivas(_centro, minf(r + 0.5, SOM_R)): # a crista passou por ele
+			var q: Vector3 = s.global_position - _centro
+			q.y = 0.0
+			if q.length() > 2.2 and absf(angle_difference(base, atan2(q.x, q.z))) > SOM_A:
+				continue
+			var levou: int = _tocou.get(s, 0)
+			if levou > k:
+				continue
+			_tocou[s] = k + 1
+			if k in [0, 3]:
+				Efeito.faisca(jogo, Tiro.peito(s), cor, 14)
+				Som.toca("acerto", -4.0, 0.7)
+				jogo.camera.treme(0.25)
+				_fere(s, (3 if k == 0 else 2) + (1 if k == 0 and h.sabe(3) else 0), q.normalized() * (9.0 if k == 0 else 5.0))
+	if not viva: # superfície vazia não pode
+		for i in 3:
+			_im.surface_add_vertex(_centro)
+	_im.surface_end()
+	for s: Variant in _tocou: # quem levou a onda vibra por dentro
+		if is_instance_valid(s) and (s as Sombra).viva():
+			(s as Sombra)._corpo.position.x = 0.07 * sin(t * 95.0) * (1.0 - smoothstep(0.7, 1.1, t))
+	if _fez < 4 and t > 0.12 * _fez:
+		jogo.jornada.bate(_centro + _dir * (1.6 + 2.4 * _fez), Vector3.ZERO, 2.0, -1.0)
+		_fez += 1
+	if t > 1.35:
+		_fim()
+
+
+func _quadra(a: Vector3, b: Vector3, c: Vector3, d: Vector3, ua: float, ub: float, va: float, vb: float, ca: Color, cb: Color) -> void:
+	for v: Array in [[a, ua, va, ca], [b, ub, va, cb], [c, ub, vb, cb], [a, ua, va, ca], [c, ub, vb, cb], [d, ua, vb, ca]]:
+		_im.surface_set_color(v[3])
+		_im.surface_set_uv(Vector2(v[1], v[2]))
+		_im.surface_add_vertex(v[0])
+
+
+## Deita o disco no chão, acompanhando a ladeira.
+func _deita(n: Node3D, p: Vector3, tam: float, alto: float = 0.1) -> void:
+	var e: float = 1.0
+	var x: Vector3 = _chao(p + Vector3(e, 0, 0)) - _chao(p - Vector3(e, 0, 0))
+	var z: Vector3 = _chao(p + Vector3(0, 0, e)) - _chao(p - Vector3(0, 0, e))
+	var cima: Vector3 = z.cross(x).normalized()
+	x = x.normalized()
+	n.global_transform = Transform3D(Basis(x, x.cross(cima) * -1.0, cima) * Basis.from_scale(Vector3.ONE * maxf(0.001, tam)), _chao(p) + cima * alto)
+
+
+func _portal(cor: Color, cor2: Color) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	n.mesh = QuadMesh.new()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://assets/shaders/portal.gdshader")
+	m.set_shader_parameter("cor", cor)
+	m.set_shader_parameter("cor2", cor2)
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.top_level = true
+	add_child(n)
+	n.scale = Vector3.ONE * 0.001
+	return n
+
+
+# ------------------------------------------------------------------ segundo golpe do Mago: abre o chão, eles caem num portal e despencam de outro no céu
+
+const CEU := 6.8 # altura do portal de cima
+const BATE_CHAO := 1.12
+var _caem: Array = []
+
+
+func _comeca_abismo() -> void:
+	Som.toca("portal", 0.0, 0.7)
+	_centro = _chao(alvo.global_position) if is_instance_valid(alvo) else _onde(5.0)
+	if is_instance_valid(alvo) and alvo.nome_chefe != "": # chefão não cabe no portal: correntes de runa saem de vários e o puxam para baixo
+		tipo = "correntes"
+		_comeca_correntes()
+		return
+	_coisas = [_portal(Multi.JADE, Multi.AMBAR), _portal(Multi.JADE, Multi.AMBAR)]
+	for k in 2:
+		var c := Multi.circulo(self, 0, 0.01, Multi.AMBAR, [0.9, -0.9][k], 0.9)
+		c.top_level = true
+		_coisas.append(c)
+
+
+func _abismo(dt: float) -> void:
+	if t < 0.2 and is_instance_valid(alvo) and alvo.viva():
+		_centro = _chao(_centro.lerp(alvo.global_position, 1.0 - exp(-14.0 * dt)))
+	var a: float = smoothstep(0.02, 0.24, t) * (1.0 - smoothstep(0.72, 0.92, t))
+	var b: float = smoothstep(0.5, 0.7, t) * (1.0 - smoothstep(1.1, 1.3, t))
+	_deita(_coisas[0], _centro, 5.4 * a, 0.12)
+	_deita(_coisas[2], _centro, 6.9 * a, 0.16)
+	for k in 2:
+		var n: Node3D = _coisas[1 + 2 * k]
+		n.global_position = _centro + Vector3(0, CEU + 0.05 * k, 0)
+		n.scale = Vector3.ONE * maxf(0.001, [5.4, 6.9][k] * b)
+		n.rotation_degrees.x = 90.0
+	if _fez == 0 and t > 0.22:
+		_fez = 1
+		jogo.camera.treme(0.3)
+		Som.toca("fenda", -3.0, 0.8)
+		for s in _vivas(_centro, 2.7):
+			if _prende(s):
+				_caem.append([s, s.global_position, randf_range(0.0, 0.07)])
+	for c: Array in _caem:
+		if not is_instance_valid(c[0]):
+			continue
+		var s: Sombra = c[0]
+		if not s.viva() or not _presos.has(s):
+			continue
+		var de: Vector3 = c[1]
+		var u: float = t - 0.24 - float(c[2])
+		var x: Vector3 = de.lerp(_centro, 0.45 * smoothstep(0.0, 0.4, u))
+		for i in s._br.size(): # se debate
+			s._br[i].rotation.x = 2.4 + 0.7 * sin(t * 26.0 + i * 2.0)
+		if t < 0.74: # afunda
+			s.global_position = Vector3(x.x, de.y - 16.0 * maxf(0.0, u) * maxf(0.0, u), x.z)
+			s._corpo.rotation.x = -0.7 * smoothstep(0.0, 0.3, u)
+			s.visible = s.global_position.y > de.y - 3.4
+		else: # e despenca do céu
+			var q: float = clampf((t - 0.74 - float(c[2])) / (BATE_CHAO - 0.74 - float(c[2])), 0.0, 1.0)
+			s.global_position = Vector3(x.x, lerpf(_centro.y + CEU - 0.6, de.y, q * q), x.z)
+			s._corpo.rotation.x = lerpf(2.6, 1.5, q)
+			s.visible = q > 0.02
+	if _fez == 1 and t > BATE_CHAO:
+		_fez = 2
+		Som.toca("fenda", 2.0, 0.6)
+		Som.toca("quebra", 0.0, 0.6)
+		jogo.camera.treme(0.8)
+		Efeito.rachadura(jogo, _centro, Multi.JADE)
+		Efeito.poeira(jogo, _centro, 30, 4.2)
+		for c: Array in _caem:
+			if is_instance_valid(c[0]) and _presos.has(c[0]):
+				var s: Sombra = c[0]
+				s.visible = true
+				s._corpo.rotation.x = 0.0
+				_larga(s)
+				_fere(s, 5 if h.sabe(3) else 4, Vector3.ZERO)
+				_tocou[s] = t
+		for s in _vivas(_centro, 3.6): # quem está perto leva com eles em cima
+			if not _tocou.has(s):
+				_fere(s, 4, (s.global_position - _centro).normalized() * 7.0)
+		jogo.jornada.bate(_centro, Vector3.ZERO, 3.0, -1.0)
+	if t > 1.4:
+		_fim()
+
+
+static var _elo: TorusMesh
+
+
+func _comeca_correntes() -> void:
+	if _elo == null:
+		_elo = TorusMesh.new()
+		_elo.inner_radius = 0.075
+		_elo.outer_radius = 0.135
+		_elo.rings = 10
+		_elo.ring_segments = 5
+	var tam: float = alvo.tamanho
+	for i in 6:
+		var a: float = TAU * i / 6.0 + 0.3
+		var p := _portal(Multi.JADE, Multi.AMBAR)
+		var d := Vector3(cos(a), 0, sin(a))
+		var pe: Vector3 = _chao(_centro + d * (2.6 + 1.5 * tam))
+		if i % 2 == 1: # um sim, um não, no ar
+			pe += Vector3(0, 3.4 + tam, 0)
+			p.global_position = pe
+			p.look_at(_centro + Vector3(0, 1.0 + tam, 0), Vector3.UP)
+		p.set_meta("pe", pe)
+		_coisas.append(p)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _elo
+		mm.instance_count = 30
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		n.top_level = true
+		n.material_override = Mundo.luz(Multi.AMBAR if i % 2 == 0 else Multi.JADE, 1.4)
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.extra_cull_margin = 20.0
+		add_child(n)
+		n.global_transform = Transform3D.IDENTITY
+		_coisas.append(n)
+
+
+func _correntes(_dt: float) -> void:
+	if not is_instance_valid(alvo) or not alvo.viva():
+		_fim()
+		return
+	var abre: float = smoothstep(0.0, 0.22, t) * (1.0 - smoothstep(1.3, 1.55, t))
+	var vai: float = smoothstep(0.2, 0.5, t) * (1.0 - smoothstep(1.2, 1.4, t))
+	var puxa: float = 1.0 if (t > 0.5 and t < 0.68) or t > 1.0 else 0.0
+	for i in 6:
+		var p: Node3D = _coisas[i * 2]
+		var pe: Vector3 = p.get_meta("pe")
+		if i % 2 == 0:
+			_deita(p, pe, 2.3 * abre, 0.12)
+		else:
+			p.scale = Vector3.ONE * maxf(0.001, 2.3 * abre)
+		var mm: MultiMesh = (_coisas[i * 2 + 1] as MultiMeshInstance3D).multimesh
+		var fim: Vector3 = Tiro.peito(alvo) + Vector3(sin(i * 2.1), cos(i * 1.7), cos(i * 2.1)) * 0.35 * alvo.tamanho
+		var reta: Vector3 = fim - pe
+		var olha := Basis.looking_at(reta.normalized(), Vector3.UP if absf(reta.normalized().y) < 0.95 else Vector3.RIGHT)
+		for k in 30:
+			var u: float = k / 29.0
+			var barriga: float = sin(u * PI) * (0.55 * (1.0 - puxa) + 0.05 * sin(t * 80.0 + k)) # frouxa cai, puxada estica e treme
+			var b: Basis = olha * Basis(Vector3.BACK, PI * 0.5 * (k % 2))
+			mm.set_instance_transform(k, Transform3D((b * Basis.from_scale(Vector3(1.0, 1.0, 1.5))) if u <= vai else Basis.from_scale(Vector3.ONE * 0.0001), pe + reta * u - Vector3(0, barriga, 0)))
+	if _fez < 2 and t > [0.52, 1.02][_fez]:
+		_fez += 1
+		Som.toca("corrente", 2.0, 0.7)
+		Som.toca("fenda", -1.0, 0.7)
+		jogo.camera.treme(0.6)
+		Efeito.poeira(jogo, _centro, 18, 3.4)
+		Efeito.faisca(jogo, Tiro.peito(alvo), Multi.AMBAR, 22)
+		_fere(alvo, (5 if h.sabe(3) else 4) if _fez == 1 else 2, Vector3.ZERO)
+	if t > 1.6:
+		_fim()
+
+
+# ------------------------------------------------------------------ segundo golpe da Trovão: chama o raio do céu, molda uma lança e arremessa
+
+const LARGA_LANCA := 0.5
+var _alvo_p := Vector3.ZERO
+var _voou: float = 0.0
+
+
+func _comeca_lanca() -> void:
+	var n := Node3D.new()
+	n.top_level = true
+	add_child(n)
+	for k in 3: # três desenhos do mesmo raio, que se revezam
+		var f := Forma.new()
+		Multi.raio(f, Vector3(0, 0, 1.25), Vector3(0, 0, -1.25), 0.03, 11 + k * 7, Multi.RAIO, 2)
+		f.osso(Vector3(0, 0, 1.0), Vector3(0, 0, -1.5), 0.035, 0.008, Color(0.9, 0.97, 1.0), Forma.BRILHO)
+		f.no(n, false)
+	n.scale = Vector3.ONE * 0.01
+	_coisas.append(n)
+	_coisas.append(Multi.halo(jogo, h.boneco.mao("D"), 0.4, Multi.RAIO, 1.0))
+	Som.toca("relampago", 1.0, 1.1)
+	jogo.camera.treme(0.45)
+
+
+func _lanca(dt: float) -> void:
+	var n: Node3D = _coisas[0]
+	var luz: Node3D = _coisas[1]
+	for k in 3:
+		(n.get_child(k) as Node3D).visible = int(t * 30.0) % 3 == k
+	var palma: Vector3 = h.boneco.mao("D")
+	if is_instance_valid(alvo) and alvo.viva():
+		_alvo_p = Tiro.peito(alvo)
+	elif _alvo_p == Vector3.ZERO:
+		_alvo_p = _chao(h.global_position + _dir * 9.0)
+	if t < LARGA_LANCA: # o céu descarrega na mão dela e a lança cresce
+		if _fez < 4 and t > 0.075 * _fez:
+			_fez += 1
+			Efeito.raio(jogo, palma + Vector3(randf_range(-2.5, 2.5), 11.0, randf_range(-2.5, 2.5)), palma, 1.3)
+			h.boneco.sopra = Vector3(randf_range(-14, 14), 12, randf_range(-14, 14))
+		var g: float = smoothstep(0.05, 0.36, t)
+		n.scale = Vector3.ONE * maxf(0.01, g * 1.15)
+		n.global_position = palma
+		n.look_at(_alvo_p + Vector3(0.001, 0, 0))
+		n.scale = Vector3.ONE * maxf(0.01, g * 1.15)
+		luz.global_position = palma
+		luz.scale = Vector3.ONE * (0.4 + 1.7 * g)
+		_centro = palma
+		return
+	if _voou == 0.0:
+		Som.toca("lanca", 2.0, 0.8)
+		Som.toca("raio", 0.0, 0.7)
+		h.boneco.sopra = -_dir * 46.0
+	if _fez < 10:
+		_voou += dt * 38.0
+		var falta: float = _centro.distance_to(_alvo_p)
+		var p: Vector3 = _centro.lerp(_alvo_p, minf(1.0, _voou / maxf(0.1, falta)))
+		n.look_at_from_position(p, _alvo_p + (_alvo_p - _centro).normalized())
+		n.scale = Vector3.ONE * 1.35
+		luz.global_position = p
+		Efeito.faisca(jogo, p, Multi.RAIO, 3)
+		if _voou >= falta:
+			_fez = 10
+			n.visible = false
+			luz.visible = false
+			var chao: Vector3 = _chao(_alvo_p)
+			Efeito.raio(jogo, chao + Vector3(0.4, 12.0, 0.3), chao, 2.6)
+			Efeito.rachadura(jogo, chao, Multi.RAIO)
+			Efeito.poeira(jogo, chao, 22, 3.8)
+			Efeito.faisca(jogo, _alvo_p, Multi.RAIO, 34)
+			Som.toca("relampago", 3.0, 0.75)
+			jogo.camera.treme(0.8)
+			jogo.jornada.bate(chao, Vector3.ZERO, 2.6, -1.0)
+			_centro = _alvo_p
+			_voou = t
+			var perto: Array[Sombra] = _vivas(_alvo_p, 5.5)
+			perto.sort_custom(func(a: Sombra, b: Sombra) -> bool: return a.global_position.distance_squared_to(_alvo_p) < b.global_position.distance_squared_to(_alvo_p))
+			for i in mini(5, perto.size()):
+				_caem.append(perto[i])
+			if not _caem.is_empty():
+				_choca(0)
+		return
+	var vez: int = _fez - 9 # depois pula de um inimigo para o outro
+	if vez < _caem.size() and t > _voou + 0.13 * vez:
+		_fez += 1
+		if is_instance_valid(_caem[vez]) and (_caem[vez] as Sombra).viva():
+			_choca(vez)
+	for i in mini(_caem.size(), _fez - 9): # quem levou fica estalando
+		var s: Variant = _caem[i]
+		if is_instance_valid(s) and (s as Sombra).viva() and randf() < dt * 13.0:
+			var o: Vector3 = Tiro.peito(s)
+			var q := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.6 * (s as Sombra).tamanho
+			Efeito.raio(jogo, o + q, o - q, 0.35)
+	if t > _voou + 0.85 and vez >= _caem.size():
+		luz.queue_free()
+		_fim()
+
+
+func _choca(i: int) -> void:
+	var s: Sombra = _caem[i]
+	var p: Vector3 = Tiro.peito(s)
+	if i > 0:
+		for k in 2:
+			Efeito.raio(jogo, _centro, p, 1.1 - 0.4 * k)
+		Efeito.faisca(jogo, p, Multi.RAIO, 16)
+		Som.toca("raio", -2.0, 0.9 + 0.1 * i)
+		jogo.camera.treme(0.25)
+	_centro = p
+	var d: Vector3 = s.global_position - h.global_position
+	d.y = 0.0
+	_fere(s, (5 if h.sabe(3) else 4) if i == 0 else 3, d.normalized() * 5.0)
+
+
+# ------------------------------------------------------------------ segundo golpe da Flamejante: ergue todo mundo com a mente, choca um no outro e esmaga no chão
+
+const JUNTA := 0.82 # choca no ar
+const ESMAGA := 1.16
+const ALTO_M := 4.1
+
+
+func _comeca_mente() -> void:
+	Som.toca("magia", 0.0, 0.45)
+	Som.toca("portal", -4.0, 0.6)
+	_im = _luz_solta("res://assets/shaders/fita.gdshader")
+	var chefe: bool = is_instance_valid(alvo) and alvo.nome_chefe != ""
+	_centro = _chao(alvo.global_position if is_instance_valid(alvo) else h.global_position + _dir * 6.0)
+	if not chefe:
+		var perto: Array[Sombra] = _vivas(_centro, 4.6)
+		for s in perto:
+			if _caem.size() < 4 and _prende(s):
+				_caem.append(s)
+				s.set_meta("de", s.global_position)
+	for i in 3 if _caem.is_empty() else 0: # chefe é pesado demais: ela arranca três rochas do chão
+		var n := Node3D.new()
+		n.top_level = true
+		add_child(n)
+		var f := Forma.new()
+		f.pedra(i, Vector3(0.62, 0.5, 0.58), Vector3.ZERO, Color(0.13, 0.09, 0.085))
+		f.pedra(i + 2, Vector3(0.44, 0.62, 0.44), Vector3(0.12, 0.05, 0.1), Color(0.17, 0.1, 0.085), Vector3(20, 40, 0))
+		for k in 5: # rachaduras acesas
+			var a: float = k * 1.25
+			f.osso(Vector3(cos(a) * 0.55, -0.34, sin(a) * 0.55), Vector3(cos(a + 0.5) * 0.53, 0.38, sin(a + 0.5) * 0.53), 0.045, 0.02, Color(1.0, 0.35, 0.05), Forma.NEON)
+		f.no(n)
+		var lado: Vector3 = _dir.cross(Vector3.UP) * (i - 1) * 2.3
+		n.global_position = _chao(h.global_position + _dir * (1.9 - 0.5 * absf(i - 1.0)) + lado) - Vector3(0, 1.3, 0)
+		n.set_meta("de", n.global_position)
+		Efeito.poeira(jogo, _chao(n.global_position), 9, 2.4)
+		_coisas.append(n)
+	for i in 14: # terra e cascalho sobem junto
+		var n := Node3D.new()
+		n.top_level = true
+		add_child(n)
+		var f := Forma.new()
+		f.pedra(i % 3, Vector3.ONE * randf_range(0.07, 0.2), Vector3.ZERO, Color(0.42, 0.33, 0.26))
+		f.no(n, false)
+		var a: float = i * 2.4
+		n.global_position = _chao(_centro + Vector3(cos(a), 0, sin(a)) * (0.7 + 0.17 * i))
+		n.set_meta("de", n.global_position)
+		n.set_meta("cascalho", true)
+		_coisas.append(n)
+
+
+func _mente(dt: float) -> void:
+	var sobe: float = smoothstep(0.0, 0.6, t)
+	var cai: float = pow(clampf((t - ESMAGA + 0.13) / 0.13, 0.0, 1.0), 2.0)
+	h.boneco.sopra = h.boneco.sopra.lerp(Vector3(0, 13, 0) - _dir * 12.0, 0.4) if t < ESMAGA else h.boneco.sopra
+	var palma: Vector3 = h.boneco.mao("D")
+	var pontas: Array[Vector3] = []
+	var vivos: int = 0
+	for i in _caem.size():
+		if not is_instance_valid(_caem[i]) or not _presos.has(_caem[i]):
+			continue
+		var s: Sombra = _caem[i]
+		vivos += 1
+		if _fez == 2:
+			continue
+		var de: Vector3 = s.get_meta("de")
+		var a: float = TAU * i / _caem.size() + t * 1.6
+		var roda: Vector3 = Vector3(cos(a), 0, sin(a)) * 2.1 if _caem.size() > 1 else Vector3.ZERO
+		var junto: float = smoothstep(JUNTA - 0.14, JUNTA, t) # vão todos para o meio de uma vez
+		var onde: Vector3 = de.lerp(_centro + roda, sobe).lerp(_centro + roda.normalized() * 0.45, junto)
+		var alto: float = ALTO_M * sobe * (1.0 - cai) + 0.12 * sin(t * 7.0 + i * 2.0) * sobe * (1.0 - cai)
+		s.global_position = Vector3(onde.x + 0.035 * sin(t * 47.0 + i), lerpf(de.y, _centro.y, junto) + alto, onde.z)
+		s._corpo.rotation = Vector3(0.6 * sin(t * 3.0 + i), t * (1.2 + i), 0.5 * cos(t * 2.6 + i)) * sobe
+		for k in s._br.size(): # se debate no ar
+			s._br[k].rotation.x = 1.4 + 0.9 * sin(t * 19.0 + k * 2.4 + i)
+		pontas.append(Tiro.peito(s))
+	if vivos == 0 and not _caem.is_empty() and _fez < 2:
+		_fez = 2
+	if _caem.is_empty(): # as rochas rodam em volta dela e saem uma por uma
+		if is_instance_valid(alvo) and alvo.viva():
+			_centro = _chao(alvo.global_position)
+		for i in 3:
+			var n: Node3D = _coisas[i]
+			var solta_em: float = 0.72 + 0.2 * i
+			var topo: Vector3 = (n.get_meta("de") as Vector3) + Vector3(0, 4.2 + 0.35 * sin(t * 6.0 + i), 0)
+			if t < solta_em:
+				n.global_position = (n.get_meta("de") as Vector3).lerp(topo, smoothstep(0.0, 0.55, t)) + Vector3(0.03 * sin(t * 50.0), 0, 0)
+				n.rotation += Vector3(0.9, 1.4, 0.4) * dt
+				pontas.append(n.global_position)
+			elif n.visible:
+				var u: float = (t - solta_em) / 0.17
+				var fim: Vector3 = Tiro.peito(alvo) if is_instance_valid(alvo) else _centro
+				n.global_position = topo.lerp(fim, minf(1.0, u * u))
+				if u >= 1.0:
+					n.visible = false
+					_explosao(fim, 2.4)
+					Efeito.poeira(jogo, fim, 12, 3.4)
+					Som.toca("quebra", 0.0, 0.7 + 0.1 * i)
+					jogo.camera.treme(0.45)
+					for s in _vivas(fim, 1.6):
+						_fere(s, (2 if i == 2 or h.sabe(3) else 1), Vector3.ZERO)
+					jogo.jornada.bate(_centro, Vector3.ZERO, 2.2, -1.0)
+	for n in _coisas:
+		if n.has_meta("cascalho"):
+			var de: Vector3 = n.get_meta("de")
+			var alto: float = (0.5 + 2.6 * fposmod(de.x * 7.3 + de.z * 3.1, 1.0)) * sobe * (1.0 - cai)
+			n.global_position = de + Vector3(0, alto - 0.3 * smoothstep(ESMAGA + 0.1, ESMAGA + 0.35, t), 0)
+			n.rotation += Vector3(1.3, 0.8, 1.1) * dt
+	if _fez >= 2:
+		pontas.clear()
+	_fios(palma, pontas)
+	if _fez == 0 and t > JUNTA:
+		_fez = 1
+		if _caem.size() > 1:
+			var meio: Vector3 = _centro + Vector3(0, ALTO_M + 0.9, 0)
+			Efeito.faisca(jogo, meio, FOGO, 30)
+			Efeito.estouro(jogo, meio, 1.7, FOGO)
+			Som.toca("estouro", 0.0, 0.7)
+			jogo.camera.treme(0.4)
+			for s: Variant in _caem.duplicate():
+				if is_instance_valid(s) and _presos.has(s):
+					_fere(s, 1, Vector3.ZERO)
+	if _fez == 1 and t > ESMAGA:
+		_fez = 2
+		if not _caem.is_empty():
+			Som.toca("fenda", 3.0, 0.6)
+			Som.toca("quebra", 0.0, 0.7)
+			Efeito.rachadura(jogo, _centro, FOGO)
+			Efeito.poeira(jogo, _centro, 32, 4.6)
+			Efeito.faisca(jogo, _centro + Vector3(0, 0.4, 0), FOGO, 34)
+			jogo.camera.treme(0.9)
+			for s: Variant in _caem.duplicate():
+				if is_instance_valid(s) and _presos.has(s):
+					(s as Sombra)._corpo.rotation = Vector3.ZERO
+					_larga(s)
+					_fere(s, 5 if h.sabe(3) else 4, Vector3.ZERO)
+			for s in _vivas(_centro, 3.0):
+				if not _caem.has(s):
+					_fere(s, 2, Vector3.ZERO)
+			jogo.jornada.bate(_centro, Vector3.ZERO, 2.8, -1.0)
+	if t > ESMAGA + 0.35:
+		_fim()
+
+
+## Fios de brasa que ligam a mão dela a cada coisa erguida.
+func _fios(de: Vector3, pontas: Array[Vector3]) -> void:
+	_im.clear_surfaces()
+	if pontas.is_empty():
+		return
+	var olho: Vector3 = jogo.camera.global_position
+	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var forca: float = smoothstep(0.05, 0.3, t)
+	for p in pontas:
+		var reta: Vector3 = p - de
+		var lado: Vector3 = reta.cross(Vector3.UP).normalized()
+		for k in 3:
+			var ant: Array = []
+			for i in 17:
+				var u: float = i / 16.0
+				var onda: float = sin(u * PI)
+				var c: Vector3 = de + reta * u + (lado * sin(u * 7.0 - t * 11.0 + k * 2.1) + Vector3.UP * cos(u * 6.0 - t * 9.0 + k * 2.1)) * onda * 0.24 + Vector3.UP * onda * 0.5
+				var b: Vector3 = (c - olho).cross(reta).normalized() * (0.07 + 0.07 * u)
+				var agora: Array = [c - b, c + b, u, Color(1.0, 0.34 + 0.2 * k, 0.07, forca * (0.35 + 0.65 * u))]
+				if i > 0:
+					_quadra(ant[0], agora[0], agora[1], ant[1], ant[2], agora[2], 0.0, 1.0, ant[3], agora[3])
+				ant = agora
+	_im.surface_end()
 
 
 func _explosao(c: Vector3, raio: float) -> void:

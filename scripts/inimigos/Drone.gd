@@ -8,6 +8,7 @@ var _aro := Node3D.new()
 
 
 func _ready() -> void:
+	vida = Nivel.inimigo(vida)
 	vida_max = vida
 	gelo = true # usa o tiro de longe
 	corrida = 4.2
@@ -41,6 +42,7 @@ func _ready() -> void:
 	for m in find_children("*", "MeshInstance3D", true, false):
 		_malhas.append(m as MeshInstance3D)
 		(m as MeshInstance3D).visibility_range_end = 60.0
+	Fera.veste(self, "drone", {"corpo": _corpo, "aro": _aro}, {"olho": Vector3(0, 0.02, -0.4), "rumo": Vector3(0, 0, -1), "brilho": 1.6, "redondo": 1.0, "polido": 1.0, "longe": 60.0})
 	if _branco == null:
 		_branco = Mundo.luz(Color(1, 0.9, 1), 1.0, 0.8)
 
@@ -75,6 +77,13 @@ func _anima(dt: float) -> void:
 			inc = -0.6
 			y = 0.95
 			gira = 18.0
+		"defende":
+			gira = 26.0
+			olho = 0.6
+			y -= 0.2
+		"esquiva":
+			lado = 0.7
+			gira = 12.0
 		"tonta":
 			y = 0.75 + 0.05 * sin(t * 20.0)
 			lado = 0.5 * sin(t * 9.0)

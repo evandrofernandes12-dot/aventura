@@ -10,7 +10,10 @@ Aventura 3D original para jogar no navegador do celular, do tablet ou do computa
 O tempo rachou. A Rainha Sem Hora abriu fendas que misturam todas as épocas do mundo. Uma delas puxou um herói de outro
 universo, que precisa fechá-las uma a uma com a ajuda do besouro Tico.
 
-## Versão 0.12.1
+## Versão 0.13.0
+**Clima novo:** tudo mais sombrio e sério (sem sangue), com chefões, inimigos e heróis esculpidos. **Dificuldade** no menu (três níveis, `scripts/nucleo/Nivel.gd`):
+inimigos que cercam, desviam e emendam golpes, chefões que ficam piores a cada parte da luta.
+
 1. **Vila do Presente:** ponte, campo com três Sombras e o Círculo de Pedra.
 2. **Montanhas do Norte:** aldeia viking, Asas do Vento, três runas nas ilhas do céu, abismo e o Gigante de Gelo.
 3. **Vale dos Dentes:** acampamento na selva, ninhos de raptores, Trovoada (tricerátops de montar), rio de lava e o Rei Dentada.
@@ -26,12 +29,12 @@ Armadura (+1 coração por nível), Arma (+15% de força por nível) e Golpes (G
 
 **Heróis multiversais** (escolhe um no menu; não troca no meio da luta e o progresso vale para todos):
 
-| Herói | Ataque | Poder (recarrega sozinho) | Especial (enche acertando golpes) |
-|---|---|---|---|
-| **Valete Neon** | bastão de neon | cartas, uma por vez: ♠ corta, ♥ cura, ♦ explode, ♣ prende | Chuva do Baralho |
-| **Mago das Runas** | runas de luz | pedras que giram em volta, ferem e seguram dois golpes | Runa Gigante |
-| **Trovão** | raio que pula para outro inimigo | tornado que puxa todos | Tempestade |
-| **Flamejante** | bola de fogo que explode | ergue e arremessa com a mente | Fênix de Fogo |
+| Herói | Ataque | Poder (recarrega sozinho) | Segundo golpe | Especial (enche acertando golpes) |
+|---|---|---|---|---|
+| **Valete Neon** | bastão de neon | cartas, uma por vez: ♠ corta, ♥ cura, ♦ explode, ♣ prende | ONDA: bate o bastão no chão e a onda sonora corre até os inimigos | Chuva do Baralho |
+| **Mago das Runas** | runas de luz | pedras que giram em volta, ferem e seguram dois golpes | ABISMO: portal embaixo deles, queda do céu; chefão é puxado por correntes | Runa Gigante |
+| **Trovão** | raio que pula para outro inimigo | tornado que puxa todos | LANÇA: molda um raio e arremessa | Tempestade |
+| **Flamejante** | bola de fogo que explode | ergue e arremessa com a mente | MENTE: ergue vários, choca no ar e esmaga; no chefão, rochas | Fênix de Fogo |
 
 Os companheiros (leão, coruja e águia) estão fora do jogo por enquanto; o código e os modelos continuam em `Pet.gd` e `assets/pets`.
 
@@ -44,6 +47,7 @@ Os companheiros (leão, coruja e águia) estão fora do jogo por enquanto; o có
 | Escudo (segurar) | ESCUDO | K |
 | Clarão do sol (depois de falar com Zahra) | ESCUDO dourado, perto de inimigos | K |
 | Poder do herói | CARTAS / PEDRAS / TORNADO / ERGUER | L |
+| Segundo golpe | ONDA / ABISMO / LANÇA / MENTE | Q |
 | Especial (com a barra cheia) | ESPECIAL | R |
 | Golpe da Fenda | PULAR e, no ar, ATACAR | Espaço e, no ar, J |
 | Voar (depois de falar com Astrid) | PULAR, soltar e segurar VOAR | Espaço, soltar e segurar Espaço |
@@ -56,6 +60,7 @@ Os companheiros (leão, coruja e águia) estão fora do jogo por enquanto; o có
 ## Para quem programa
 - Godot 4.3, GDScript. Casas, inimigos e cenário são feitos por código (`scripts/nucleo/Forma.gd`, `scripts/mundo/Mundo.gd`).
 - Pessoas: `ferramentas/pessoas/receitas.py` (aparência e roupa) → `pessoa.py` → `empacota.py` → `assets/pessoas`. `scripts/heroi/Boneco.gd` dá os movimentos.
+- Inimigos e chefões: `ferramentas/feras` esculpe (campo de distância) → `assets/feras` (`.glb`). `scripts/inimigos/Fera.gd` veste o corpo.
 - Golpes de longe: `scripts/heroi/Tiro.gd`. Poderes e especiais: `scripts/heroi/Poder.gd`. Efeitos e armas: `scripts/heroi/Multi.gd`. Nomes e números: `Classe.gd`.
 - Companheiros: `ferramentas/pets/pets.py` esculpe e pinta → `assets/pets` (`.glb`). `scripts/heroi/Pet.gd` dá os movimentos e a ajuda na luta.
 - Trilha de chegada: `scripts/mundo/Chegada.gd`. Etapas da missão, vasos e baús: `scripts/mundo/Jornada.gd`. Melhorias: `scripts/heroi/Melhoria.gd` e `scripts/ui/Forja.gd`.

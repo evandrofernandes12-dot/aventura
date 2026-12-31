@@ -12,13 +12,16 @@ var _t: float = 0.0
 var _devolvida: bool = false
 
 
-static func atira(j: Jogo, quem: Sombra, de: Vector3, rapidez: float, r: float, quente: bool = false) -> void:
+static func atira(j: Jogo, quem: Sombra, de: Vector3, rapidez: float, r: float, quente: bool = false, abre: float = 0.0) -> void:
 	var g := Gelo.new()
 	g.jogo = j
 	g.dono = quem
 	g.raio = r
 	g.areia = quente
-	g.vel = (j.heroi.global_position + Vector3(0, 0.95, 0) - de).normalized() * rapidez
+	var vel_t: float = rapidez * Nivel.tiro()
+	var ate: Vector3 = j.heroi.global_position + Vector3(0, 0.95, 0)
+	ate += j.heroi.velocity * Vector3(1, 0, 1) * de.distance_to(ate) / vel_t * Nivel.mira() # adivinha para onde ele corre
+	g.vel = (ate - de).normalized().rotated(Vector3.UP, abre) * vel_t
 	j.add_child(g)
 	g.global_position = de
 	Som.toca("lanca", -6.0, 0.7)
