@@ -11,7 +11,7 @@ V = {"valete": (e('pm_alex') * .72 + e('am_puck') * .28, 1.12, 1.06, .10),
      "flamejante": (e('pf_dora') * .55 + e('bf_emma') * .45, 1.04, .93, .16)}
 F = {
 "valete": dict(ata1="Toma essa!", ata2="Corta!", ata3="Sua vez!", ata4="Fácil demais!", poder1="Cartada!", poder2="Pega a carta!", golpe1="Onda sonora!", golpe2="Aumenta o som!",
-    intro="Fim de jogo.", especial="Chuva do baralho!", dano1="Droga!", dano2="Essa doeu!", vence1="A casa sempre vence.", vence2="Próximo jogador!", caiu="Perdi a mão..."),
+    intro="Fim de jogo.", especial="Chuva de baralhos!", dano1="Droga!", dano2="Essa doeu!", vence1="A casa sempre vence.", vence2="Próximo jogador!", caiu="Perdi a mão..."),
 "mago": dict(ata1="Rompa!", ata2="Desapareça!", ata3="Runa!", ata4="Pela luz!", poder1="Pedras, a mim!", poder2="Protejam-me!", golpe1="Abismo!", golpe2="A escuridão espera!",
     intro="Eu vi o seu fim.", especial="Runa gigante!", dano1="Maldição!", dano2="Impossível!", vence1="Está selado.", vence2="O destino foi cumprido.", caiu="Ainda não..."),
 "trovao": dict(ata1="Raio!", ata2="Sinta isso!", ata3="Queima!", ata4="Mais forte!", poder1="Tornado!", poder2="Vento, leva!", golpe1="Lança do trovão!", golpe2="Do céu ao chão!",

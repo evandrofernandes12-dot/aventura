@@ -1,6 +1,6 @@
 class_name Forja
 extends Control
-## Forja do Tico: gasta Lascas do Tempo e Engrenagens para melhorar armadura, arma e golpes.
+## Forja do Tempo: gasta Lascas do Tempo e Engrenagens para melhorar armadura, arma e golpes.
 
 var jogo: Jogo
 var _cartas: Array[Control] = []
@@ -45,7 +45,7 @@ class Carta extends Control:
 			draw_circle(c, 9, Melhoria.TOM[i] if i < n else Color(1, 1, 1, 0.14))
 		if n >= Melhoria.MAX:
 			HUD.escreve(self, Vector2(m, 232), "NÍVEL MÁXIMO!", 26, Color.WHITE, 0.5, 0)
-			draw_multiline_string(HUD.fonte(), Vector2(20, 276), "Tico está orgulhoso de você. Bzzt!", HORIZONTAL_ALIGNMENT_CENTER, size.x - 40, 21, 3, Color(1, 1, 1, 0.8))
+			draw_multiline_string(HUD.fonte(), Vector2(20, 276), "Seu equipamento chegou ao máximo.", HORIZONTAL_ALIGNMENT_CENTER, size.x - 40, 21, 3, Color(1, 1, 1, 0.8))
 			return
 		var tx: Array = Melhoria.texto(tipo, n + 1, forja.jogo.heroi.quem)
 		HUD.escreve(self, Vector2(m, 218), tx[0], 24, Color.WHITE, 0.5, 0)
@@ -195,7 +195,7 @@ func fecha() -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.02, 0.1, 0.72))
 	var y: float = maxf(34.0, _cartas[0].position.y - 44.0) if not _cartas.is_empty() else 40.0
-	HUD.escreve(self, Vector2(size.x * 0.5 - 506, y), "Forja do Tico", 44, HUD.OURO, 0.0, 10)
+	HUD.escreve(self, Vector2(size.x * 0.5 - 506, y), "Forja do Tempo", 44, HUD.OURO, 0.0, 10)
 	HUD.lasca(self, Vector2(size.x * 0.5 + 300, y), 16)
 	HUD.escreve(self, Vector2(size.x * 0.5 + 324, y), str(Melhoria.lascas()), 32, Color.WHITE, 0.0, 8)
 	HUD.engrenagem(self, Vector2(size.x * 0.5 + 424, y), 17)

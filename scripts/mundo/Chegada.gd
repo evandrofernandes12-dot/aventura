@@ -103,7 +103,7 @@ static func monta(m: Mundo) -> void:
 	if not tem():
 		return
 	var pi: Vector2 = _p(279.5 if Mundo.regiao == 4 else 327.0)
-	m.abre_portal(Mundo.no_chao(pi.x, pi.y), ["", "volta", "volta_norte", "volta_vale", "volta_deserto"][Mundo.regiao], ["", "VILA DO PRESENTE", "MONTANHAS DO NORTE", "VALE DOS DENTES", "IMPÉRIO DO SOL PARADO"][Mundo.regiao])
+	m.abre_portal(Mundo.no_chao(pi.x, pi.y), ["", "volta", "volta_norte", "volta_vale", "volta_deserto"][Mundo.regiao], ["", "VILA DOS TEMPOS ATUAIS", "MONTANHAS DO NORTE", "VALE DOS DINOSSAUROS", "IMPÉRIO DO SOL ETERNO"][Mundo.regiao])
 	var f: Forma = m._forma()
 	_arena(m, f, arena(), 11.3)
 	if Mundo.regiao != 4:

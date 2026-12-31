@@ -36,28 +36,21 @@ func _ready() -> void:
 					b.anima(0.03, 0.0, true, 0.0)
 			cam.fov = 24
 			cam.look_at_from_position(Vector3(0, 1.62, -4.2), Vector3(0, 1.56, 0))
-		"pets": # Estudio.tscn -- pets saida.png giro classe:pose... (parado, senta, anda, corre, bote, paira, voa, mergulha, ruge)
+		"pets": # Estudio.tscn -- pets saida.png giro heroi:velocidade[:fase]...
 			for i in a.size() - 3:
 				var q: PackedStringArray = a[i + 3].split(":")
-				var p := Pet.cria(null, q[0])
+				var p := Pet.new()
 				add_child(p)
-				p.set_physics_process(false)
-				p.position = Vector3(((a.size() - 4) * 0.5 - i) * 2.1, 0.0, 0)
+				p.veste(q[0])
+				p.set_process(false)
+				p.position = Vector3(((a.size() - 4) * 0.5 - i) * 1.5, 0.75, 0)
 				p.rotation_degrees.y = float(a[2])
 				p._t = 1.2
-				p._vel = Vector3(0, 0, {"anda": -2.4, "corre": -9.0, "voa": -8.0, "mergulha": -15.0, "paira": -0.5}.get(q[1], 0.0))
-				p.voa = 1.0 if q[1] in ["paira", "voa", "mergulha"] else 0.0
-				p.position.y = 0.6 * p.voa
-				p._sentado = 1.0 if q[1] == "senta" else 0.0
-				p._boca = 0.6 if q[1] == "ruge" else 0.0
-				if q[1] in ["bote", "mergulha"]:
-					p.estado = "ataca"
-					p._acao = 1.0
-					p.position.y = 1.0
+				p._vel = Vector3(0, 0, -float(q[1]))
 				p._fase = float(q[2]) if q.size() > 2 else 0.6
 				p._posa(0.0)
 			cam.fov = 26
-			cam.look_at_from_position(Vector3(0, 1.1, -(a.size() - 3) * 1.55 - 1.0), Vector3(0, 0.75, 0))
+			cam.look_at_from_position(Vector3(0, 1.1, -(a.size() - 3) * 1.35 - 0.6), Vector3(0, 0.95, 0))
 		"elenco": # Estudio.tscn -- elenco saida.png valete odila:conversa rainha... (id[/nível][:acao[:giro[:tempo]]])
 			for i in a.size() - 2:
 				var q: PackedStringArray = a[i + 2].split(":")

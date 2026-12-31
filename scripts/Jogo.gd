@@ -1,13 +1,13 @@
 class_name Jogo
 extends Node3D
-## Cena principal: menu, Vila do Presente (parte 1), Montanhas do Norte (parte 2), Vale dos Dentes (parte 3) Império do Sol Parado (parte 4) Ilhas do Amanhã (parte 5) e Torre da Rainha (parte 6), ligados por portais.
+## Cena principal: menu, Vila dos Tempos Atuais (parte 1), Montanhas do Norte (parte 2), Vale dos Dinossauros (parte 3) Império do Sol Eterno (parte 4) Ilhas do Futuro (parte 5) e Torre da Rainha (parte 6), ligados por portais.
 ## Atalhos de teste (não aparecem para o jogador): no computador `-- ir=campo`, no navegador `?ir=campo`.
 ##   ir = menu | vila | campo | circulo | norte | runas | gigante | vale | ovos | muro | rex | deserto | espelhos | templo | futuro | ilhas | guardiao | torre | rainha | festa · heroi = valete | mago | trovao | flamejante · toque = 1 · robo = 1 · foto = arquivo.png
 
 const SOMBRAS: Array[Vector3] = [Vector3(-14, 0, -24), Vector3(17, 0, -34), Vector3(-7, 0, -50)]
 const INICIO := Vector3(0, 0.2, 47)
 const ALDEOES: Array = [
-	["odila", "Vovó Odila", Vector3(-4.6, 0, 37.2), 150.0],
+	["odila", "Vovó Dila", Vector3(-4.6, 0, 37.2), 150.0],
 	["bento", "Bento", Vector3(10.6, 0, 31.2), 72.0],
 	["cora", "Cora", Vector3(3.9, 0, 19.2), 200.0],
 ]
@@ -33,7 +33,7 @@ const ALDEOES_DESERTO: Array = [
 const INICIO_FUTURO := Vector3(0, 1.2, 49.5)
 const ALDEOES_FUTURO: Array = [
 	["iris", "Íris", Vector3(3.8, 0, 31.6), 190.0],
-	["zeca", "Zeca-9", Vector3(-10.7, 0, 34.0), 270.0],
+	["zeca", "AJ", Vector3(-10.7, 0, 34.0), 270.0],
 	["lumi", "Lumi", Vector3(1.9, 0, 22.6), 170.0],
 ]
 const INICIO_TORRE := Vector3(0, 1.2, 47)
@@ -82,7 +82,7 @@ var camera := CameraAventura.new()
 var hud := HUD.new()
 var toque := Toque.new()
 var menu: Menu
-var tico := Tico.new()
+var pet := Pet.new()
 var sombras: Array[Sombra] = []
 var aldeoes: Array[Boneco] = []
 var perto_de: Node3D
@@ -143,8 +143,8 @@ func _ready() -> void:
 		for m in b.find_children("*", "MeshInstance3D", true, false):
 			(m as MeshInstance3D).visibility_range_end = 48.0
 		aldeoes.append(b)
-	add_child(tico)
-	tico.visible = false
+	add_child(pet)
+	pet.visible = false
 	var tela := CanvasLayer.new()
 	add_child(tela)
 	hud.jogo = self
@@ -317,20 +317,22 @@ func _comeca(continua: bool, lugar: String) -> void:
 	camera.alvo = heroi
 	camera.solta = false
 	camera.encaixa()
-	tico.alvo = heroi
-	tico.visible = true
+	pet.alvo = heroi
+	pet.veste(heroi.quem)
+	pet.visible = true
 	if Mundo.regiao == 6:
 		Mascara.veste(heroi.boneco)
-	if Mundo.regiao == 6: # o Tico respira dentro de uma bolha
+	if Mundo.regiao == 6: # o pet respira dentro de uma bolha
 		var bolha := MeshInstance3D.new()
 		var bs := SphereMesh.new()
-		bs.radius = 0.42
-		bs.height = 0.84
+		bs.radius = 0.62
+		bs.height = 1.24
 		bolha.mesh = bs
 		bolha.material_override = Abissal.bolhas(1, 1.0, 1.0, 0.1).mesh.surface_get_material(0)
 		bolha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		tico.add_child(bolha)
-	tico.global_position = heroi.global_position + Vector3(2, 3, 0)
+		bolha.position.y = 0.17
+		pet.add_child(bolha)
+	pet.global_position = heroi.global_position + Vector3(2, 3, 0)
 	toque.visible = true
 	if fase >= LIVRE and Mundo.regiao == 0:
 		mundo.fenda_chao.queue_free()
@@ -349,10 +351,10 @@ func _comeca(continua: bool, lugar: String) -> void:
 		if not Save.le("epilogo", false): # só na primeira vez
 			_festa()
 	if fase == CHEGAR_TORRE and Mundo.regiao == 5:
-		_fala([["Tico", "Bzzt... Aqui os meus ponteiros não sabem para onde ir. É o lugar onde o tempo parou."],
-			["Rainha Sem Hora", "Então você veio mesmo. Olhe em volta. Guardei um pedacinho de cada época. Só os bonitos."],
-			["Rainha Sem Hora", "A escada até mim está trancada por quatro Selos. Um em cada pedaço. Boa sorte, viajante."],
-			["Tico", "Cada selo parece pedir uma coisa que a gente JÁ sabe fazer: voar, quebrar, brilhar e atravessar!"]],
+		_fala([["Pet", "Sinta o ar. Nada se move aqui. É o lugar onde o tempo parou."],
+			["Rainha do Tempo", "Então você veio mesmo. Olhe em volta. Guardei um pedacinho de cada época. Só os bonitos."],
+			["Rainha do Tempo", "A escada até mim está trancada por quatro Selos. Um em cada pedaço. Boa sorte, viajante."],
+			["Pet", "Cada selo pede uma coisa que você já aprendeu: voar, quebrar, brilhar e atravessar."]],
 			func() -> void:
 				fase = SELOS
 				Som.toca("missao")
@@ -360,22 +362,22 @@ func _comeca(continua: bool, lugar: String) -> void:
 				hud.avisa("Voe até as quatro ilhas e abra os Selos", 4.0)
 				_grava())
 	if fase == CHEGAR_FUTURO and Mundo.regiao == 4:
-		_fala([["Tico", "Bzzt! BZZT! Carros que voam! Ilhas que voam! Até EU me sinto antigo aqui!"],
-			["Tico", "Não chegue muito na beirada: lá embaixo só tem nuvem. Pule de ilha em ilha até a cidade!"]])
+		_fala([["Pet", "Carros que voam. Ilhas que flutuam. Este é o futuro que a Rainha escolheu."],
+			["Pet", "Não chegue muito na beirada: lá embaixo só tem nuvem. Pule de ilha em ilha até a cidade."]])
 	if fase == CHEGAR_DESERTO and Mundo.regiao == 3:
-		_fala([["Tico", "Bzzt! Areia! Eu avisei! Areia nas asas, areia nas engrenagens..."],
-			["Tico", "Olhe o céu: aquele sol é um relógio sem ponteiros. Ele parou! Siga as tochas, tem um oásis no fim da trilha."]])
+		_fala([["Pet", "Areia até onde a vista alcança. E nenhum sinal de vida."],
+			["Pet", "Olhe o céu: aquele sol é um relógio sem ponteiros. Ele parou! Siga as tochas, tem um oásis no fim da trilha."]])
 	if fase == CHEGAR_VALE and Mundo.regiao == 2:
-		_fala([["Tico", "Bzzt! Que calor! Olha essas plantas... e aquele vulcão! Chegamos ao Vale dos Dentes!"],
-			["Tico", "Estou vendo fumaça de acampamento lá no fim da trilha. Cuidado com a lava no caminho!"]])
+		_fala([["Pet", "Que calor. Olhe essas plantas, e aquele vulcão. Chegamos ao Vale dos Dinossauros."],
+			["Pet", "Estou vendo fumaça de acampamento lá no fim da trilha. Cuidado com a lava no caminho!"]])
 	if fase == CHEGAR and Mundo.regiao == 1:
-		_fala([["Tico", "Brrr-zzt! Que frio! Pulamos para as Montanhas do Norte, na época dos vikings!"],
-			["Tico", "Tem uma aldeia no fim desta trilha. Quebre os barris no caminho: as Lascas do Tempo melhoram o seu equipamento!"]])
+		_fala([["Pet", "Esse frio corta. Viemos parar nas Montanhas do Norte, na época dos vikings."],
+			["Pet", "Tem uma aldeia no fim desta trilha. Quebre os barris no caminho: as Lascas do Tempo melhoram o seu equipamento!"]])
 	if arg("cena") != "" and arg("foto") == "" and not continua: # atalho para rever: ?ir=muro&cena=rex ou ?ir=espelhos&cena=naja
 		_mostra_cena()
 	if lugar == "vila" and not continua:
-		_fala([["Tico", "Bzzt! Acordou! A Fenda puxou você do seu universo e jogou aqui! O relógio da praça parou, e o céu... o céu rachou!"],
-			["Tico", "A Vovó Odila está ao lado da torre do relógio. Vamos falar com ela?"]])
+		_fala([["Pet", "Você acordou. A Fenda puxou nós dois para cá. O relógio da praça parou, e o céu rachou."],
+			["Pet", "A Vovó Dila está ao lado da torre do relógio. Vamos falar com ela?"]])
 
 
 # ------------------------------------------------------------------ história
@@ -387,15 +389,15 @@ func _abre_portal_vila() -> void:
 
 
 func _abre_portal_norte() -> void:
-	mundo.abre_portal(Mundo.no_chao(Mundo.CIRCULO.x, Mundo.CIRCULO.y - 8.0), "vale", "VALE DOS DENTES")
+	mundo.abre_portal(Mundo.no_chao(Mundo.CIRCULO.x, Mundo.CIRCULO.y - 8.0), "vale", "VALE DOS DINOSSAUROS")
 
 
 func _abre_portal_deserto() -> void: # do lado oposto ao Rei Dentada
-	mundo.abre_portal(Mundo.no_chao(8.0, -62.0), "deserto", "IMPÉRIO DO SOL PARADO")
+	mundo.abre_portal(Mundo.no_chao(8.0, -62.0), "deserto", "IMPÉRIO DO SOL ETERNO")
 
 
 func _abre_portal_futuro() -> void:
-	mundo.abre_portal(Mundo.no_chao(8.5, -66.0), "futuro", "ILHAS DO AMANHÃ")
+	mundo.abre_portal(Mundo.no_chao(8.5, -66.0), "futuro", "ILHAS DO FUTURO")
 
 
 func _abre_portal_torre() -> void:
@@ -416,7 +418,7 @@ func _rumo_mar() -> String:
 
 
 func _nome_mar() -> String:
-	return "FOSSA SOMBRIA" if _rumo_mar() == "mar" else "PORTO SEM VOLTA"
+	return "MAR SOMBRIO" if _rumo_mar() == "mar" else "PORTO SEM VOLTA"
 
 
 func _monta_porto(continua: bool, lugar: String) -> void:
@@ -426,9 +428,9 @@ func _monta_porto(continua: bool, lugar: String) -> void:
 	add_child(abismo)
 	abismo.monta()
 	if abismo.etapa == 0:
-		_fala.call_deferred([["Tico", "O portal da torre está debaixo d'água. Ninguém prende o ar até lá embaixo."],
-			["Tico", "Este era o porto dos mergulhadores. Eles usavam máscaras. Se sobrou alguma, está em pedaços por aí."],
-			["Rainha Sem Hora", "Procure à vontade. Os donos ainda não largaram."]])
+		_fala.call_deferred([["Pet", "O portal da torre está debaixo d'água. Ninguém prende o ar até lá embaixo."],
+			["Pet", "Este era o porto dos mergulhadores. Eles usavam máscaras. Se sobrou alguma, está em pedaços por aí."],
+			["Rainha do Tempo", "Procure à vontade. Os donos ainda não largaram."]])
 
 
 func _monta_mar(continua: bool, lugar: String) -> void:
@@ -439,9 +441,9 @@ func _monta_mar(continua: bool, lugar: String) -> void:
 	add_child(abismo)
 	abismo.monta()
 	if abismo.etapa == 0:
-		_fala.call_deferred([["Tico", "O portal da torre foi puxado para cá. Estamos no fundo do mar."],
-			["Tico", "Segure PULAR para nadar para cima. A barra azul é o seu ar: encha nas bolhas que saem das pedras."],
-			["Rainha Sem Hora", "Ninguém desce até aqui e volta. Eu mesma parei de contar os que tentaram."]])
+		_fala.call_deferred([["Pet", "O portal da torre foi puxado para cá. Estamos no fundo do mar."],
+			["Pet", "Segure PULAR para nadar para cima. A barra azul é o seu ar: encha nas bolhas que saem das pedras."],
+			["Rainha do Tempo", "Ninguém desce até aqui e volta. Eu mesma parei de contar os que tentaram."]])
 
 
 func _monta_torre(mortas: int) -> void:
@@ -453,7 +455,7 @@ func _monta_torre(mortas: int) -> void:
 	subida.monta(mortas)
 	cacos = subida.pegos()
 	if fase >= FIM_JOGO:
-		mundo.abre_portal(Mundo.no_chao(0, 36.0), "festa", "VILA DO PRESENTE")
+		mundo.abre_portal(Mundo.no_chao(0, 36.0), "festa", "VILA DOS TEMPOS ATUAIS")
 	_flocos = Neve.flocos() # areia dourada do tempo, subindo
 	(_flocos.mesh as SphereMesh).material = Mundo.luz(Color(1.0, 0.78, 0.4), 1.4)
 	_flocos.amount = 44
@@ -506,8 +508,8 @@ func _festa() -> void:
 		heroi.gesto = ""
 		hud.subtitulo = ""
 		Save.grava("epilogo", true)
-		_fala([["Tico", "Conseguimos. Bzzt! E olhe quem veio para a festa: gente de TODAS as épocas!"],
-			["Tico", "Os portais ficaram mansinhos. Dá para visitar todo mundo quando quiser. Vamos falar com a Aurora?"]],
+		_fala([["Pet", "Conseguimos. E olhe quem veio para a festa: gente de todas as épocas."],
+			["Pet", "Os portais se acalmaram. Dá para visitar cada época quando quiser. Vamos falar com a Aurora?"]],
 			func() -> void: hud.avisa("Converse com todos e explore à vontade!", 6.0)), null)
 
 
@@ -639,7 +641,7 @@ func _monta_vale(mortas: int) -> void:
 	add_child(trovoada)
 	trovoada.position = Mundo.no_chao(Vale.TOCA.x, Vale.TOCA.y)
 	trovoada.rotation_degrees.y = 60.0
-	trovoada.set_meta("nome", "Trovoada")
+	trovoada.set_meta("nome", "Triceratops")
 	trovoada.set_meta("acao", "MONTAR")
 	if fase >= MURO:
 		_nascem()
@@ -775,10 +777,10 @@ func _cena_do_rex() -> void:
 		[7.7, func() -> void: camera.treme(1.2)],
 	], func() -> void:
 		r.solta()
-		_fala([["Tico", "BUM! Muralha? Que muralha? Boa, Trovoada!"],
-			["Tico", "Mas... Bzzt! Você ouviu esse GRITO? O Rei Dentada arrebentou as correntes da Rainha!"],
-			["Tico", "Ela tem medo da lava. Desça e atravesse pulando pelas pedras, ou voando."],
-			["Tico", "O Rei Dentada corre sempre em linha reta. Fique na frente das pedras da arena e saia na hora: ele bate e fica tonto!"]]), r)
+		_fala([["Pet", "A muralha caiu. Boa, Triceratops!"],
+			["Pet", "Você ouviu esse grito? O Rei Dentada arrebentou as correntes da Rainha!"],
+			["Pet", "Ela tem medo da lava. Desça e atravesse pulando pelas pedras, ou voando."],
+			["Pet", "O Rei Dentada corre sempre em linha reta. Fique na frente das pedras da arena e saia na hora: ele bate e fica tonto!"]]), r)
 
 
 func _vale(dt: float) -> void:
@@ -826,7 +828,7 @@ func _vale(dt: float) -> void:
 		Som.toca("caco")
 		Efeito.faisca(self, n.global_position + Vector3(0, 0.6, 0), Color(1.0, 0.85, 0.4), 22)
 		heroi.cura(2)
-		hud.avisa("Ovo resgatado  %d de 3" % cacos if cacos < 3 else "Os três ovos! Leve até a Trovoada")
+		hud.avisa("Ovo resgatado  %d de 3" % cacos if cacos < 3 else "Os três ovos! Leve até a Triceratops")
 		_atualiza_objetivo()
 		_grava()
 	if fase == OVOS and cacos >= 3 and estado == "jogo" and heroi.vida > 0 and heroi.global_position.distance_to(trovoada.global_position) < 5.0:
@@ -837,9 +839,9 @@ func _vale(dt: float) -> void:
 		Efeito.faisca(self, trovoada.global_position + Vector3(0, 1.5, 0), Color(1.0, 0.85, 0.4), 40)
 		_atualiza_objetivo()
 		_grava()
-		_fala([["Tico", "Crec... crec... CREC! Nasceram! Três filhotes de tricerátops!"],
-			["Kira", "Olhe só! A Trovoada nunca deixou ninguém subir nela. Agora ela confia em você."],
-			["Tico", "Chegue perto dela e aperte MONTAR. Em cima dela, INVESTIR derruba até a muralha!"]])
+		_fala([["Pet", "As cascas racharam... Nasceram! Três filhotes."],
+			["Kira", "Olhe só! A Triceratops nunca deixou ninguém subir nela. Agora ela confia em você."],
+			["Pet", "Chegue perto dela e aperte MONTAR. Em cima dela, INVESTIR derruba até a muralha!"]])
 
 
 func _venceu_rex() -> void:
@@ -854,10 +856,10 @@ func _venceu_rex() -> void:
 	heroi.boneco.rotation.y = camera.giro + PI
 	hud.avisa("O feitiço quebrou! Rei Dentada está livre!", 3.4)
 	await get_tree().create_timer(3.2).timeout
-	_fala([["Tico", "Os olhos dele mudaram de cor... Ele não era mau! Era a coleira da Rainha."],
-		["Rainha Sem Hora", "Até o meu bichinho virou seu amigo? Que coisa mais... irritante."],
-		["Rainha Sem Hora", "Vou esperar você onde o sol nunca se põe. Traga água, viajante. MUITA água."],
-		["Tico", "Sol que nunca se põe? Bzzt... Isso me parece um deserto. Odeio areia nas engrenagens!"]],
+	_fala([["Pet", "Os olhos dele mudaram de cor... Ele não era mau! Era a coleira da Rainha."],
+		["Rainha do Tempo", "Até o meu bichinho virou seu amigo? Que coisa mais... irritante."],
+		["Rainha do Tempo", "Vou esperar você onde o sol nunca se põe. Traga água, viajante. MUITA água."],
+		["Pet", "Sol que nunca se põe? Isso me parece um deserto."]],
 		func() -> void: 
 			_abre_portal_deserto()
 			Som.toca("portal")
@@ -903,9 +905,9 @@ func _pegou_runa(n: Node3D) -> void:
 	if cacos >= 3:
 		fase = GIGANTE
 		Som.toca("missao")
-		_fala([["Tico", "As três runas! Elas acordaram alguma coisa... do outro lado do abismo."],
-			["Tico", "A ponte caiu, mas agora você tem asas! Pule da beirada e voe até lá."],
-			["Tico", "Quando o Gigante socar o chão, PULE a onda. Os punhos dele ficam presos: é a hora de atacar!"]])
+		_fala([["Pet", "As três runas! Elas acordaram alguma coisa... do outro lado do abismo."],
+			["Pet", "A ponte caiu, mas agora você tem asas! Pule da beirada e voe até lá."],
+			["Pet", "Quando o Gigante socar o chão, PULE a onda. Os punhos dele ficam presos: é a hora de atacar!"]])
 	_atualiza_objetivo()
 	_grava()
 
@@ -925,7 +927,7 @@ func caiu_no_abismo(p: Vector3) -> void:
 	heroi.vida = maxi(1, heroi.vida - Nivel.fere(1))
 	Som.toca("derrota", -8.0)
 	camera.encaixa()
-	hud.avisa("Tico puxou você de volta!" if Mundo.regiao != 2 else "Ai, quente! Tico puxou você de volta!", 2.0)
+	hud.avisa(pet.quem() + " puxou você de volta!", 2.0)
 
 
 func _venceu_naja() -> void:
@@ -940,10 +942,10 @@ func _venceu_naja() -> void:
 	heroi.boneco.rotation.y = camera.giro + PI
 	hud.avisa("A Naja virou areia!", 3.4)
 	await get_tree().create_timer(3.2).timeout
-	_fala([["Tico", "Olhe o sol! Ele tremeu! O tempo está querendo andar de novo!"],
-		["Rainha Sem Hora", "Vila, gelo, dentes, areia... Você sempre chega. Por quê?"],
-		["Rainha Sem Hora", "Não importa. No futuro, eu já venci. Quer ver? As ilhas do amanhã flutuam sobre o nada."],
-		["Tico", "Ilhas que flutuam? No FUTURO? Bzzt... Será que lá tem peças novas para mim?"]],
+	_fala([["Pet", "Olhe o sol! Ele tremeu! O tempo está querendo andar de novo!"],
+		["Rainha do Tempo", "Vila, gelo, dentes, areia... Você sempre chega. Por quê?"],
+		["Rainha do Tempo", "Não importa. No futuro, eu já venci. Quer ver? As ilhas do futuro flutuam sobre o nada."],
+		["Pet", "Ilhas que flutuam. Ela está falando do futuro."]],
 		func() -> void:
 			_abre_portal_futuro()
 			Som.toca("portal")
@@ -960,13 +962,13 @@ func _venceu_guardiao() -> void:
 	Som.toca("vitoria")
 	heroi.gesto = "vitoria"
 	heroi.boneco.rotation.y = camera.giro + PI
-	hud.avisa("O amanhã está livre!", 3.4)
+	hud.avisa("O futuro está livre!", 3.4)
 	await get_tree().create_timer(3.2).timeout
-	_fala([["Rainha Sem Hora", "Não. NÃO! Este era o futuro em que eu vencia! Eu escolhi ele com tanto cuidado..."],
-		["Tico", "Então o futuro mudou! Bzzt! Dá para mudar o futuro!"],
-		["Rainha Sem Hora", "Chega de épocas. Você sabe onde eu moro, viajante. A torre no meio de todos os tempos."],
-		["Rainha Sem Hora", "Suba, se tiver coragem. Lá em cima não existe ontem nem amanhã. Só EU."],
-		["Tico", "A torre dela... a gente viu essa torre no horizonte desde o começo. Mas o portal está cheio de água."]],
+	_fala([["Rainha do Tempo", "Não. NÃO! Este era o futuro em que eu vencia! Eu escolhi ele com tanto cuidado..."],
+		["Pet", "Então o futuro mudou. Dá para mudar o futuro."],
+		["Rainha do Tempo", "Chega de épocas. Você sabe onde eu moro, viajante. A torre no meio de todos os tempos."],
+		["Rainha do Tempo", "Suba, se tiver coragem. Lá em cima não existe ontem nem amanhã. Só EU."],
+		["Pet", "A torre dela... a gente viu essa torre no horizonte desde o começo. Mas o portal está cheio de água."]],
 		func() -> void:
 			_abre_portal_fim()
 			_atualiza_objetivo()
@@ -986,9 +988,9 @@ func _venceu_gigante() -> void:
 	heroi.boneco.rotation.y = camera.giro + PI
 	hud.avisa("O Gigante de Gelo caiu!", 3.4)
 	await get_tree().create_timer(3.2).timeout
-	_fala([["Rainha Sem Hora", "Meu gigante... derretido por alguém com asas?"],
-		["Rainha Sem Hora", "Aproveite o voo. Na próxima época, tudo tem dentes. MUITOS dentes."],
-		["Tico", "Bzzt... Dentes? Ela está falando de DINOSSAUROS?!"]],
+	_fala([["Rainha do Tempo", "Meu gigante... derretido por alguém com asas?"],
+		["Rainha do Tempo", "Aproveite o voo. Na próxima época, tudo tem dentes. MUITOS dentes."],
+		["Pet", "Dentes? Ela está falando de dinossauros."]],
 		func() -> void:
 			_abre_portal_norte()
 			Som.toca("portal")
@@ -1033,9 +1035,9 @@ func _atualiza_objetivo() -> void:
 		CHEGAR_VALE:
 			hud.muda_objetivo("Fale com Kira no acampamento")
 		OVOS:
-			hud.muda_objetivo("Resgate os ovos dos ninhos  (%d de 3)" % cacos if cacos < 3 else "Leve os ovos para a Trovoada")
+			hud.muda_objetivo("Resgate os ovos dos ninhos  (%d de 3)" % cacos if cacos < 3 else "Leve os ovos para a Triceratops")
 		MURO:
-			hud.muda_objetivo("Monte na Trovoada e derrube a muralha")
+			hud.muda_objetivo("Monte na Triceratops e derrube a muralha")
 		REX:
 			hud.muda_objetivo("Atravesse a lava e enfrente o Rei Dentada")
 		CHEGAR_DESERTO:
@@ -1051,7 +1053,7 @@ func _atualiza_objetivo() -> void:
 		GUARDIAO:
 			hud.muda_objetivo("Siga a ponte de luz e vença o Guardião")
 		CONHECER:
-			hud.muda_objetivo("Fale com a Vovó Odila na praça")
+			hud.muda_objetivo("Fale com a Vovó Dila na praça")
 		CACAR:
 			hud.muda_objetivo("Vença as Sombras no campo  (%d de 3)" % cacos)
 		FECHAR:
@@ -1180,7 +1182,12 @@ func _fala(lista: Array, depois: Callable = Callable()) -> void:
 	heroi.livre = false
 	toque.solta_tudo()
 	toque.visible = false
-	hud.conversa(lista, func() -> void:
+	var falas: Array = []
+	for f: Array in lista: # "Pet" vira o nome do bicho deste herói
+		falas.append([pet.nome() if f[0] == "Pet" else f[0], f[1]])
+	if lista[0][0] == "Pet":
+		pet.chama()
+	hud.conversa(falas, func() -> void:
 		estado = "jogo"
 		heroi.livre = true
 		heroi.gesto = ""
@@ -1216,11 +1223,11 @@ func _conversa_com(b: Boneco) -> void:
 	match b.quem:
 		"odila":
 			if fase == CONHECER:
-				_fala([[n, "Então você é %s! O relógio me avisou que viria ajuda de outro universo. Você viu o céu? A Rainha Sem Hora voltou." % (("a " if arma["ela"] else "o ") + nome)],
+				_fala([[n, "Então você é %s! O relógio me avisou que viria ajuda de outro universo. Você viu o céu? A Rainha do Tempo voltou." % (("a " if arma["ela"] else "o ") + nome)],
 					[n, "Ela rasgou o tempo. Todas as épocas do mundo estão se misturando!"],
 					[n, "Três Sombras saíram da fenda e tomaram o campo, depois da ponte. Cada uma guarda um Caco do Tempo."],
 					[n, str(arma["arma"]) + (" Vá, e volte inteira!" if arma["ela"] else " Vá, e volte inteiro!")],
-					["Tico", "Dica: quando os olhos da Sombra brilharem forte, ela vai atacar. Role para o lado ou levante o escudo!"]],
+					["Pet", "Dica: quando os olhos da Sombra brilharem forte, ela vai atacar. Role para o lado ou levante o escudo!"]],
 					func() -> void:
 						fase = CACAR
 						Som.toca("missao")
@@ -1246,7 +1253,7 @@ func _conversa_com(b: Boneco) -> void:
 					[n, "Ela acordou um Gigante de Gelo do outro lado do abismo. A ponte caiu, e ninguém chega lá."],
 					[n, "Três runas podem chamá-lo para a luta. Estão nas ilhas do céu, onde viking nenhum alcança."],
 					[n, "Mas você não é viking! Tome as Asas do Vento. Eram da minha avó, a única que voou."],
-					["Tico", "PULE e, no ar, aperte de novo. Segure para subir! As asas cansam: a barra azul mostra o fôlego."]],
+					["Pet", "PULE e, no ar, aperte de novo. Segure para subir! As asas cansam: a barra azul mostra o fôlego."]],
 					func() -> void:
 						fase = RUNAS
 						heroi.tem_voo = true
@@ -1276,10 +1283,10 @@ func _conversa_com(b: Boneco) -> void:
 		"kira":
 			if fase == CHEGAR_VALE:
 				_fala([[n, "Quieto! Você cheira a neve e a relógio. Então veio pelo anel de luz."],
-					[n, "Uma mulher sem hora pôs uma coleira no Rei Dentada, o nosso guardião. Agora ele destrói tudo."],
-					[n, "E as sombras dela vestiram pele de raptor e roubaram os três ovos da Trovoada, a tricerátops."],
-					[n, "O caminho para o Rei Dentada está fechado por uma muralha. Só a Trovoada tem força para derrubar."],
-					["Tico", "Então a gente salva os ovos, ela ajuda a gente! Siga as luzes douradas na selva."]],
+					[n, "Uma rainha pôs uma coleira no Rei Dentada, o nosso guardião. Agora ele destrói tudo."],
+					[n, "E as sombras dela vestiram pele de raptor e roubaram os três ovos da Triceratops."],
+					[n, "O caminho para o Rei Dentada está fechado por uma muralha. Só a Triceratops tem força para derrubar."],
+					["Pet", "Então a gente salva os ovos, ela ajuda a gente! Siga as luzes douradas na selva."]],
 					func() -> void:
 						fase = OVOS
 						Som.toca("missao")
@@ -1289,7 +1296,7 @@ func _conversa_com(b: Boneco) -> void:
 			elif fase == OVOS:
 				_fala([[n, "Os ninhos ficam embaixo das luzes douradas. São dois raptores em cada um."], [n, "Eles pulam para morder! Levante o escudo na hora do bote, que eles ficam tontos."]])
 			elif fase == MURO:
-				_fala([[n, "Suba na Trovoada e vá pela trilha até a muralha. Ela sabe o que fazer."]])
+				_fala([[n, "Suba na Triceratops e vá pela trilha até a muralha. Ela sabe o que fazer."]])
 			elif fase == REX:
 				_fala([[n, "O Rei Dentada só corre reto. Meu pai dizia: não corra dele, corra para o lado."], [n, "Não machuque demais o coitado. Quebre a coleira, e ele volta a ser quem era."]])
 			else:
@@ -1297,11 +1304,11 @@ func _conversa_com(b: Boneco) -> void:
 		"zahra":
 			if fase == CHEGAR_DESERTO:
 				_fala([[n, "Água fresca primeiro, perguntas depois. Beba. O oásis está secando, mas ainda dá para um."],
-					[n, "Sou Zahra, construí este templo. Uma mulher sem hora parou o sol no meio-dia. Nunca mais anoiteceu."],
+					[n, "Sou Zahra, construí este templo. Uma rainha parou o sol no meio-dia. Nunca mais anoiteceu."],
 					[n, "Quem dormia nas pirâmides acordou confuso, e uma Naja gigante guarda o pedaço de tempo que ela roubou."],
 					[n, "A porta do templo só abre com a luz do sol. Três espelhos levavam a luz até lá, mas estão tortos."],
 					[n, "Tome o Escudo do Sol. Levante perto dos inimigos: o clarão deixa todos tontos!"],
-					["Tico", "Seguimos o raio de luz, vencemos as múmias e giramos os espelhos. Moleza! Eu acho."]],
+					["Pet", "Siga o raio de luz, vença as múmias e gire os espelhos."]],
 					func() -> void:
 						fase = ESPELHOS
 						heroi.tem_sol = true
@@ -1338,7 +1345,7 @@ func _conversa_com(b: Boneco) -> void:
 					[n, "Só que ontem a lenda começou a apagar. A Rainha mandou drones e trancou os três Núcleos do Tempo."],
 					[n, "Sem eles, as ilhas caem, e este futuro nunca acontece. As barreiras param tudo, menos quem for rápido demais."],
 					[n, "Tome o Impulso Cometa. Eu inventei lendo sobre VOCÊ. Então... quem inventou primeiro? Deixa para lá."],
-					["Tico", "PULE e, no ar, aperte ROLAR: você vira um cometa! Atravessa barreiras e nada te acerta."]],
+					["Pet", "PULE e, no ar, aperte ROLAR: você vira um cometa! Atravessa barreiras e nada te acerta."]],
 					func() -> void:
 						fase = NUCLEOS
 						heroi.tem_impulso = true
@@ -1355,7 +1362,7 @@ func _conversa_com(b: Boneco) -> void:
 			else:
 				_fala([[n, "A lenda voltou a brilhar! E mudou um pouquinho: agora diz que você conversou comigo. Eu estou na LENDA!"]])
 		"zeca":
-			_fala([[n, "BIP. Cardápio de hoje: sopa azul, sopa rosa ou sopa. Recomendo a azul."], [n, "Zeca-9 cozinha há trezentos anos. Zeca-9 nunca provou. Zeca-9 confia."]],
+			_fala([[n, "BIP. Cardápio de hoje: sopa azul, sopa rosa ou sopa. Recomendo a azul."], [n, "AJ cozinha há trezentos anos. AJ nunca provou. AJ confia."]],
 				func() -> void:
 					if heroi.vida < heroi.vida_max():
 						heroi.cura(99)
@@ -1367,7 +1374,7 @@ func _conversa_com(b: Boneco) -> void:
 			elif fase == GUARDIAO:
 				_fala([[n, "Quando ele joga bolinhas de luz, dá para rebater com o escudo. Três seguidas e ele cai de bumbum!"]])
 			else:
-				_fala([[n, "Eu fiz um trabalho da escola sobre você! Tirei nove. Errei a cor do seu cabelo."], [n, "Se cair da ilha, não tem problema: o seu besouro puxa. Está na página doze."]])
+				_fala([[n, "Eu fiz um trabalho da escola sobre você! Tirei nove. Errei a cor do seu cabelo."], [n, "Se cair da ilha, não tem problema: o seu companheiro puxa. Está na página doze."]])
 		"grum":
 			_fala([[n, "Grum fazer comida! Hoje: fruta. Ontem: fruta. Grum não come amigo dinossauro."], [n, "Pega fruta. Fruta boa."]],
 				func() -> void:
@@ -1381,7 +1388,7 @@ func _conversa_com(b: Boneco) -> void:
 			elif fase >= MURO:
 				_fala([[n, "Os filhotes já sabem correr! Dei nome: Faísca, Trovão e... Batata."]])
 			else:
-				_fala([[n, "Raptor é rápido, mas é bobo! Se ele pular e você sair do lado, ele fica parado olhando."], [n, "Um dia eu vou montar na Trovoada. Ela ainda não sabe disso."]])
+				_fala([[n, "Raptor é rápido, mas é bobo! Se ele pular e você sair do lado, ele fica parado olhando."], [n, "Um dia eu vou montar na Triceratops. Ela ainda não sabe disso."]])
 		"cora":
 			if fase >= LIVRE:
 				_fala([[n, "Eu vi daqui! Você pulou e BUM! O chão rachou todinho! Me ensina?"]])
@@ -1500,8 +1507,8 @@ func _pegou_caco() -> void:
 		fase = FECHAR
 		Som.toca("missao")
 		_atualiza_objetivo()
-		_fala([["Tico", "Os três cacos! Eles estão apontando para o Círculo de Pedra, no fim do caminho."],
-			["Tico", "Chegando lá, PULE e aperte ATACAR no ar. O golpe no chão fecha a Fenda!"]])
+		_fala([["Pet", "Os três cacos! Eles estão apontando para o Círculo de Pedra, no fim do caminho."],
+			["Pet", "Chegando lá, PULE e aperte ATACAR no ar. O golpe no chão fecha a Fenda!"]])
 	_atualiza_objetivo()
 	_grava()
 
@@ -1540,8 +1547,8 @@ func _fecha_fenda() -> void:
 		Som.toca("portal"))
 	t.tween_callback(func() -> void:
 		_fala([["???", "Que barulhinho irritante... Quem ousa mexer no MEU tempo?"],
-			["Rainha Sem Hora", "Alguém de outro universo, com %s? Venha, então. Tenho todo o tempo do mundo." % Classe.DADOS[heroi.quem]["minha"]],
-			["Tico", "Bzzt... Ela viu a gente! E olha: a Fenda virou um portal! Vamos entrar?"]],
+			["Rainha do Tempo", "Alguém de outro universo, com %s? Venha, então. Tenho todo o tempo do mundo." % Classe.DADOS[heroi.quem]["minha"]],
+			["Pet", "Ela viu a gente. E olhe: a Fenda virou um portal. Vamos entrar."]],
 			func() -> void:
 				_atualiza_objetivo()
 				hud.avisa("Fim da primeira parte · entre no portal!", 5.0)))
@@ -1824,8 +1831,8 @@ func _foto() -> void:
 		if arg("faz") != "" and i == quando - (int(arg("antes")) if arg("antes") != "" else 14):
 			for a: String in arg("faz").split("+"):
 				Controle.aperta(a)
-	if arg("sotico") != "":
-		tico.visible = false
+	if arg("sopet") != "":
+		pet.visible = false
 		if hud.falando():
 			hud.falas.clear()
 		estado = "jogo"

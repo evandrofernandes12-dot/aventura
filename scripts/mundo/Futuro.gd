@@ -1,6 +1,6 @@
 class_name Futuro
 extends RefCounted
-## Ilhas do Amanhã: ilhas que flutuam sobre um mar de nuvens, com a cidade do futuro ao fundo.
+## Ilhas do Futuro: ilhas que flutuam sobre um mar de nuvens, com a cidade do futuro ao fundo.
 
 const CAMINHO: Array[Vector2] = [Vector2(0, 58), Vector2(0, 47), Vector2(-4, 38), Vector2(0, 29), Vector2(0, 20), Vector2(0, 10), Vector2(0, -26), Vector2(0, -36), Vector2(0, -68)]
 const PRACA := Vector2(0, 38)

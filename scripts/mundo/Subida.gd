@@ -2,7 +2,7 @@ class_name Subida
 extends Node3D
 ## Parte 6 em ação: quatro Selos do Tempo (um por época, cada um pede a magia aprendida lá), a escadaria e a Rainha.
 
-const NOMES: Array[String] = ["do Norte", "do Vale", "do Deserto", "do Amanhã"]
+const NOMES: Array[String] = ["do Norte", "do Vale", "do Deserto", "do Futuro"]
 const DICAS: Array[String] = ["O selo está lá no alto: PULE e VOE até ele!", "Quebre a pedra: PULE e ATAQUE no ar!", "Levante o ESCUDO: a luz limpa o espelho!", "PULE e aperte ROLAR no ar para atravessar!"]
 static var viu: bool = false # já assistiu à entrada da Rainha nesta partida
 var jogo: Jogo
@@ -288,9 +288,9 @@ func pega(i: int) -> void:
 		if _cupula != null:
 			_cupula.queue_free()
 			_cupula = null
-		jogo._fala([["Tico", "Os quatro selos! E olhe: uma escada feita de HORAS. Ela sobe até o topo da torre!"],
-			["Tico", "Ela sai da praça do meio, ao norte. Lá em cima está a Rainha."],
-			["Tico", "Eu estou com medo. Mas estou com medo DO SEU LADO. É bem diferente."]]), null)
+		jogo._fala([["Pet", "Os quatro selos! E olhe: uma escada feita de HORAS. Ela sobe até o topo da torre!"],
+			["Pet", "Ela sai da praça do meio, ao norte. Lá em cima está a Rainha."],
+			["Pet", "Eu vou com você até o fim."]]), null)
 
 
 func ergue_escada(festa: bool) -> void:
@@ -340,7 +340,7 @@ func _comeca_luta(r: Rainha) -> void:
 	r.global_position = r.casa + Vector3(0, 0, -4)
 	r._muda("flutua")
 	Som.toca("rainha", 2.0)
-	jogo.hud.avisa("RAINHA SEM HORA", 2.6)
+	jogo.hud.avisa("RAINHA DO TEMPO", 2.6)
 
 
 func _entrada() -> void:
@@ -370,16 +370,16 @@ func _entrada() -> void:
 			Efeito.faisca(jogo, c + Vector3(0, 2.0, 0), Boneco.VIOLETA.lightened(0.3), 60)],
 		[6.2, func() -> void:
 			Som.toca("rainha", 3.0, 0.9)
-			jogo.hud.titulo = "RAINHA SEM HORA"],
+			jogo.hud.titulo = "RAINHA DO TEMPO"],
 	], func() -> void:
 		r.global_position = c
 		r._muda("dorme")
 		jogo.camera._treme = 0.0
-		jogo._fala([["Rainha Sem Hora", "Vila. Gelo. Dentes. Areia. Amanhã. Você atravessou tudo só para chegar... aqui."],
-			["Rainha Sem Hora", "Sabe por que o relógio da sua vila não tem ponteiros? Porque EU arranquei."],
-			["Rainha Sem Hora", "Se a hora não passa, ninguém vai embora. Ninguém envelhece. Ninguém... diz adeus."],
-			["Tico", "Bzzt... Ela parece triste. Mas o mundo inteiro está preso nessa tristeza!"],
-			["Rainha Sem Hora", "Pois fique também, viajante. PARA SEMPRE."]],
+		jogo._fala([["Rainha do Tempo", "Vila. Gelo. Dentes. Areia. Amanhã. Você atravessou tudo só para chegar... aqui."],
+			["Rainha do Tempo", "Sabe por que o relógio da sua vila não tem ponteiros? Porque EU arranquei."],
+			["Rainha do Tempo", "Se a hora não passa, ninguém vai embora. Ninguém envelhece. Ninguém... diz adeus."],
+			["Pet", "Ela parece triste. Mas o mundo inteiro está preso nessa tristeza."],
+			["Rainha do Tempo", "Pois fique também, viajante. PARA SEMPRE."]],
 			func() -> void: _comeca_luta(r)), r)
 
 
@@ -437,9 +437,9 @@ func despedida() -> void:
 			["Aurora", "Meu nome é Aurora. Meu pai construiu o relógio da vila. Ele adoeceu numa noite de inverno."],
 			["Aurora", "Pedi só mais uma hora com ele. Uma. Subi na torre e arranquei os ponteiros."],
 			["Aurora", "A hora não passou. Ele não partiu... e também não acordou. Nunca mais. E eu continuei segurando."],
-			["Tico", "Bzzt... Parar o tempo não guardou ninguém. Só parou."],
-			["Aurora", "Eu tinha uma irmãzinha, sabia? Ela fazia bolo de fubá. Odila. Deve ter me esquecido."],
-			["Tico", "ODILA?! A VOVÓ ODILA?! Ela está ESPERANDO você!"],
+			["Pet", "Parar o tempo não guardou ninguém. Só parou."],
+			["Aurora", "Eu tinha uma irmãzinha, sabia? Ela fazia bolo de fubá. Dila. Deve ter me esquecido."],
+			["Pet", "Dila? A Vovó Dila? Ela ainda está esperando você."],
 			["Aurora", "...Então tome. São os ponteiros. Deixe a hora passar, viajante. Eu estou pronta."]],
 			_ceu_abre), r)
 
@@ -460,6 +460,6 @@ func _ceu_abre() -> void:
 				Efeito.faisca(jogo, Torre.selo(i) + Vector3(0, 3, 0), Torre.LUZ[i], 40)
 			jogo.hud.titulo = "O TEMPO VOLTOU A ANDAR"],
 	], func() -> void:
-		jogo._fala([["Tico", "Tique... taque... Você ouviu? É o SEGUNDO mais bonito que eu já escutei!"],
+		jogo._fala([["Pet", "Você ouviu? O relógio voltou a bater."],
 			["Aurora", "Faz tanto tempo que eu não descia. Vocês... me levam para casa?"]],
 			func() -> void: jogo.viaja("festa", true)), null)

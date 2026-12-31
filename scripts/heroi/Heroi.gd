@@ -653,7 +653,7 @@ func monta(m: Trovoada) -> void:
 	global_position = m.global_position + Vector3(0, 0.1, 0)
 	boneco.rotation.y = m.rotation.y
 	boneco.position.y = 1.42
-	_forma.radius = 0.8 # a Trovoada é larga: não passa por dentro das coisas
+	_forma.radius = 0.8 # a Triceratops é larga: não passa por dentro das coisas
 	Controle.limpa()
 	Som.toca("triceratops", -2.0)
 	Efeito.poeira(jogo, global_position, 10, 1.6)

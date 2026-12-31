@@ -1,6 +1,6 @@
 class_name Deserto
 extends RefCounted
-## Império do Sol Parado: oásis, dunas com espelhos, portão do templo, avenida das bolas de pedra e a arena da Naja.
+## Império do Sol Eterno: oásis, dunas com espelhos, portão do templo, avenida das bolas de pedra e a arena da Naja.
 
 const CAMINHO: Array[Vector2] = [Vector2(0, 58), Vector2(0, 38), Vector2(-4, 30), Vector2(-3, 18), Vector2(4, 4), Vector2(-3, -12), Vector2(0, -24), Vector2(0, -38), Vector2(0, -70)]
 const PRACA := Vector2(0, 28)

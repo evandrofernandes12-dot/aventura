@@ -1,6 +1,6 @@
 class_name Porto
 extends RefCounted
-## Porto Sem Volta: o cais abandonado de onde se desce para a Fossa Sombria. Quatro trechos, de noite e com temporal.
+## Porto Sem Volta: o cais abandonado de onde se desce para o Mar Sombrio. Quatro trechos, de noite e com temporal.
 ## vila dos pescadores → estaleiro → quebra-mar → farol
 
 const ARENA := Vector2(0, -199)

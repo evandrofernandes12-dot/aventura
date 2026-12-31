@@ -1,7 +1,7 @@
 class_name Abissal
 extends RefCounted
-## A Fossa Sombria: um vale comprido no fundo do mar, em seis partes. O chão é uma fórmula, como nas outras épocas.
-## recife morto → floresta de algas → cemitério de navios → cidade afundada → fossa → covil do Kraken
+## O Mar Sombrio: um vale comprido no fundo do mar, em seis partes. O chão é uma fórmula, como nas outras épocas.
+## recife morto → floresta de algas → cemitério de navios → cidade submersa → fossa → covil do Kraken
 
 const ARENA := Vector2(0, -376)
 const COVIL := Vector2(0, -391) # onde o Kraken fica

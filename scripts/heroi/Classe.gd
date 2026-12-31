@@ -7,12 +7,12 @@ const ANTIGAS: Dictionary = {"guerreiro": "valete", "arqueiro": "trovao"} # prog
 const DADOS: Dictionary = {
 	"valete": {
 		"nome": "Valete Neon", "curto": "Valete", "ela": false, "cor": Color(0.1, 0.85, 1.0),
-		"desc": ["Bastão de neon", "Cartas dos quatro naipes", "Chuva do Baralho"],
+		"desc": ["Bastão de neon", "Cartas dos quatro naipes", "Chuva de Baralhos"],
 		"botao": "CARTAS", "tecla": "J atacar · K escudo · L cartas · Q onda · R especial", "alcance": 14.0, "recarga": 1.5, "botao2": "ONDA", "recarga2": 5.0,
 		"arma": "Esse bastão de neon não é deste mundo. Só ele pode vencer as Sombras.",
 		"dica": "Cada carta faz uma coisa: espadas corta, copas cura, ouros explode e paus prende! ONDA bate o bastão no chão e o som corre até os inimigos.",
 		"golpe": "O golpe do bastão no chão", "bater": "bater o bastão no chão", "minha": "um bastão de neon", "melhora": "Bastão",
-		"grito": "CHUVA DO BARALHO!",
+		"grito": "CHUVA DE BARALHOS!",
 	},
 	"mago": {
 		"nome": "Mago das Runas", "curto": "Mago", "ela": false, "cor": Color(0.16, 0.85, 0.5),

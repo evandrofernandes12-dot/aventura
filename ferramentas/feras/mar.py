@@ -1,4 +1,4 @@
-"""Fundo do mar: peixe-lanterna, caranguejo couraçado, mergulhador afogado, capitão, kraken e tentáculo."""
+"""Fundo do mar: Demônio do Mar (peixe-lanterna), Patas de Tesoura (caranguejo), Mergulhador Zumbi, capitão, kraken e tentáculo."""
 from oficina import *
 R=np.random.default_rng(7)
 def cobre(v,n,ao):

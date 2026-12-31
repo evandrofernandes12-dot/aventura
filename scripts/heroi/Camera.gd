@@ -138,8 +138,8 @@ func _physics_process(dt: float) -> void:
 	global_transform = Transform3D(b, p)
 	sacode(dt)
 	alvo.boneco.transparency_perto(_dist)
-	if is_instance_valid(alvo.jogo.tico) and alvo.jogo.arg("sotico") == "": # colado na tela, o Tico taparia tudo
-		alvo.jogo.tico.visible = alvo.jogo.tico.global_position.distance_to(global_position) > 2.7
+	if is_instance_valid(alvo.jogo.pet) and alvo.jogo.arg("sopet") == "": # colado na tela, o pet taparia tudo
+		alvo.jogo.pet.visible = alvo.jogo.pet.global_position.distance_to(global_position) > 2.7
 
 
 ## Quanto a câmera pode recuar com essa inclinação sem atravessar parede.

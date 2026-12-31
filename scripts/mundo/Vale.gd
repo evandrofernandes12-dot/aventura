@@ -1,6 +1,6 @@
 class_name Vale
 extends RefCounted
-## Vale dos Dentes: acampamento, selva com ninhos, muralha de pedra, rio de lava e a arena do Rei Dentada.
+## Vale dos Dinossauros: acampamento, selva com ninhos, muralha de pedra, rio de lava e a arena do Rei Dentada.
 
 const CAMINHO: Array[Vector2] = [Vector2(0, 58), Vector2(0, 38), Vector2(-4, 30), Vector2(-3, 18), Vector2(5, 4), Vector2(-2, -12), Vector2(0, -26), Vector2(0, -38), Vector2(0, -68)]
 const PRACA := Vector2(0, 28)

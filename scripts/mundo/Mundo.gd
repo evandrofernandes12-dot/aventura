@@ -10,7 +10,7 @@ const MADEIRA := Color(0.42, 0.26, 0.16)
 const PEDRA := Color(0.56, 0.54, 0.62)
 
 # medidas do lugar atual; `prepara` troca tudo antes de montar
-static var regiao: int = 0 # 0 = Vila do Presente, 1 = Montanhas do Norte, 2 = Vale dos Dentes, 3 = Império do Sol Parado, 4 = Ilhas do Amanhã, 5 = Torre da Rainha, 6 = Fossa Sombria, 7 = Porto Sem Volta
+static var regiao: int = 0 # 0 = Vila dos Tempos Atuais, 1 = Montanhas do Norte, 2 = Vale dos Dinossauros, 3 = Império do Sol Eterno, 4 = Ilhas do Futuro, 5 = Torre da Rainha, 6 = Mar Sombrio, 7 = Porto Sem Volta
 var mar: ShaderMaterial # nuvens embaixo da torre
 static var salvo: bool = false # a Rainha foi vencida: a Fenda sumiu do céu
 static var CAMINHO: Array[Vector2] = CAMINHO_VILA
@@ -510,8 +510,8 @@ func _vila() -> void:
 		f.caixa(Vector3(0.95, 0.85, 0.95), Vector3(b[0], 0.42, b[1]), Color(0.66, 0.46, 0.27), Vector3(0, b[2], 0), 0.05)
 		_cilindro(b[0], b[1], 0.6, 1.2)
 	f.no(self)
-	_texto("VILA DO PRESENTE", Vector3(0, 2.74, 14.6), 0.0)
-	_texto("VILA DO PRESENTE", Vector3(0, 2.74, 14.4), 180.0)
+	_texto("VILA DOS TEMPOS ATUAIS", Vector3(0, 2.74, 14.6), 0.0)
+	_texto("VILA DOS TEMPOS ATUAIS", Vector3(0, 2.74, 14.4), 180.0)
 	# postes de luz
 	for p: Vector2 in [Vector2(-6.4, 28), Vector2(6.4, 28), Vector2(-6.4, 40.5), Vector2(6.4, 40.5), Vector2(-3.2, 17.5), Vector2(3.2, 17.5)]:
 		_poste(p.x, p.y)
@@ -521,8 +521,8 @@ func _texto(t: String, pos: Vector3, giro: float) -> void:
 	var l := Label3D.new()
 	l.text = t
 	l.font_size = 64
-	l.pixel_size = 0.0042
-	l.modulate = Color(0.28, 0.13, 0.07)
+	l.pixel_size = 0.0042 * minf(1.0, 16.0 / t.length()) # cabe na tábua
+	l.modulate = Color(0.86, 0.72, 0.46)
 	l.outline_size = 0
 	l.position = pos
 	l.rotation_degrees.y = giro

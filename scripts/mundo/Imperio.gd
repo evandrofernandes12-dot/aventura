@@ -227,12 +227,12 @@ func _abre_porta() -> void:
 		[8.3, func() -> void:
 			Som.toca("naja", 3.0, 0.85)
 			jogo.camera.treme(0.8)
-			jogo.hud.titulo = "NAJA DO SOL PARADO"],
+			jogo.hud.titulo = "NAJA SOLAR"],
 	], func() -> void:
 		p.queue_free()
 		if n.estado != "espera":
 			n._muda("espera")
 		jogo.camera._treme = 0.0
-		jogo._fala([["Tico", "A luz abriu a porta... e acordou a Naja gigante! Você viu o tamanho dela?"],
-			["Tico", "Cuidado na avenida: bolas de pedra rolam de um lado para o outro. Espere passar e corra!"],
-			["Tico", "A Naja está lá no fim. Se ela te encarar, levante o ESCUDO e devolva o olhar!"]]), n)
+		jogo._fala([["Pet", "A luz abriu a porta... e acordou a Naja gigante! Você viu o tamanho dela?"],
+			["Pet", "Cuidado na avenida: bolas de pedra rolam de um lado para o outro. Espere passar e corra!"],
+			["Pet", "A Naja está lá no fim. Se ela te encarar, levante o ESCUDO e devolva o olhar!"]]), n)

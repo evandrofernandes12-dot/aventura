@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://o2gpacr114lo"
-path="res://.godot/imported/leao.wav-102d4eeb15ced6a7104ad16c51f40211.sample"
+uid="uid://d0bgk34tj0q2s"
+path="res://.godot/imported/fenix.wav-ee90f36543574a80b4f8f091a6f503d7.sample"
 
 [deps]
 
-source_file="res://assets/sons/leao.wav"
-dest_files=["res://.godot/imported/leao.wav-102d4eeb15ced6a7104ad16c51f40211.sample"]
+source_file="res://assets/sons/fenix.wav"
+dest_files=["res://.godot/imported/fenix.wav-ee90f36543574a80b4f8f091a6f503d7.sample"]
 
 [params]
 

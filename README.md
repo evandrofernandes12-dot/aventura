@@ -7,47 +7,52 @@ Aventura 3D original para jogar no navegador do celular, do tablet ou do computa
 **Jogar:** https://evandrofernandes12-dot.github.io/aventura/ (celular deitado)
 
 ## História
-O tempo rachou. A Rainha Sem Hora abriu fendas que misturam todas as épocas do mundo. Uma delas puxou um herói de outro
-universo, que precisa fechá-las uma a uma com a ajuda do besouro Tico.
+O tempo rachou. A Rainha do Tempo abriu fendas que misturam todas as épocas do mundo. Uma delas puxou um herói de outro
+universo, que precisa fechá-las uma a uma com a ajuda de um pet que voa ao seu lado: morcego (Valete), coruja (Mago), águia (Trovão) ou fênix (Flamejante).
+
+## Versão 0.16.0
+**Pets:** no lugar do besouro Tico, cada herói tem um bicho pequeno que voa ao lado dele e dá as dicas (`scripts/heroi/Pet.gd`). O corpo é esculpido e coberto
+pena por pena, ou tufo por tufo de pelo (`ferramentas/pets/pets.py`; quem desenha a pena é `assets/pets/pena.gdshader`). Nas falas, quem se chama
+"Pet" vira o nome do bicho. **Nomes novos** de fases, chefões, inimigos do mar e moradores; nomes de classes, arquivos e do progresso salvo continuam os antigos.
 
 ## Versão 0.15.1
 **Porto Sem Volta:** fase nova antes do mar (`Porto.gd` = lugar, `Cais.gd` = missão). Vila dos pescadores, estaleiro, quebra-mar e farol: em cada parte há uma
-peça da Máscara das Profundezas (`Mascara.gd`), a última com o Faroleiro Maldito. Sem ela não se entra na Fossa Sombria.
+peça da Máscara das Profundezas (`Mascara.gd`), a última com o Faroleiro Maldito. Sem ela não se entra no Mar Sombrio.
 **Falas de luta:** os heróis falam nos golpes, poderes e especiais (`assets/sons/falas`, geradas por `ferramentas/gera_falas.py`).
 **Cenas de cinema** nos especiais (`Poder.gd`) e na morte dos chefões (`Final.gd`). **Baús e potes** próprios de cada época (`Achado.gd`). **Logo nova.**
 
 ## Versão 0.14.0
-**Fossa Sombria:** época nova no fundo do mar, entre as Ilhas do Amanhã e a Torre (`Abissal.gd` = lugar, `Abismo.gd` = missão). Seis partes: recife morto,
-floresta de algas, cemitério de navios, cidade afundada, fossa e covil do Kraken. Nada-se segurando PULAR; a barra azul é o ar, que enche nos respiros.
+**Mar Sombrio:** época nova no fundo do mar, entre as Ilhas do Futuro e a Torre (`Abissal.gd` = lugar, `Abismo.gd` = missão). Seis partes: recife morto,
+floresta de algas, cemitério de navios, cidade submersa, fossa e covil do Kraken. Nada-se segurando PULAR; a barra azul é o ar, que enche nos respiros.
 **Travessia:** as épocas 2 a 5 começam mais longe: emboscada em três levas → três Âncoras da Fenda → o Vigia (`Travessia.gd`).
 
 ## Versão 0.13.0
 **Clima novo:** tudo mais sombrio e sério (sem sangue), com chefões, inimigos e heróis esculpidos. **Dificuldade** no menu (três níveis, `scripts/nucleo/Nivel.gd`):
 inimigos que cercam, desviam e emendam golpes, chefões que ficam piores a cada parte da luta.
 
-1. **Vila do Presente:** ponte, campo com três Sombras e o Círculo de Pedra.
+1. **Vila dos Tempos Atuais:** ponte, campo com três Sombras e o Círculo de Pedra.
 2. **Montanhas do Norte:** aldeia viking, Asas do Vento, três runas nas ilhas do céu, abismo e o Gigante de Gelo.
-3. **Vale dos Dentes:** acampamento na selva, ninhos de raptores, Trovoada (tricerátops de montar), rio de lava e o Rei Dentada.
-4. **Império do Sol Parado:** oásis, Escudo do Sol, múmias, três espelhos que levam a luz até o templo, avenida das bolas de pedra e a Naja.
-5. **Ilhas do Amanhã:** cidade do futuro, Impulso Cometa, drones, três Núcleos do Tempo, ponte de luz e o Guardião do Amanhã.
-6. **Torre da Rainha Sem Hora:** quatro ilhas, quatro Selos (voar, quebrar, iluminar e atravessar), a escada das horas, a batalha final e o encerramento, com festa na vila.
+3. **Vale dos Dinossauros:** acampamento na selva, ninhos de raptores, a Triceratops (de montar), rio de lava e o Rei Dentada.
+4. **Império do Sol Eterno:** oásis, Escudo do Sol, múmias, três espelhos que levam a luz até o templo, avenida das bolas de pedra e a Naja.
+5. **Ilhas do Futuro:** cidade do futuro, Impulso Cometa, drones, três Núcleos do Tempo, ponte de luz e o Guardião do Amanhã.
+6. **Torre da Rainha do Tempo:** quatro ilhas, quatro Selos (voar, quebrar, iluminar e atravessar), a escada das horas, a batalha final e o encerramento, com festa na vila.
 
 **Missão comprida em cada época (2 a 5):** trilha com abismo de pedras → emboscada e resgate de um morador preso → sinos na ordem das luzes → o chefe da
 aldeia pede ajuda e manda juntar cinco coisas → o chefe entrega o poder → a missão da época → o Capitão da Rainha → o chefão.
 
-**Forja do Tico** (botão FORJA, embaixo do mapa, longe de inimigos): gasta Lascas do Tempo (inimigos e vasos) e Engrenagens Douradas (baús, capitães e chefões).
+**Forja do Tempo** (botão FORJA, embaixo do mapa, longe de inimigos): gasta Lascas do Tempo (inimigos e vasos) e Engrenagens Douradas (baús, capitães e chefões).
 Armadura (+1 coração por nível), Arma (+15% de força por nível) e Golpes (Giro do Tempo, Fenda Profunda, Mestre do Poder, Eco do Tempo, Escudo Trovão), cinco níveis cada.
 
 **Heróis multiversais** (escolhe um no menu; não troca no meio da luta e o progresso vale para todos):
 
 | Herói | Ataque | Poder (recarrega sozinho) | Segundo golpe | Especial (enche acertando golpes) |
 |---|---|---|---|---|
-| **Valete Neon** | bastão de neon | cartas, uma por vez: ♠ corta, ♥ cura, ♦ explode, ♣ prende | ONDA: bate o bastão no chão e a onda sonora corre até os inimigos | Chuva do Baralho |
+| **Valete Neon** | bastão de neon | cartas, uma por vez: ♠ corta, ♥ cura, ♦ explode, ♣ prende | ONDA: bate o bastão no chão e a onda sonora corre até os inimigos | Chuva de Baralhos |
 | **Mago das Runas** | runas de luz | pedras que giram em volta, ferem e seguram dois golpes | ABISMO: portal embaixo deles, queda do céu; chefão é puxado por correntes | Runa Gigante |
 | **Trovão** | raio que pula para outro inimigo | tornado que puxa todos | LANÇA: molda um raio e arremessa | Tempestade |
 | **Flamejante** | bola de fogo que explode | ergue e arremessa com a mente | MENTE: ergue vários, choca no ar e esmaga; no chefão, rochas | Fênix de Fogo |
 
-Os companheiros (leão, coruja e águia) estão fora do jogo por enquanto; o código e os modelos continuam em `Pet.gd` e `assets/pets`.
+Pets: morcego (Valete), coruja (Mago), águia (Trovão) e fênix (Flamejante). Só acompanham; não lutam.
 
 | Ação | Toque | Teclado |
 |---|---|---|
@@ -73,7 +78,7 @@ Os companheiros (leão, coruja e águia) estão fora do jogo por enquanto; o có
 - Pessoas: `ferramentas/pessoas/receitas.py` (aparência e roupa) → `pessoa.py` → `empacota.py` → `assets/pessoas`. `scripts/heroi/Boneco.gd` dá os movimentos.
 - Inimigos e chefões: `ferramentas/feras` esculpe (campo de distância) → `assets/feras` (`.glb`). `scripts/inimigos/Fera.gd` veste o corpo.
 - Golpes de longe: `scripts/heroi/Tiro.gd`. Poderes e especiais: `scripts/heroi/Poder.gd`. Efeitos e armas: `scripts/heroi/Multi.gd`. Nomes e números: `Classe.gd`.
-- Companheiros: `ferramentas/pets/pets.py` esculpe e pinta → `assets/pets` (`.glb`). `scripts/heroi/Pet.gd` dá os movimentos e a ajuda na luta.
+- Pets: `ferramentas/pets/pets.py` esculpe e pinta → `assets/pets` (`.glb`). `scripts/heroi/Pet.gd` dá o voo.
 - Trilha de chegada: `scripts/mundo/Chegada.gd`. Etapas da missão, vasos e baús: `scripts/mundo/Jornada.gd`. Melhorias: `scripts/heroi/Melhoria.gd` e `scripts/ui/Forja.gd`.
 - `testes/roda.sh`: mede cada movimento e faz um robô jogar do começo ao fim. Se falhar, nada é publicado.
 - Todo envio ao ramo `main` testa e publica (`.github/workflows/publicar.yml`).

@@ -1,9 +1,9 @@
 class_name Kraken
 extends Sombra
-## O Kraken da Fossa. Os braços desabam e ficam presos: é neles que se bate. Depois de muito apanhar, a cabeça cai
+## O Kraken. Os braços desabam e ficam presos: é neles que se bate. Depois de muito apanhar, a cabeça cai
 ## e fica aberta. Ele também varre o chão (nade para cima), solta tinta e puxa tudo para a boca.
 
-const NOME := "KRAKEN DA FOSSA"
+const NOME := "KRAKEN"
 var bracos: Array[Tentaculo] = []
 var _k := Vector3.ZERO # onde o corpo fica
 var _boca := Node3D.new()

@@ -1,11 +1,11 @@
 class_name Abismo
 extends Node3D
-## A Fossa Sombria em ação: seis partes seguidas, cada uma com seus bichos, sua tarefa e um portão no fim.
+## O Mar Sombrio em ação: seis partes seguidas, cada uma com seus bichos, sua tarefa e um portão no fim.
 ## Também cuida do ar, dos respiros e da escuridão, que aumenta conforme desce.
 
 enum { RECIFE, ALGAS, NAVIOS, CIDADE, FOSSA, KRAKEN, FEITO } # fica gravado: só acrescentar no fim
-const NOMES: Array[String] = ["RECIFE MORTO", "FLORESTA DE ALGAS", "CEMITÉRIO DE NAVIOS", "CIDADE AFUNDADA", "A FOSSA", "COVIL DO KRAKEN"]
-## Quem vive em cada parte: [tipo, afastado do meio, z, raio, grande]. l = lanterneiro, c = couraçado, a = afogado, h = afogado com arpão
+const NOMES: Array[String] = ["RECIFE MORTO", "FLORESTA DE ALGAS", "CEMITÉRIO DE NAVIOS", "CIDADE SUBMERSA", "A FOSSA", "COVIL DO KRAKEN"]
+## Quem vive em cada parte: [tipo, afastado do meio, z, raio, grande]. l = Demônio do Mar, c = Patas de Tesoura, a = Mergulhador Zumbi, h = Mergulhador Zumbi com arpão
 const BICHOS: Array = [
 	[["l", -4, 16, 11, false], ["l", 5, 9, 11, false], ["c", 0, -8, 11, false], ["l", -6, -20, 12, false], ["l", 6, -24, 12, false], ["c", -3, -38, 10, true], ["l", 5, -40, 10, false]],
 	[["l", -9, -72, 9, false], ["l", -5, -78, 9, false], ["l", 9, -90, 10, false], ["c", 5, -96, 10, false], ["l", -8, -112, 10, true], ["l", -3, -118, 10, false], ["l", 4, -108, 10, false]],
@@ -22,6 +22,7 @@ const ARMADILHAS: Array = [[-7, -244, 4], [8, -276, 5], [-6, -306, 4], [6, -322,
 const AR_DURA: Array[float] = [85.0, 70.0, 58.0]
 
 static var disse_casca: bool = false
+static var _vistos: Array[String] = []
 var jogo: Jogo
 var etapa: int = RECIFE
 var ar: float = 1.0
@@ -316,7 +317,7 @@ func _usa(n: Node3D) -> void:
 			t.tween_property(mexe, "rotation:z", 0.0, 0.4)
 			halo.queue_free()
 			_onda = 1
-			jogo.hud.avisa("O sino acordou os afogados!", 2.4)
+			jogo.hud.avisa("O sino acordou os mergulhadores zumbis!", 2.4)
 			_onda_em(p, ["a", "a", "h"] if Nivel.n == 0 else ["a", "a", "h", "a"])
 		CIDADE:
 			Som.toca("quebra", -4.0, 0.6)
@@ -411,7 +412,7 @@ func objetivo() -> String:
 		CIDADE:
 			return "Gire as rodas das comportas  (%d de 3)" % _ligados
 		FOSSA:
-			return "Desça a fossa e vença o Almirante Afogado"
+			return "Desça a fossa e vença o Almirante Zumbi"
 		KRAKEN:
 			return "Entre no covil e enfrente o Kraken"
 		FEITO:
@@ -459,6 +460,17 @@ func _escurece(k: float) -> void:
 	jogo.mundo._sol.light_energy = lerpf(jogo.mundo._sol.light_energy, lerpf(0.55, 1.15, raso), k)
 
 
+## Na primeira vez que cada bicho ataca, o nome dele aparece.
+func _apresenta() -> void:
+	for s in _guardas:
+		if not is_instance_valid(s) or s is Capitao or not s.alerta():
+			continue
+		var nome: String = "Demônio do Mar" if s is Lanterneiro else "Patas de Tesoura" if s is Couracado else "Mergulhador Zumbi"
+		if nome not in _vistos and _dica <= 0.0:
+			_vistos.append(nome)
+			_avisa(nome)
+
+
 func anima(dt: float) -> void:
 	_dica -= dt
 	var h: Heroi = jogo.heroi
@@ -471,6 +483,7 @@ func anima(dt: float) -> void:
 	if jogo.estado != "jogo" or h.vida <= 0 or not h.livre:
 		return
 	_respira(dt, h)
+	_apresenta()
 	_armadilhas(dt, h)
 	var n: Node3D = proximo() if etapa < KRAKEN else null
 	if n != null and not _esperando and h.global_position.distance_to(n.position) < 3.2:
@@ -594,9 +607,9 @@ func venceu() -> void:
 	h.gesto = "vitoria"
 	jogo.hud.avisa("O Kraken afundou", 3.4)
 	await get_tree().create_timer(3.2).timeout
-	jogo._fala([["Rainha Sem Hora", "Eu afoguei uma cidade inteira para esconder esse caminho."],
-		["Rainha Sem Hora", "Mil anos de silêncio. E você fez barulho."],
-		["Tico", "O fundo do mar termina na porta dela. A torre é o próximo passo."]],
+	jogo._fala([["Rainha do Tempo", "Eu afoguei uma cidade inteira para esconder esse caminho."],
+		["Rainha do Tempo", "Mil anos de silêncio. E você fez barulho."],
+		["Pet", "O fundo do mar termina na porta dela. A torre é o próximo passo."]],
 		func() -> void:
 			_abre_saida()
 			jogo._atualiza_objetivo()
@@ -609,4 +622,4 @@ func _abre_saida() -> void:
 	if jogo.fase < Jogo.FIM_JOGO:
 		jogo.mundo.abre_portal(p, "torre", "TORRE DA RAINHA")
 	else:
-		jogo.mundo.abre_portal(p, "volta", "VILA DO PRESENTE")
+		jogo.mundo.abre_portal(p, "volta", "VILA DOS TEMPOS ATUAIS")

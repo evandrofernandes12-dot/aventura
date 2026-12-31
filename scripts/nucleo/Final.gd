@@ -38,7 +38,7 @@ func _ready() -> void:
 	_luz.light_energy = 5.0 if quem is Rainha else 2.2
 	_luz.omni_range = 5.0 + 4.0 * _tam
 	add_child(_luz)
-	jogo.tico.visible = false
+	jogo.pet.visible = false
 	jogo.estado = "cena"
 	jogo.camera.solta = true
 	jogo.heroi.livre = false
@@ -156,7 +156,7 @@ func _quadro(a: float, longe: float, alto: float, campo: float, dt: float) -> vo
 
 func _acaba() -> void:
 	set_physics_process(false)
-	jogo.tico.visible = true
+	jogo.pet.visible = true
 	for s in _parados:
 		if is_instance_valid(s):
 			s.set_physics_process(true)

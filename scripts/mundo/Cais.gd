@@ -1,6 +1,6 @@
 class_name Cais
 extends Abismo
-## O Porto Sem Volta em ação: junta as peças da Máscara das Profundezas antes de descer para a Fossa Sombria.
+## O Porto Sem Volta em ação: junta as peças da Máscara das Profundezas antes de descer para o Mar Sombrio.
 ## Aproveita do Abismo os guardas, as ondas e os braços do Kraken que saem da água.
 
 enum { VILA, ESTALEIRO, QUEBRAMAR, FAROL, PRONTO } # fica gravado em "mascara": só acrescentar no fim
@@ -194,7 +194,7 @@ func _veste() -> void:
 	h.velocity = Vector3.ZERO
 	jogo.cine = true
 	jogo.camera.solta = true
-	jogo.tico.visible = false
+	jogo.pet.visible = false
 	jogo.hud.avisa("", 0.0)
 	var d: Vector3 = h.global_position - Vector3(_bau_farol.x, h.global_position.y, _bau_farol.y) # de costas para o baú
 	h.boneco.rotation.y = atan2(-d.x, -d.z)
@@ -221,17 +221,17 @@ func _veste() -> void:
 	jogo.hud.titulo = ""
 	jogo.hud.subtitulo = ""
 	jogo.cine = false
-	jogo.tico.visible = true
+	jogo.pet.visible = true
 	jogo.camera.fov = 62.0
 	jogo.camera.solta = false
 	jogo.camera.encaixa()
-	jogo._fala([["Tico", "Visor, cilindro e filtro. Encaixou tudo. O ar dura pouco: lá embaixo, encha nas bolhas das pedras."],
-		["Rainha Sem Hora", "O porto inteiro desceu com máscaras iguais a essa. Conte quantos voltaram."]],
+	jogo._fala([["Pet", "Visor, cilindro e filtro. Encaixou tudo. O ar dura pouco: lá embaixo, encha nas bolhas das pedras."],
+		["Rainha do Tempo", "O porto inteiro desceu com máscaras iguais a essa. Conte quantos voltaram."]],
 		func() -> void:
 			_abre_saida()
 			jogo._atualiza_objetivo()
 			Som.toca("portal")
-			jogo.hud.avisa("O caminho para a Fossa Sombria se abriu", 4.0))
+			jogo.hud.avisa("O caminho para o Mar Sombrio se abriu", 4.0))
 
 
 func _filma(t: float, luz: OmniLight3D) -> void:
@@ -247,7 +247,7 @@ func _filma(t: float, luz: OmniLight3D) -> void:
 
 
 func _abre_saida() -> void:
-	jogo.mundo.abre_portal(Mundo.no_chao(0, Porto.ARENA.y - 9.0), "mar", "FOSSA SOMBRIA")
+	jogo.mundo.abre_portal(Mundo.no_chao(0, Porto.ARENA.y - 9.0), "mar", "MAR SOMBRIO")
 
 
 # ------------------------------------------------------------------ portões
@@ -294,7 +294,7 @@ func prende(p: Vector3) -> Vector3:
 
 func objetivo() -> String:
 	if _esperando and vivos() > 0:
-		return "Vença os afogados  (faltam %d)" % vivos()
+		return "Vença os mergulhadores zumbis  (faltam %d)" % vivos()
 	match etapa:
 		VILA:
 			return "Ache o visor da máscara na vila  (0 de 3)"
@@ -304,7 +304,7 @@ func objetivo() -> String:
 			return "Atravesse o quebra-mar e gire a manivela" if faltam() > 0 else "Limpe o caminho  (faltam %d)" % vivos()
 		FAROL:
 			return "Vença o %s e pegue o filtro  (2 de 3)" % Capitao.NOMES[7] if vivos() > 0 else "Pegue o filtro de ar"
-	return "Desça para a Fossa Sombria"
+	return "Desça para o Mar Sombrio"
 
 
 func meta() -> Vector3:

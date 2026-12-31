@@ -98,9 +98,9 @@ func _exit_tree() -> void:
 			h.boneco.position.y = 0.0
 	if _filma:
 		jogo.cine = false
-		if is_instance_valid(jogo.tico):
-			jogo.tico.visible = true
-			jogo.tico.global_position = h.global_position - h.frente() * 1.5 + Vector3(0, 2.2, 0)
+		if is_instance_valid(jogo.pet):
+			jogo.pet.visible = true
+			jogo.pet.global_position = h.global_position - h.frente() * 1.5 + Vector3(0, 2.2, 0)
 		for n in _placas:
 			if is_instance_valid(n):
 				n.visible = true
@@ -127,7 +127,7 @@ func _concentra() -> void:
 			s.set_physics_process(false)
 			_gelados.append(s)
 	_penumbra(0.3)
-	jogo.tico.visible = false
+	jogo.pet.visible = false
 	for n in jogo.find_children("*", "Label3D", true, false):
 		if (n as Node3D).visible:
 			(n as Node3D).visible = false

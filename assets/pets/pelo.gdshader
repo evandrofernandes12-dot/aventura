@@ -1,27 +1,20 @@
 shader_type spatial;
-// Pelo e penas dos pets: cor do vértice vezes a textura de fios, projetada pela posição de repouso (UV e UV2).
+// Corpo por baixo das penas e do pelo, com relevo de fios. Posição de repouso em UV e UV2.x; o alfa da cor é a sombra.
 uniform sampler2D fios : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform float escala = 4.5;
-uniform float forca = 0.24;
+uniform vec3 borda = vec3(0.0);
 varying vec3 onde;
 varying float lado;
 
 void vertex() {
-	onde = vec3(UV, UV2.x) * escala;
+	onde = vec3(UV, UV2.x) * 9.0;
 	lado = abs(UV2.y);
 }
 
 void fragment() {
-	float a = texture(fios, onde.yz).r;
-	float b = texture(fios, onde.xy).r;
-	float t = mix(b, a, smoothstep(0.35, 0.75, lado));
-	vec3 c = COLOR.rgb;
-	if (!OUTPUT_IS_SRGB) {
-		c = pow(c, vec3(2.2));
-	}
-	ALBEDO = c * (1.0 + (t - 0.5) * 2.0 * forca);
-	ROUGHNESS = 0.88;
-	SPECULAR = 0.2;
-	RIM = 0.12;
-	RIM_TINT = 0.8;
+	float t = mix(texture(fios, onde.xy).r, texture(fios, onde.yz).r, smoothstep(0.35, 0.75, lado));
+	ALBEDO = pow(COLOR.rgb, vec3(1.25)) * (0.5 + t) * 2.3 * COLOR.a;
+	AO = COLOR.a;
+	ROUGHNESS = 0.85;
+	SPECULAR = 0.25;
+	EMISSION = ALBEDO * 0.22 + borda * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * COLOR.a * 0.5;
 }

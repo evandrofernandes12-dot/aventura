@@ -1,6 +1,6 @@
 class_name Naja
 extends Sombra
-## Naja do Sol Parado: mergulha na areia, brota embaixo do herói e tenta hipnotizar. O escudo devolve o olhar;
+## Naja Solar: mergulha na areia, brota embaixo do herói e tenta hipnotizar. O escudo devolve o olhar;
 ## quando erra o bote, fica com a cabeça presa na areia.
 
 const N: int = 18
@@ -21,7 +21,7 @@ func _ready() -> void:
 	tamanho = 2.2
 	vida = Nivel.chefe(30)
 	vida_max = vida
-	nome_chefe = "NAJA DO SOL PARADO"
+	nome_chefe = "NAJA SOLAR"
 	casa = global_position
 	_base = casa
 	_cabeca = casa - Vector3(0, 3, 0)
@@ -116,14 +116,14 @@ func _physics_process(dt: float) -> void:
 			if pode and jogo.fase == Jogo.TEMPLO:
 				_muda("acorda")
 				Som.toca("quebra", 0.0, 0.6)
-				jogo.hud.avisa("NAJA DO SOL PARADO", 2.6)
+				jogo.hud.avisa("NAJA SOLAR", 2.6)
 		"espera": # já saiu da areia e vigia a entrada
 			if pode and jogo.fase == Jogo.TEMPLO:
 				_muda("ergue")
 				t = -0.9
 				Som.toca("naja", 1.0)
 				jogo.camera.treme(0.3)
-				jogo.hud.avisa("NAJA DO SOL PARADO", 2.4)
+				jogo.hud.avisa("NAJA SOLAR", 2.4)
 		"nasce":
 			if t < 1.1:
 				_treme_areia(dt)

@@ -1,6 +1,6 @@
 class_name Torre
 extends RefCounted
-## Torre da Rainha Sem Hora: pedaços de todas as épocas flutuando em volta do lugar onde o tempo parou.
+## Torre da Rainha do Tempo: pedaços de todas as épocas flutuando em volta do lugar onde o tempo parou.
 
 const CAMINHO: Array[Vector2] = [Vector2(0, 56), Vector2(0, 44), Vector2(0, 30), Vector2(0, 23), Vector2(0, 10), Vector2(0, -3), Vector2(0, -38), Vector2(0, -56)]
 const PRACA := Vector2(0, 44)
@@ -49,7 +49,7 @@ static func monta(m: Mundo) -> void:
 	_patio(m)
 	_epocas(m)
 	_arena(m)
-	m.abre_portal(Mundo.no_chao(0, 55.8), "volta_futuro", "ILHAS DO AMANHÃ")
+	m.abre_portal(Mundo.no_chao(0, 55.8), "volta_futuro", "ILHAS DO FUTURO")
 
 
 static func _ilhas(m: Mundo) -> void:

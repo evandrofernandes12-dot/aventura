@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://d33i82ykc4k80"
-path="res://.godot/imported/leao.glb-55f6f0b3375800761ac55b785accaf7c.scn"
+uid="uid://b15sd7553n58y"
+path="res://.godot/imported/fenix.glb-b98c3a99fc4c1a64f8b2531172fdb3f8.scn"
 
 [deps]
 
-source_file="res://assets/pets/leao.glb"
-dest_files=["res://.godot/imported/leao.glb-55f6f0b3375800761ac55b785accaf7c.scn"]
+source_file="res://assets/pets/fenix.glb"
+dest_files=["res://.godot/imported/fenix.glb-b98c3a99fc4c1a64f8b2531172fdb3f8.scn"]
 
 [params]
 

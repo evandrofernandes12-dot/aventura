@@ -211,67 +211,35 @@ func _herois(j: Jogo, s: Sombra) -> void:
 	await quadros(5)
 
 
-## Os três companheiros (fora do jogo por enquanto, mas prontos para voltar): seguem, descansam, reaparecem quando ficam longe, ajudam na luta e respeitam o chefão.
+## O pet de cada herói: é o bicho certo, voa ao lado, acompanha a corrida e assina as dicas.
 func _pets(j: Jogo) -> void:
 	var h: Heroi = j.heroi
-	var guardadas: Array[Sombra] = j.sombras.duplicate()
 	var inicio: Vector3 = h.global_position
-	for c: String in ["guerreiro", "arqueiro", "mago"]:
-		var p := Pet.cria(j, c)
-		p.alvo = h
+	var quem: String = h.quem
+	var bichos: Dictionary = {"valete": "Morcego", "mago": "Coruja", "trovao": "Águia", "flamejante": "Fênix"}
+	ok("o pet do herói já está voando", j.pet.visible and j.pet.nome() == bichos[quem], j.pet.nome())
+	for c: String in Classe.TODAS:
+		j.pet.veste(c)
 		h.global_position = inicio + Vector3(0, 0.1, 0)
 		h.velocity = Vector3.ZERO
-		h.vida = Heroi.VIDA_MAX
 		h.olha(Vector3.FORWARD)
-		j.add_child(p)
-		j.sombras.clear()
-		await quadros(10)
-		p.chega()
-		await quadros(330)
-		var d: float = p.global_position.distance_to(h.global_position)
-		ok(p.nome() + " descansa ao lado", d > 0.8 and d < 2.4 and p.voa == 0.0 and absf(p.global_position.y - Mundo.altura(p.global_position.x, p.global_position.z)) < 0.25, [snappedf(d, 0.01), p.voa])
+		await quadros(120)
+		var d: Vector3 = j.pet.global_position - h.global_position
+		ok(bichos[c] + " voa ao lado", j.pet.nome() == bichos[c] and Vector2(d.x, d.z).length() > 0.6 and Vector2(d.x, d.z).length() < 1.6 and d.y > 1.2 and d.y < 2.2, d)
 		Controle.mover_toque = Vector2(0, 1)
 		var pior: float = 0.0
-		for i in 120:
+		for i in 100:
 			await quadros(1)
-			pior = maxf(pior, p.global_position.distance_to(h.global_position))
+			pior = maxf(pior, j.pet.global_position.distance_to(h.global_position))
 		Controle.mover_toque = Vector2.ZERO
-		ok(p.nome() + " acompanha a corrida", pior < 5.0 and p.visible, snappedf(pior, 0.01))
-		h.global_position = inicio + Vector3(0, 6.0, 0)
-		p.global_position += Vector3(0, 0, 60)
-		await quadros(110)
-		ok(p.nome() + " reaparece quando fica longe", p.visible and p.global_position.distance_to(h.global_position) < 4.0, snappedf(p.global_position.distance_to(h.global_position), 0.01))
-		var s := Sombra.new()
-		s.jogo = j
-		j.add_child(s)
-		s.vida = 50
-		s.global_position = h.global_position + Vector3(0.5, 0, -5)
-		s.set_physics_process(false)
-		j.sombras.append(s)
-		p.espera = 0.0
-		await quadros(60)
-		ok(p.nome() + " não ataca quem está quieto", p.golpes == 0)
-		s.estado = "persegue"
-		s.nome_chefe = "TESTE"
-		await quadros(60)
-		ok(p.nome() + " espera o chefão ficar tonto", p.golpes == 0 and s.vida == 50, s.vida)
-		s.nome_chefe = ""
-		await quadros(150)
-		ok(p.nome() + " ajuda na luta uma vez e espera", p.golpes == 1 and s.vida == 50 - h_dano(c), [p.golpes, 50 - s.vida, s.estado])
-		if c == "mago":
-			ok("a coruja deixa tonto", s.estado == "tonta", s.estado)
-		await quadros(330)
-		ok(p.nome() + " volta e ajuda de novo", p.golpes == 2, p.golpes)
-		j.sombras.clear()
-		s.queue_free()
-		p.queue_free()
-		await quadros(2)
-	j.sombras = guardadas
+		ok(bichos[c] + " acompanha a corrida", pior < 4.5, snappedf(pior, 0.01))
+		j._fala([["Pet", "Teste."]])
+		ok(bichos[c] + " assina a dica", j.hud.falas[0][0] == bichos[c], j.hud.falas[0][0])
+		j.hud.falas = []
+		j.hud._depois.call()
+	j.pet.veste(quem)
 	h.global_position = inicio
-
-
-func h_dano(c: String) -> int:
-	return 1 if c == "mago" else 2
+	h.velocity = Vector3.ZERO
 
 
 func _ready() -> void:
@@ -285,7 +253,6 @@ func _ready() -> void:
 	await quadros(40)
 	ok("herói no chão", h.is_on_floor(), h.global_position)
 	await _pets(j)
-	Pet.quieto = true # daqui para a frente só o herói bate
 	await quadros(40)
 	var y0: float = h.global_position.y
 	Controle.aperta("pular")
@@ -442,7 +409,7 @@ func _ready() -> void:
 	ok("botão vira MONTAR", j.toque.botoes().has("falar") and j.toque.botoes()["falar"][2] == "MONTAR")
 	Controle.aperta("falar")
 	await quadros(5)
-	ok("montou na Trovoada", h.montaria != null and j.toque.botoes()["atacar"][2] == "INVESTIR")
+	ok("montou na Triceratops", h.montaria != null and j.toque.botoes()["atacar"][2] == "INVESTIR")
 	h.global_position = Mundo.no_chao(0, -19)
 	h.boneco.rotation.y = 0.0
 	j.camera.giro = 0.0
@@ -466,7 +433,7 @@ func _ready() -> void:
 		await quadros(12)
 	Controle.mover_toque = Vector2(0, -1)
 	await quadros(150)
-	ok("Trovoada para antes da lava", h.montaria != null and h.global_position.z > Mundo.riacho(0) + 7.0 and h.global_position.z < Mundo.riacho(0) + 9.0, h.global_position)
+	ok("Triceratops para antes da lava", h.montaria != null and h.global_position.z > Mundo.riacho(0) + 7.0 and h.global_position.z < Mundo.riacho(0) + 9.0, h.global_position)
 	Controle.mover_toque = Vector2.ZERO
 	Controle.aperta("pular")
 	await quadros(80)

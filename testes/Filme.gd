@@ -105,7 +105,7 @@ func _palco() -> void:
 	_base = h.global_position
 	h.olha(_frente)
 	j.hud.visible = false
-	j.tico.visible = false
+	j.pet.visible = false
 	j.toque.visible = false
 	var lado: Vector3 = _frente.cross(Vector3.UP)
 	var lugares: Array[Vector2] = [Vector2(5.0, 0.0), Vector2(6.4, 1.7), Vector2(7.2, -1.5)]

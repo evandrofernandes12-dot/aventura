@@ -242,9 +242,9 @@ func _liga(i: int, n: Node3D) -> void:
 	if _cupula != null:
 		_cupula.queue_free()
 		_cupula = null
-	jogo._fala([["Tico", "Os três núcleos! Olhe lá: uma ponte de LUZ! E dá para pisar nela? Dá, né?"],
-		["Tico", "Ela sai da ilha mais alta, ao norte, e vai até a arena do Guardião."],
-		["Tico", "Os ponteiros dele são raios que giram. PULE por cima, ou atravesse com o Impulso. Quando ele esquentar demais, ATAQUE!"]])
+	jogo._fala([["Pet", "Os três núcleos estão ligados. Olhe lá: uma ponte de luz. Dá para pisar nela."],
+		["Pet", "Ela sai da ilha mais alta, ao norte, e vai até a arena do Guardião."],
+		["Pet", "Os ponteiros dele são raios que giram. PULE por cima, ou atravesse com o Impulso. Quando ele esquentar demais, ATAQUE!"]])
 
 
 func _ergue_ponte(festa: bool) -> void:

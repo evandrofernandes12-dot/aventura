@@ -2,7 +2,7 @@ class_name Capitao
 extends Sombra
 ## Capitão da Rainha: guarda o caminho até o chefão de cada época. Salta, bate no chão (pule a onda!) e fica cansado.
 
-const NOMES: Array[String] = ["", "Capitão Geada", "Capitão Garra", "Capitão das Areias", "Capitão Cromo", "", "Almirante Afogado", "Faroleiro Maldito"]
+const NOMES: Array[String] = ["", "Capitão Geada", "Capitão Garra", "Capitão das Areias", "Capitão Cromo", "", "Almirante Zumbi", "Faroleiro Maldito"]
 var _salta: float = 4.0
 var _de := Vector3.ZERO
 var _para := Vector3.ZERO

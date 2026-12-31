@@ -1,6 +1,6 @@
 class_name Rainha
 extends Guardiao
-## Rainha Sem Hora: a última luta. Cada golpe pede uma coisa aprendida no caminho: escudo devolve os cacos, PULO
+## Rainha do Tempo: a última luta. Cada golpe pede uma coisa aprendida no caminho: escudo devolve os cacos, PULO
 ## passa pelos ponteiros, ROLAR foge da chuva e o Impulso atravessa a cúpula onde ela para o tempo.
 
 var boneco := Boneco.new()
@@ -23,7 +23,7 @@ func _ready() -> void:
 	tamanho = 1.9
 	vida = Nivel.chefe(54)
 	vida_max = vida
-	nome_chefe = "RAINHA SEM HORA"
+	nome_chefe = "RAINHA DO TEMPO"
 	voz = "rainha"
 	casa = Vector3(Mundo.CIRCULO.x, global_position.y, Mundo.CIRCULO.y)
 	estado = "dorme"

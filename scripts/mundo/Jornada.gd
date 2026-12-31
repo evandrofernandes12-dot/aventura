@@ -322,9 +322,9 @@ func _solta_preso() -> void:
 	var n: String = b.get_meta("nome")
 	var chefe: String = jogo.aldeoes[0].get_meta("nome")
 	jogo.camera.foco = b
-	jogo._fala([[n, ["", "Ufa! Aquelas Sombras queriam a receita da minha sopa. NUNCA contei!", "Grum preso! Você soltar Grum! Grum gostar de você MUITO.", "Bendita seja a sua coragem! Tapete com desconto para o resto da vida!", "BIP. Zeca-9 ficou preso por 4 horas. Zeca-9 contou 14.400 parafusos."][Mundo.regiao]],
+	jogo._fala([[n, ["", "Ufa! Aquelas Sombras queriam a receita da minha sopa. NUNCA contei!", "Grum preso! Você soltar Grum! Grum gostar de você MUITO.", "Bendita seja a sua coragem! Tapete com desconto para o resto da vida!", "BIP. AJ ficou preso por 4 horas. AJ contou 14.400 parafusos."][Mundo.regiao]],
 		[n, ["", "A aldeia da Astrid fica logo ali, mas a Rainha trancou a passagem com os sinos de gelo.", "Casa ali na frente. Kira lá. Mas mulher má fechar caminho com pedra que canta.", "O oásis de Zahra está perto. Só que a passagem foi trancada com os gongos do sol.", "A praça está perto. A Rainha trancou a passagem com antenas musicais. Lógica: duvidosa."][Mundo.regiao]],
-		["Tico", "Eles acendem um de cada vez. É só bater neles na mesma ordem das luzes!"]],
+		["Pet", "Eles acendem um de cada vez. É só bater neles na mesma ordem das luzes!"]],
 		func() -> void:
 			Efeito.faisca(jogo, b.position + Vector3(0, 1, 0), HUD.OURO, 24)
 			b.position = b.get_meta("lugar")
@@ -509,7 +509,7 @@ func _anima_coisas(dt: float) -> void:
 		if _coisas.is_empty():
 			etapa = VOLTA
 			Som.toca("missao")
-			jogo._fala([["Tico", "Pegamos todas! Vamos voltar e entregar para %s." % jogo.aldeoes[0].get_meta("nome")]])
+			jogo._fala([["Pet", "Pegamos todas! Vamos voltar e entregar para %s." % jogo.aldeoes[0].get_meta("nome")]])
 		jogo._atualiza_objetivo()
 		jogo._grava()
 
@@ -523,13 +523,13 @@ func fala_chefe(b: Boneco) -> bool:
 	if etapa == CHEFE:
 		var l: Array = [[],
 			[["Você soltou o Ulfo! Então não é inimigo. Sou Astrid, chefe desta aldeia.", "A Rainha acordou um Gigante de Gelo. Só dá para chegar nele voando.", "Minha avó tinha as Asas do Vento, mas a nevasca espalhou as penas pelo campo.", "Traga as cinco Penas do Vento. Eu conserto as asas, e elas serão suas."], "Penas são leves, Sombras não. Procure as luzes brancas no campo, e cuidado com quem está perto delas!"],
-			[["Você salvou o Grum. Aqui, quem salva um, salva todos. Sou Kira.", "Tem coisa muito errada no vale. Mas a única que pode ajudar é a Trovoada, e ela não confia em ninguém.", "Tricerátops brava só escuta quem traz Fruta-Sol, a preferida dela.", "Junte cinco Frutas-Sol na selva. Depois eu conto o resto."], "Frutinhas brilhantes na selva cheia de raptor. O que pode dar errado? Bzzt."],
+			[["Você salvou o Grum. Aqui, quem salva um, salva todos. Sou Kira.", "Tem coisa muito errada no vale. Mas a única que pode ajudar é a Triceratops, e ela não confia em ninguém.", "Triceratops brava só escuta quem traz Fruta-Sol, a preferida dela.", "Junte cinco Frutas-Sol na selva. Depois eu conto o resto."], "Frutas que brilham no meio de uma selva cheia de raptores. Olhe para os lados."],
 			[["Habib já me contou tudo. Três vezes. Obrigada por salvar aquele falador.", "Sou Zahra. Eu guardava o Escudo do Sol, a única luz que as criaturas da Rainha temem.", "Ela o quebrou, e os cinco Raios Dourados caíram nas dunas.", "Traga os raios. Eu monto o escudo de novo, e ele vai brilhar no seu braço."], "Siga as luzes douradas nas dunas. E leve água. Muita água."],
-			[["Você trouxe o Zeca! Ele faz a única sopa azul que presta! Eu sou a Íris, inventora.", "Tenho uma coisa INCRÍVEL para você, mas os drones roubaram as pilhas dela.", "São cinco Pilhas Estelares: aqui na praça, na ilha do meio e nas pedrinhas que flutuam.", "Traga as cinco e eu ligo a minha maior invenção!"], "Pilhas! Eu também uso. Quer dizer... usava, no século passado."]][r]
+			[["Você trouxe o AJ! Ele faz a única sopa azul que presta! Eu sou a Íris, inventora.", "Tenho uma coisa INCRÍVEL para você, mas os drones roubaram as pilhas dela.", "São cinco Pilhas Estelares: aqui na praça, na ilha do meio e nas pedrinhas que flutuam.", "Traga as cinco e eu ligo a minha maior invenção!"], "Cinco pilhas. Siga as luzes e cuidado com os drones."]][r]
 		var falas: Array = []
 		for x: String in l[0]:
 			falas.append([n, x])
-		falas.append(["Tico", l[1]])
+		falas.append(["Pet", l[1]])
 		jogo._fala(falas, func() -> void:
 			etapa = COLETA
 			pegas = 0
@@ -540,7 +540,7 @@ func fala_chefe(b: Boneco) -> bool:
 			jogo._grava())
 		return true
 	if etapa == COLETA:
-		jogo._fala([[n, "Ainda faltam %d. Siga as luzes que sobem para o céu, elas mostram o lugar." % _coisas.size()], ["Tico", "Quebre %s no caminho: tem Lasca do Tempo dentro. Com elas eu melhoro o seu equipamento na FORJA!" % Achado.QUEBRA[Mundo.regiao]]])
+		jogo._fala([[n, "Ainda faltam %d. Siga as luzes que sobem para o céu, elas mostram o lugar." % _coisas.size()], ["Pet", "Quebre %s no caminho: tem Lasca do Tempo dentro. Com elas você melhora o equipamento na FORJA!" % Achado.QUEBRA[Mundo.regiao]]])
 		return true
 	etapa = MISSAO # segue para a conversa da época, que entrega o poder
 	return false
@@ -724,8 +724,8 @@ func anima(dt: float) -> void:
 				_chama_capitao()
 				jogo._grava()
 				jogo._atualiza_objetivo()
-				jogo._fala([["Rainha Sem Hora", ["", "Asas e runas? Que gracinha. Capitão Geada, não deixe ninguém passar.", "Fizeram amizade com o lagarto de chifres? Capitão Garra, acabe com a festa.", "Acharam que era só abrir a porta? Capitão das Areias, enterre quem passar.", "Três núcleos ligados? Capitão Cromo, desligue o herói."][Mundo.regiao]],
-					["Tico", "Um CAPITÃO! Quando ele saltar, PULE a onda. Ele cansa depois do salto: é a hora de atacar!"]])
+				jogo._fala([["Rainha do Tempo", ["", "Asas e runas? Que gracinha. Capitão Geada, não deixe ninguém passar.", "Fizeram amizade com o lagarto de chifres? Capitão Garra, acabe com a festa.", "Acharam que era só abrir a porta? Capitão das Areias, enterre quem passar.", "Três núcleos ligados? Capitão Cromo, desligue o herói."][Mundo.regiao]],
+					["Pet", "Um CAPITÃO! Quando ele saltar, PULE a onda. Ele cansa depois do salto: é a hora de atacar!"]])
 
 
 func _vivos_no_cerco() -> int:
