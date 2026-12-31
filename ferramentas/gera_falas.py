@@ -4,20 +4,21 @@ from kokoro_onnx import Kokoro
 from scipy.signal import resample_poly, butter, sosfilt, fftconvolve
 SAI = sys.argv[1]
 k = Kokoro('kokoro-v1.0.onnx', 'voices-v1.0.bin'); e = k.get_voice_style
-# voz, rapidez, altura (1 = natural), sala
-V = {"valete": (e('pm_alex') * .72 + e('am_puck') * .28, 1.12, 1.06, .10),
-     "mago": (e('pm_santa') * .6 + e('am_onyx') * .4, .98, .93, .30),
-     "trovao": (e('pf_dora') * .7 + e('if_sara') * .3, 1.12, 1.03, .16),
-     "flamejante": (e('pf_dora') * .55 + e('bf_emma') * .45, 1.04, .93, .16)}
+# voz (am/bm = homem, af/bf = mulher), rapidez, altura (1 = natural), sala. As falas de luta são em inglês.
+V = {"valete": (e('am_puck') * .6 + e('am_michael') * .4, 1.06, 1.03, .10),
+     "mago": (e('bm_george') * .5 + e('am_onyx') * .5, .92, .94, .30),
+     "trovao": (e('af_bella') * .6 + e('af_kore') * .4, 1.04, 1.04, .16),
+     "flamejante": (e('bf_emma') * .6 + e('af_heart') * .4, .98, .97, .18)}
+LINGUA = {"valete": "en-us", "mago": "en-gb", "trovao": "en-us", "flamejante": "en-gb"}
 F = {
-"valete": dict(ata1="Toma essa!", ata2="Corta!", ata3="Sua vez!", ata4="Fácil demais!", poder1="Cartada!", poder2="Pega a carta!", golpe1="Onda sonora!", golpe2="Aumenta o som!",
-    intro="Fim de jogo.", especial="Chuva de baralhos!", dano1="Droga!", dano2="Essa doeu!", vence1="A casa sempre vence.", vence2="Próximo jogador!", caiu="Perdi a mão..."),
-"mago": dict(ata1="Rompa!", ata2="Desapareça!", ata3="Runa!", ata4="Pela luz!", poder1="Pedras, a mim!", poder2="Protejam-me!", golpe1="Abismo!", golpe2="A escuridão espera!",
-    intro="Eu vi o seu fim.", especial="Runa gigante!", dano1="Maldição!", dano2="Impossível!", vence1="Está selado.", vence2="O destino foi cumprido.", caiu="Ainda não..."),
-"trovao": dict(ata1="Raio!", ata2="Sinta isso!", ata3="Queima!", ata4="Mais forte!", poder1="Tornado!", poder2="Vento, leva!", golpe1="Lança do trovão!", golpe2="Do céu ao chão!",
-    intro="O céu me obedece!", especial="Tempestade!", dano1="Que raiva!", dano2="Só isso?", vence1="A tempestade passou.", vence2="Ninguém para o trovão!", caiu="Eu volto..."),
-"flamejante": dict(ata1="Arde!", ata2="Queime!", ata3="Vire cinza!", ata4="Fogo!", poder1="Suba!", poder2="Saia do chão!", golpe1="Obedeça!", golpe2="Sua mente é minha!",
-    intro="Das cinzas...", especial="Fênix de fogo!", dano1="Você vai pagar!", dano2="Não me toque!", vence1="Só restaram cinzas.", vence2="Queimou rápido.", caiu="A chama... apagou..."),
+"valete": dict(ata1="Take this!", ata2="Slash!", ata3="Your turn!", ata4="Too easy!", poder1="Wild card!", poder2="Pick a card!", golpe1="Sound wave!", golpe2="Turn it up!",
+    intro="Game over.", especial="Card storm!", dano1="Damn!", dano2="That hurt!", vence1="The house always wins.", vence2="Next player!", caiu="I lost my hand..."),
+"mago": dict(ata1="Break!", ata2="Begone!", ata3="Rune strike!", ata4="By the light!", poder1="Stones, to me!", poder2="Protect me!", golpe1="Into the abyss!", golpe2="Darkness awaits!",
+    intro="I have seen your end.", especial="Giant rune!", dano1="Curses!", dano2="Impossible!", vence1="It is sealed.", vence2="Fate has been fulfilled.", caiu="Not yet..."),
+"trovao": dict(ata1="Lightning!", ata2="Feel this!", ata3="Shock!", ata4="Stronger!", poder1="Tornado!", poder2="Blow them away!", golpe1="Thunder spear!", golpe2="From sky to ground!",
+    intro="The sky obeys me!", especial="Thunder storm!", dano1="How dare you!", dano2="Is that all?", vence1="The storm has passed.", vence2="Nobody stops the thunder!", caiu="I will return..."),
+"flamejante": dict(ata1="Burn!", ata2="Ignite!", ata3="Turn to ash!", ata4="Fire!", poder1="Rise!", poder2="Off the ground!", golpe1="Obey me!", golpe2="Your mind is mine!",
+    intro="From the ashes...", especial="Phoenix fire!", dano1="You will pay!", dano2="Don't touch me!", vence1="Only ashes remain.", vence2="That burned quickly.", caiu="The flame... fades..."),
 }
 def trata(a, sr, alt, sala, calma):
     i = np.where(abs(a) > .012)[0]; a = a[max(0, i[0] - 300):i[-1] + 1800]
@@ -35,8 +36,8 @@ for h, (voz, rap, alt, sala) in V.items():
     if len(sys.argv) > 2 and h not in sys.argv[2:]: continue
     for n, t in F[h].items():
         calma = n.startswith(('vence', 'caiu', 'intro')) and not t.endswith('!')
-        a, sr = k.create(t, voice=voz.astype(np.float32), speed=(rap * .9 if calma else rap) * alt ** -1, lang='pt-br')
+        a, sr = k.create(t, voice=voz.astype(np.float32), speed=(rap * .9 if calma else rap * .86 if n == 'especial' else rap) * alt ** -1, lang=LINGUA[h])
         a = trata(a, sr, alt, sala, calma)
         w = f'{SAI}/{h}_{n}.wav'; sf.write(w, a, sr)
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', w, '-ar', '24000', '-ac', '1', '-c:a', 'libvorbis', '-q:a', '3', w[:-3] + 'ogg'], check=True)
-        print(h, n, t, k.tokenizer.phonemize(t, 'pt-br'), round(len(a) / sr, 2))
+        print(h, n, t, k.tokenizer.phonemize(t, LINGUA[h]), round(len(a) / sr, 2))

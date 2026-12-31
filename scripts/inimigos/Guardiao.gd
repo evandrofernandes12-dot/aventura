@@ -1,6 +1,6 @@
 class_name Guardiao
 extends Sombra
-## Guardião do Amanhã: um relógio voador. Os ponteiros são raios que giram rente ao chão (pule ou use o Impulso);
+## Guardião do Futuro: um relógio voador. Os ponteiros são raios que giram rente ao chão (pule ou use o Impulso);
 ## depois ele esquenta, cai e fica aberto. O plasma volta no escudo, e o esmagão abre uma onda.
 
 var _raios: Array[MeshInstance3D] = []
@@ -25,7 +25,7 @@ func _ready() -> void:
 	tamanho = 2.2
 	vida = Nivel.chefe(40)
 	vida_max = vida
-	nome_chefe = "GUARDIÃO DO AMANHÃ"
+	nome_chefe = "GUARDIÃO DO FUTURO"
 	voz = "guardiao"
 	casa = global_position
 	estado = "dorme"
@@ -141,7 +141,7 @@ func _physics_process(dt: float) -> void:
 				_muda("acorda")
 				Som.toca("guardiao", 1.0)
 				jogo.camera.treme(0.5)
-				jogo.hud.avisa("GUARDIÃO DO AMANHÃ", 2.6)
+				jogo.hud.avisa("GUARDIÃO DO FUTURO", 2.6)
 		"acorda":
 			_vira(para, dt, 3.0)
 			if t > 2.0:

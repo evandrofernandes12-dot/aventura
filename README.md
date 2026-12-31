@@ -10,6 +10,10 @@ Aventura 3D original para jogar no navegador do celular, do tablet ou do computa
 O tempo rachou. A Rainha do Tempo abriu fendas que misturam todas as épocas do mundo. Uma delas puxou um herói de outro
 universo, que precisa fechá-las uma a uma com a ajuda de um pet que voa ao seu lado: morcego (Valete), coruja (Mago), águia (Trovão) ou fênix (Flamejante).
 
+## Versão 0.16.2
+Falas de luta em inglês, com voz de homem no Valete e no Mago e de mulher na Trovão e na Flamejante (`ferramentas/gera_falas.py`).
+O chefe das Ilhas do Futuro agora é o Guardião do Futuro.
+
 ## Versão 0.16.1
 **Corrida e caminhada:** braços refeitos (`_bracos` em `Boneco.gd`): balançam com a perna contrária, com ombro, cotovelo e mão soltos, e cada herói tem
 o seu jeito (`JEITO`). O bastão do Valete fica firme na mão.
@@ -38,7 +42,7 @@ inimigos que cercam, desviam e emendam golpes, chefões que ficam piores a cada 
 2. **Montanhas do Norte:** aldeia viking, Asas do Vento, três runas nas ilhas do céu, abismo e o Gigante de Gelo.
 3. **Vale dos Dinossauros:** acampamento na selva, ninhos de raptores, a Triceratops (de montar), rio de lava e o Rei Dentada.
 4. **Império do Sol Eterno:** oásis, Escudo do Sol, múmias, três espelhos que levam a luz até o templo, avenida das bolas de pedra e a Naja.
-5. **Ilhas do Futuro:** cidade do futuro, Impulso Cometa, drones, três Núcleos do Tempo, ponte de luz e o Guardião do Amanhã.
+5. **Ilhas do Futuro:** cidade do futuro, Impulso Cometa, drones, três Núcleos do Tempo, ponte de luz e o Guardião do Futuro.
 6. **Torre da Rainha do Tempo:** quatro ilhas, quatro Selos (voar, quebrar, iluminar e atravessar), a escada das horas, a batalha final e o encerramento, com festa na vila.
 
 **Missão comprida em cada época (2 a 5):** trilha com abismo de pedras → emboscada e resgate de um morador preso → sinos na ordem das luzes → o chefe da

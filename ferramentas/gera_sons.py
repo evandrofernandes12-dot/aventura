@@ -133,7 +133,7 @@ for i, (b, ns) in enumerate(base):
     for q, j_ in [(0, 0), (.5, 1), (1, 2), (1.5, 1), (2, 2), (2.5, 0)]: ev.append((i * 3 + q, flauta(ns[j_] + 12, .4), .1))
 salva("musica_naja", mistura(L, ev), .8)
 
-# ---- parte 5: Ilhas do Amanhã
+# ---- parte 5: Ilhas do Futuro
 t = T(.45); salva("impulso", (ruido(.45) - passa_baixa(ruido(.45), 7)) * np.exp(-t * 7) * np.minimum(t / .02, 1) + .8 * np.sin(fase(300 + 1500 * np.exp(-t * 6))) * np.exp(-t * 7), .55)
 t = T(.5); salva("drone", np.sign(np.sin(fase(520 + 260 * np.sign(np.sin(2 * np.pi * 9 * t))))) * .35 * np.sin(np.pi * t / .5) + .5 * np.sin(fase(260 + 200 * t)) * np.sin(np.pi * t / .5), .38)
 t = T(1.4); salva("guardiao", (np.sin(fase(82 + 26 * t) + 3.2 * np.sin(2 * np.pi * 41 * t)) + .5 * np.sin(fase(164 + 60 * t) + 2 * np.sin(2 * np.pi * 7 * t))) * np.sin(np.pi * t / 1.4) ** .6, .7)

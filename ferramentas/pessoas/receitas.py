@@ -45,7 +45,7 @@ R = {
                cabelo=CAB("short04", (.13, .09, .08)), cor_sob=(.12, .08, .07)),
     "ziza": crianca(F(raca={"african": .5, "caucasian": .5}, pele="young_african_female", tom=(1.4, 1.3, 1.2)), roupas=[SAIA((.93, .47, .2), .92), P("joepal_crude_t-shirt_female", (.95, .84, .6), .9, 900, sob=True), P("toigo_flats", COURO, .8, 700)],
                     cabelo=CAB("toigo_blunt_bob_with_bangs", (.09, .065, .08)), cor_sob=(.08, .06, .06)),
-    # Ilhas do Amanhã
+    # Ilhas do Futuro
     "iris": F(raca={"asian": .5, "african": .5}, pele="young_asian_female", olho="deepblue", roupas=[dict(n="thegreatengineer_galactic_warrior_uniform", tris=4200, tam=1024), P("culturalibre_heroine_boots_3", (.9, .9, .96), .9, 1200)], cabelo=CAB("culturalibre_hair_06", (.1, .5, .95)), cor_sob=(.1, .35, .6)),
     "zeca": M(musculo=.7, pele="young_caucasian_male", tom=(.62, .8, .92), olho="ice", roupas=[P("joachip_cyborg_suit", (.42, .6, .7), .6, 5200, 1024)], cabelo=CAB("short04", (.4, .42, .55)), cor_sob=(.3, .3, .4)),
     "lumi": crianca(F(pele="young_asian_female", olho="bluegreen"), roupas=[SUETER((1.0, .8, .25), sob=False), P("toigo_wool_pants", (.2, .5, .64), .9, 900, sob=True), P("culturalibre_heroine_boots_3", (.9, .9, .96), .9, 1200)],
