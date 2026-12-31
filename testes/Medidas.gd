@@ -673,6 +673,10 @@ func _ready() -> void:
 	await quadros(200)
 	Controle.mover_toque = Vector2.ZERO
 	ok("atravessa a ponte de luz a pé", h.global_position.z < -52.0 and h.is_on_floor(), h.global_position)
+	h._seguro = Vector3(0.1, 1.0, 159.95) # beiradinha da ilha
+	h.global_position = Vector3(0, -30, 150)
+	await quadros(30)
+	ok("quem cai volta para dentro da ilha, não para a beirada", h.global_position.z > 161.5 and h.is_on_floor(), h.global_position)
 	h.vida = Heroi.VIDA_MAX
 	h.global_position = Vector3(0, 1.2, 12.5)
 	await quadros(30)

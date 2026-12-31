@@ -911,6 +911,13 @@ func _pegou_runa(n: Node3D) -> void:
 
 
 func caiu_no_abismo(p: Vector3) -> void:
+	if Mundo.regiao in [4, 5]: # volta para dentro da ilha: na beirada ele cairia de novo sem dar tempo de pular
+		for q in Mundo.ilhas():
+			var d := Vector2(p.x - q.x, p.z - q.y)
+			if d.length() < q.z + 0.4 and absf(p.y - q.w) < 1.5:
+				d = d.limit_length(maxf(q.z - 2.6, 0.0))
+				p = Vector3(q.x + d.x, q.w, q.y + d.y)
+				break
 	heroi.global_position = p + Vector3(0, 0.3, 0)
 	heroi.velocity = Vector3.ZERO
 	heroi.acao = ""
