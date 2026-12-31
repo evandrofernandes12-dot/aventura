@@ -1,5 +1,5 @@
 extends Node
-## Efeitos e música (arquivos criados por ferramentas/gera_sons.py). No iPhone o som só começa depois do primeiro toque.
+## Efeitos (ferramentas/gera_sons.py) e música (trilhas livres, ver ferramentas/creditos.txt). No iPhone o som só começa depois do primeiro toque.
 
 const VOZES: int = 10
 var _vozes: Array[AudioStreamPlayer] = []
@@ -30,10 +30,8 @@ func _ready() -> void:
 
 func _musica(nome: String) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
-	var s := load("res://assets/sons/%s.wav" % nome) as AudioStreamWAV
-	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	s.loop_begin = 0
-	s.loop_end = int(s.data.size() / 2)
+	var s := load("res://assets/sons/%s.ogg" % nome) as AudioStreamOggVorbis
+	s.loop = true
 	p.stream = s
 	p.set_meta("nome", nome)
 	p.volume_db = -60.0

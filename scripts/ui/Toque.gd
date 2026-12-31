@@ -9,6 +9,8 @@ var _joy: int = -1
 var _joy_c := Vector2.ZERO
 var _joy_p := Vector2.ZERO
 var _cam: int = -1
+var _cam_t: int = 0            # hora e lugar do último toque do lado da câmera (dois toques)
+var _cam_p := Vector2.ZERO
 var _dedos: Dictionary = {}  # dedo -> botão
 
 
@@ -74,12 +76,20 @@ func _encosta(i: int, p: Vector2) -> void:
 			_dedos[i] = nome
 			Controle.aperta(nome)
 			return
-	if p.x < size.x * 0.42 and p.y > size.y * 0.24 and _joy < 0:
+	if p.x < size.x * 0.42: # esse lado é só de andar: dedo a mais aqui nunca gira a câmera
+		if p.y < size.y * 0.24:
+			return
 		_joy = i
 		_joy_c = p
 		_joy_p = p
-	elif _cam < 0:
+	else:
 		_cam = i
+		var agora: int = Time.get_ticks_msec()
+		if agora - _cam_t < 330 and p.distance_to(_cam_p) < 90.0 and jogo.camera != null:
+			jogo.camera.olha_objetivo()
+			agora = 0
+		_cam_t = agora
+		_cam_p = p
 
 
 func _larga(i: int) -> void:

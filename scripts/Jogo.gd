@@ -86,6 +86,7 @@ var pet := Pet.new()
 var sombras: Array[Sombra] = []
 var aldeoes: Array[Boneco] = []
 var perto_de: Node3D
+var _dica_cam: float = 0.0 # segundos andando até aparecer a dica da câmera (uma vez por aparelho)
 var tempo_jogo: float = 0.0
 var _args: Dictionary = {}
 var _vitrine: Array[Boneco] = []
@@ -485,7 +486,7 @@ func _festa() -> void:
 	var c := Vector3(Mundo.PRACA.x, 0, Mundo.PRACA.y)
 	heroi.gesto = "vitoria"
 	heroi.boneco.rotation.y = PI
-	var linhas: Array = [[1.0, "O relógio da vila voltou a bater", ""], [5.4, "Ninguém ficou parado no tempo", ""], [15.2, "FIM", "Obrigado por jogar!"]]
+	var linhas: Array = [[1.0, "O relógio da vila voltou a bater", ""], [5.4, "Ninguém ficou parado no tempo", ""], [7.0, "Trilha sonora", "Matthew Pablo, Alexandr Zhelanov, leohpaz"], [8.5, "Trilha sonora", "InspectorJ, Hitctrl, Snabisch, migfus20, nene, HaelDB"], [15.2, "FIM", "Obrigado por jogar!"]]
 	var quando: Array = []
 	for l: Array in linhas:
 		quando.append([l[0], func() -> void:
@@ -1677,13 +1678,29 @@ func _quadro(dt: float) -> void:
 	_coleta(dt)
 	perto_de = null
 	if estado == "jogo" and heroi.vida > 0:
-		for b in aldeoes:
-			if heroi.montaria == null and not b.get_meta("preso", false) and heroi.global_position.distance_to(b.global_position) < 3.0:
+		var menor: float = 3.0
+		for b in aldeoes: # fala com quem está mais perto, mas quem tem a missão vem primeiro
+			var longe: float = heroi.global_position.distance_to(b.global_position)
+			if heroi.montaria != null or b.get_meta("preso", false) or longe >= 3.0:
+				continue
+			if b == aldeoes[0] and meta().distance_to(b.position) < 0.1:
+				longe = -1.0
+			if longe < menor:
+				menor = longe
 				perto_de = b
 		if perto_de != null and Controle.usou("falar"):
 			_conversa_com(perto_de as Boneco)
 	jornada.anima(dt)
 	_ameaca(dt)
+	if estado == "jogo" and _dica_cam >= 0.0:
+		_dica_cam += dt
+		if _dica_cam > 3.0:
+			_dica_cam = -1.0
+			if not Save.le("dica_camera", false):
+				Save.grava("dica_camera", true)
+				hud.avisa("Arraste do lado direito para girar. Dois toques ali: olhar para o objetivo" if toque.ativo else "Z e C giram a câmera. X olha para o objetivo", 7.0)
+	if estado == "jogo" and Controle.usou("olhar"):
+		camera.olha_objetivo()
 	if estado == "jogo" and Controle.usou("forja"):
 		abre_forja()
 	for b in aldeoes: # não deixa atravessar as pessoas

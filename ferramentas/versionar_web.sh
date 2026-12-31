@@ -42,7 +42,7 @@ cat >> atualizar.html <<J
 #status-notice{order:3}
 </style>
 J
-cp "$AQUI/capa.jpg" "$AQUI/fundo.jpg" "$AQUI/logo.webp" .
+cp "$AQUI/capa.jpg" "$AQUI/fundo.jpg" "$AQUI/logo.webp" "$AQUI/creditos.txt" .
 sed -i '/<head>/r atualizar.html' index.html
 rm atualizar.html
 for t in "\"mainPack\":\"index-$V.pck\"" "\"index-$V.pck\":" "src=\"index-$V.js\"" "versao.txt" "og:image"; do

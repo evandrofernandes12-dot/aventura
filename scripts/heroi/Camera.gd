@@ -1,6 +1,7 @@
 class_name CameraAventura
 extends Camera3D
-## Câmera atrás do herói. O dedo gira; ela não atravessa parede e volta sozinha para trás de quem corre.
+## Câmera do herói. Quem gira é o jogador: ela nunca vira sozinha enquanto ele anda ou voa (o "para frente" depende dela, e um
+## persegue o outro até rodar sem parar). Só ajuda em dois casos: chefão saindo da tela e o pedido de olhar para o objetivo.
 
 var alvo: Heroi
 var giro: float = 0.0     # 0 = olhando para o norte (-Z)
@@ -12,6 +13,10 @@ var _ponto := Vector3.ZERO
 var _parado: float = 9.0
 var _treme: float = 0.0
 var _ergue: float = 0.0    # sobe e olha por cima quando uma parede tira o espaço de trás
+var _aperto: float = 0.0   # há quanto tempo falta espaço atrás
+var _fino: float = 0.0     # há quanto tempo um tronco ou poste está na frente
+var _antes := Vector2.INF  # giro e inclinação antes da conversa ou do especial, para devolver igual
+var _mira: float = INF     # giro pedido pelo jogador (dois toques)
 
 
 func _ready() -> void:
@@ -33,6 +38,17 @@ func sacode(dt: float) -> void:
 func encaixa() -> void:
 	_ponto = alvo.global_position + Vector3(0, 1.35, 0)
 	_dist = 5.6
+
+
+## Dois toques na tela: vira para o objetivo (ou para onde o herói olha, se não houver).
+func olha_objetivo() -> void:
+	if solta or alvo == null or foco != null:
+		return
+	var m: Vector3 = alvo.jogo.meta()
+	var d: Vector3 = m - alvo.global_position if m != Vector3.INF else alvo.boneco.global_basis.z
+	d.y = 0.0
+	if d.length() > 0.5:
+		_mira = atan2(-d.x, -d.z)
 
 
 ## Para onde fica a luta: o chefão, ou o meio do bando que cerca o herói. Vector3.INF = ninguém.
@@ -64,8 +80,14 @@ func _physics_process(dt: float) -> void:
 	_parado += dt
 	if g.length() > 0.0:
 		_parado = 0.0
-		giro -= g.x * 0.0058
-		inclina = clampf(inclina - g.y * 0.0042, -1.1, 0.25)
+		_mira = INF
+		giro -= clampf(g.x, -90.0, 90.0) * 0.0058
+		inclina = clampf(inclina - clampf(g.y, -90.0, 90.0) * 0.0042, -1.1, 0.25)
+	if _mira != INF:
+		giro = lerp_angle(giro, _mira, 1.0 - exp(-9.0 * dt))
+		inclina = lerpf(inclina, -0.3, 1.0 - exp(-6.0 * dt))
+		if absf(angle_difference(giro, _mira)) < 0.02:
+			_mira = INF
 	var quer: float = 5.6
 	var briga: Vector3 = _luta() if foco == null else Vector3.INF
 	var centro: Vector3 = alvo.global_position + Vector3(0, 1.35, 0)
@@ -87,6 +109,15 @@ func _physics_process(dt: float) -> void:
 	elif briga != Vector3.INF:
 		centro.y += 0.25
 		quer = 6.6
+	var cena: bool = alvo.acao == "especial" or foco != null
+	if cena and _antes == Vector2.INF:
+		_antes = Vector2(giro, inclina)
+	elif not cena and _antes != Vector2.INF: # acabou: volta para onde o jogador tinha deixado
+		if g.length() > 0.0 or absf(angle_difference(giro, _antes.x)) + absf(inclina - _antes.y) < 0.02:
+			_antes = Vector2.INF
+		else:
+			giro = lerp_angle(giro, _antes.x, 1.0 - exp(-9.0 * dt))
+			inclina = lerpf(inclina, _antes.y, 1.0 - exp(-9.0 * dt))
 	if alvo.acao == "especial": # abre o quadro e olha mais para o alto
 		centro.y += 1.3
 		quer = 8.2
@@ -97,23 +128,12 @@ func _physics_process(dt: float) -> void:
 		giro = lerp_angle(giro, atan2(-para.x, -para.z) + 0.75, 1.0 - exp(-4.0 * dt))
 		inclina = lerpf(inclina, -0.13, 1.0 - exp(-4.0 * dt))
 		quer = 3.5
-	elif _parado > 0.8 and briga != Vector3.INF and alvo.montaria == null: # mantém quem está lutando dentro da tela
+	elif _chefao and briga != Vector3.INF and _parado > 1.2 and _mira == INF and alvo.montaria == null: # chefão saindo da tela: traz de volta, devagar
 		var ate: Vector3 = briga - alvo.global_position
 		ate.y = 0.0
-		if ate.length() > 0.8:
-			var fora: float = angle_difference(giro, atan2(-ate.x, -ate.z))
-			var folga: float = 0.3 if _chefao else 0.75
-			if absf(fora) > folga:
-				giro += (fora - signf(fora) * folga) * (1.0 - exp((-2.6 if _chefao else -1.4) * dt))
-		inclina = lerpf(inclina, -0.27, 1.0 - exp(-0.8 * dt))
-	elif _parado > 1.3:
-		var v := Vector3(alvo.velocity.x, 0, alvo.velocity.z)
-		if v.length() > 2.0:
-			var atras: float = atan2(-v.x, -v.z)
-			var dif: float = angle_difference(giro, atras)
-			if absf(dif) < 2.5: # correndo para a tela, não vira
-				giro += dif * (1.0 - exp(-0.9 * dt))
-			inclina = lerpf(inclina, -0.3, 1.0 - exp(-0.8 * dt))
+		var fora: float = angle_difference(giro, atan2(-ate.x, -ate.z))
+		if ate.length() > 2.5 and absf(fora) > 0.6:
+			giro += clampf((fora - signf(fora) * 0.6) * 2.0, -1.0, 1.0) * dt
 	# na vertical segue mais devagar, para o pulo não sacudir a tela
 	_ponto.x = lerpf(_ponto.x, centro.x, 1.0 - exp(-16.0 * dt))
 	_ponto.z = lerpf(_ponto.z, centro.z, 1.0 - exp(-16.0 * dt))
@@ -121,18 +141,24 @@ func _physics_process(dt: float) -> void:
 	var alvo_ergue: float = 0.0
 	if foco == null:
 		var melhor: float = _livre(inclina, quer)
-		if melhor < 3.2:
-			for k: float in [-0.35, -0.7]:
+		_aperto = _aperto + dt if melhor < 2.6 else 0.0
+		if _aperto > 0.5: # só parede de verdade, que continua ali
+			for k: float in [-0.3, -0.55]:
 				if inclina + k < -1.25:
 					break
 				var cabe: float = _livre(inclina + k, quer)
 				if cabe > melhor + 0.5:
 					melhor = cabe
 					alvo_ergue = k
-	_ergue = lerpf(_ergue, alvo_ergue, 1.0 - exp((-5.0 if alvo_ergue < _ergue else -1.2) * dt))
+	_ergue = lerpf(_ergue, alvo_ergue, 1.0 - exp((-2.2 if alvo_ergue < _ergue else -1.2) * dt))
 	var b := Basis.from_euler(Vector3(inclina + _ergue, giro, 0))
+	var cheio: float = quer
 	quer = _livre(inclina + _ergue, quer)
-	_dist = quer if quer < _dist else lerpf(_dist, quer, 1.0 - exp(-4.0 * dt))
+	var tronco: bool = quer < cheio and _passa_dos_lados(inclina + _ergue, cheio)
+	_fino = _fino + dt if tronco else 0.0
+	if tronco and _fino < 0.7: # tronco ou poste passando: não dá tranco
+		quer = _dist
+	_dist = lerpf(_dist, quer, 1.0 - exp((-9.0 if tronco else -30.0 if quer < _dist else -3.0) * dt))
 	var p: Vector3 = _ponto + b.z * _dist
 	p.y = maxf(p.y, Mundo.altura(p.x, p.z) + 0.35)
 	global_transform = Transform3D(b, p)
@@ -147,3 +173,13 @@ func _livre(inc: float, quer: float) -> float:
 	var z: Vector3 = Basis.from_euler(Vector3(inc, giro, 0)).z
 	var bate: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(_ponto, _ponto + z * (quer + 0.35), 1))
 	return quer if bate.is_empty() else maxf(1.1, _ponto.distance_to(bate["position"]) - 0.35)
+
+
+## O que está atrás é fino (tronco, poste)? Então dá para ver o herói pelos dois lados.
+func _passa_dos_lados(inc: float, quer: float) -> bool:
+	var b := Basis.from_euler(Vector3(inc, giro, 0))
+	for l: float in [-0.75, 0.75]:
+		var de: Vector3 = _ponto + b.x * l
+		if not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(de, de + b.z * (quer + 0.35), 1)).is_empty():
+			return false
+	return true

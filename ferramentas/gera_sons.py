@@ -35,7 +35,7 @@ def seq(ns, passo, d): x = np.zeros(int((passo * len(ns) + d) * R)); [np.add.at(
 salva("caco", seq([988, 1319, 1760], .06, .4), .4); salva("coracao", seq([523, 659, 784], .09, .4), .45)
 salva("missao", seq([392, 523, 587, 784], .13, .9), .5); salva("vitoria", seq([392, 466, 587, 784, 932, 1175], .16, 1.6), .55)
 salva("clique", nota(740, .1, 7), .35); salva("fala", nota(420, .05, 5), .22); salva("derrota", seq([392, 349, 294, 220], .28, 1.1), .5)
-# ---- músicas (24 s, emendam sem falha)
+# ---- músicas antigas: não são mais gravadas, o jogo usa as trilhas de creditos.txt
 def midi(m): return 440 * 2 ** ((m - 69) / 12)
 def mistura(L, eventos):
     N = int(L * R); x = np.zeros(N)
@@ -52,7 +52,6 @@ for i, (b, ns) in enumerate(acordes):
     ev += [(i * 3, pad(b, 4.1), .16)] + [(i * 3, pad(n - 12, 4.1), .07) for n in ns]
     for k, n in enumerate([ns[0], ns[1], ns[2], ns[0] + 12, ns[2], ns[1]]): ev.append((i * 3 + k * .5, harpa(n), .2))
 for ini, m, d in [(0, 74, 1.4), (1.5, 77, .9), (2.5, 76, .5), (3, 74, 2.4), (6, 72, 1.4), (7.5, 77, 1.4), (9, 76, 2.6), (12, 81, 1.4), (13.5, 79, .9), (14.5, 77, .5), (15, 79, 2.4), (18, 76, 1.4), (19.5, 73, 1.4), (21, 74, 2.6)]: ev.append((ini, flauta(m, d), .17))
-salva("musica_vila", mistura(L, ev), .7)
 def tambor(f=62, d=.45): t = T(d); return np.sin(fase(f + 90 * np.exp(-t * 28))) * env(d, .002, 6) + passa_baixa(ruido(d), 20) * env(d, .001, 14) * 1.2
 ev = []
 for i, (b, ns) in enumerate(acordes):
@@ -61,7 +60,6 @@ for i, (b, ns) in enumerate(acordes):
         ev.append((i * 3 + k * .25, nota(midi(b - 12 + (12 if k % 3 == 2 else 0)), .3, 4), .3))
         if k in (0, 3, 6, 8, 10): ev.append((i * 3 + k * .25, tambor(62 if k in (0, 6) else 88), .75 if k in (0, 6) else .4))
     ev += [(i * 3 + q, harpa(ns[j] + 12, .8), .14) for q, j in [(0, 0), (.75, 1), (1.5, 2), (2.25, 1)]]
-salva("musica_luta", mistura(L, ev), .75)
 
 # ---- parte 2: Norte
 t = T(.8); salva("asas", (ruido(.8) - passa_baixa(ruido(.8), 7)) * np.sin(np.pi * t / .8) ** 2 * .5 + sum(np.sin(2 * np.pi * f * t) * a for f, a in [(784, .3), (1175, .25), (1568, .2)]) * env(.8, .1, 3), .5)
@@ -74,7 +72,6 @@ for i, (b, ns) in enumerate(ac):
     for k, n in enumerate([ns[0] + 12, ns[2] + 12, ns[1] + 24, ns[2] + 12]): ev.append((i * 3 + k * .75, harpa(n, 2.4), .15))
     ev.append((i * 3, tambor(50, .7), .35))
 for ini, m, d in [(0, 78, 2.6), (3, 79, 1.4), (4.5, 74, 1.4), (6, 78, 1.4), (7.5, 81, 1.4), (9, 76, 2.7), (12, 74, 1.4), (13.5, 78, 1.4), (15, 79, 1.4), (16.5, 83, 1.4), (18, 82, 1.4), (19.5, 78, 1.4), (21, 71, 2.7)]: ev.append((ini, flauta(m, d), .15))
-salva("musica_neve", mistura(L, ev), .7)
 ev = [] # Gigante: tambores pesados
 for i, (b, ns) in enumerate(ac):
     ev += [(i * 3, pad(b - 12, 4), .24), (i * 3, pad(ns[1] - 12, 3.4), .1)]
@@ -82,7 +79,6 @@ for i, (b, ns) in enumerate(ac):
         ev.append((i * 3 + k * .25, nota(midi(b - 12 + (7 if k % 4 == 3 else 0)), .28, 4), .32))
         if k in (0, 2, 3, 6, 8, 9, 11): ev.append((i * 3 + k * .25, tambor(48 if k in (0, 6) else 76), .9 if k in (0, 6) else .45))
     ev += [(i * 3 + q, flauta(ns[j_] + 12, .32), .13) for q, j_ in [(0, 0), (.75, 1), (1.5, 2), (2.25, 1), (2.5, 2)]]
-salva("musica_chefe", mistura(L, ev), .78)
 
 # ---- parte 3: Vale dos Dentes
 t = T(.55); salva("raptor", np.sin(fase(900 + 500 * np.sin(np.pi * t / .55) + 60 * np.sin(2 * np.pi * 45 * t)) + 2 * np.sin(2 * np.pi * 70 * t)) * np.sin(np.pi * t / .55) ** .7 + ruido(.55) * .15 * np.sin(np.pi * t / .55), .5)
@@ -98,7 +94,6 @@ for i, (b, ns) in enumerate(ac):
         ev.append((i * 3 + k * .25, marimba(ns[q] + (12 if k % 4 == 1 else 0)), .24 if k % 3 == 0 else .15))
         if k in (0, 3, 6, 7, 10): ev.append((i * 3 + k * .25, tambor(80 if k in (0, 6) else 130, .3), .34 if k in (0, 6) else .2))
 for ini, m, d in [(0, 74, .7), (.75, 79, 1.4), (2.25, 77, .7), (3, 76, 1.4), (4.5, 72, 1.4), (6, 79, .7), (6.75, 81, .7), (7.5, 83, 1.4), (9, 79, 2.6), (12, 74, .7), (12.75, 79, 1.4), (14.25, 81, .7), (15, 82, 1.4), (16.5, 77, 1.4), (18, 76, 1.4), (19.5, 72, 1.4), (21, 74, 2.6)]: ev.append((ini, flauta(m, d), .14))
-salva("musica_vale", mistura(L, ev), .7)
 ev = [] # Rei Dentada: tambores de tronco e metais graves
 for i, (b, ns) in enumerate([(38, [62, 65, 69]), (38, [62, 65, 69]), (41, [60, 65, 68]), (37, [61, 64, 69]), (38, [62, 65, 69]), (34, [62, 65, 70]), (31, [62, 67, 70]), (33, [61, 64, 69])]):
     ev += [(i * 3, pad(b, 3.6), .3), (i * 3, pad(b + 7, 3.4), .12)]
@@ -106,7 +101,6 @@ for i, (b, ns) in enumerate([(38, [62, 65, 69]), (38, [62, 65, 69]), (41, [60, 6
         ev.append((i * 3 + k * .25, nota(midi(b + (12 if k in (3, 7, 10) else 0)), .24, 4), .34))
         ev.append((i * 3 + k * .25, tambor(44 if k in (0, 5, 6) else 92, .35), .95 if k in (0, 5, 6) else .34))
         if k % 2 == 0: ev.append((i * 3 + k * .25, marimba(ns[(k // 2) % 3] + 12, .4), .2))
-salva("musica_rex", mistura(L, ev), .8)
 
 # ---- parte 4: Império do Sol Parado
 t = T(1.1); salva("naja", (ruido(1.1) - passa_baixa(ruido(1.1), 3)) * np.sin(np.pi * t / 1.1) ** .5 * (.7 + .3 * np.sin(2 * np.pi * 28 * t)) + .5 * np.sin(fase(110 - 30 * t) + 3 * np.sin(2 * np.pi * 33 * t)) * np.sin(np.pi * t / 1.1), .75)
@@ -122,7 +116,6 @@ for i, (b, ns) in enumerate(base):
         if k not in (1, 7): ev.append((i * 3 + k * .25, oud(ns[q], .7), .22 if k in (0, 3, 6, 9) else .13))
         if k in (0, 2, 3, 6, 8, 9, 11): ev.append((i * 3 + k * .25, tambor(74 if k in (0, 6) else 150, .28), .36 if k in (0, 6) else .17))
 for ini, m, d in [(0, 81, 1.2), (1.25, 82, .4), (1.75, 81, .4), (2.25, 79, .7), (3, 78, 2.4), (6, 79, .7), (6.75, 81, .7), (7.5, 82, 1.4), (9, 79, .7), (9.75, 75, 1.8), (12, 74, .7), (12.75, 75, .4), (13.25, 78, 1.6), (15, 79, .7), (15.75, 75, 1.8), (18, 79, .7), (18.75, 78, .4), (19.25, 75, 1.4), (21, 74, 2.6)]: ev.append((ini, flauta(m, d), .15))
-salva("musica_deserto", mistura(L, ev), .7)
 ev = [] # Naja: a mesma escala, rápida e pesada
 for i, (b, ns) in enumerate(base):
     ev += [(i * 3, pad(b, 3.6), .26), (i * 3, pad(b + 12, 3.4), .1)]
@@ -131,7 +124,6 @@ for i, (b, ns) in enumerate(base):
         ev.append((i * 3 + k * .25, tambor(46 if k in (0, 3, 6, 9) else 140, .3), .85 if k in (0, 3, 6, 9) else .25))
         ev.append((i * 3 + k * .25, oud(ns[k % 3] + 12, .4), .16))
     for q, j_ in [(0, 0), (.5, 1), (1, 2), (1.5, 1), (2, 2), (2.5, 0)]: ev.append((i * 3 + q, flauta(ns[j_] + 12, .4), .1))
-salva("musica_naja", mistura(L, ev), .8)
 
 # ---- parte 5: Ilhas do Futuro
 t = T(.45); salva("impulso", (ruido(.45) - passa_baixa(ruido(.45), 7)) * np.exp(-t * 7) * np.minimum(t / .02, 1) + .8 * np.sin(fase(300 + 1500 * np.exp(-t * 6))) * np.exp(-t * 7), .55)
@@ -150,7 +142,6 @@ for i, (b, ns) in enumerate(futuro):
         if k % 6 == 0: ev.append((i * 3 + k * .25, tambor(58, .3), .3))
         if k % 6 == 3: ev.append((i * 3 + k * .25, tambor(190, .16), .16))
 for ini, m, d in [(0, 88, 1.3), (1.5, 86, .6), (2.25, 84, .6), (3, 81, 2.6), (6, 79, 1.3), (7.5, 84, 1.3), (9, 83, 2.6), (12, 88, 1.3), (13.5, 91, 1.3), (15, 89, 2.6), (18, 86, 1.3), (19.5, 89, 1.3), (21, 88, 2.7)]: ev.append((ini, harpa(m, d + .8), .2)); ev.append((ini, flauta(m - 12, d), .1))
-salva("musica_futuro", mistura(L, ev), .68)
 ev = [] # Guardião: o mesmo tema com pressa e tique-taque
 for i, (b, ns) in enumerate(futuro):
     ev += [(i * 3, pad(b - 12, 3.6), .22), (i * 3, pad(ns[0] - 12, 3.6), .08)]
@@ -160,7 +151,6 @@ for i, (b, ns) in enumerate(futuro):
         ev.append((i * 3 + k * .25, tambor(48 if k % 3 == 0 else 160, .26), .8 if k % 3 == 0 else .2))
         ev.append((i * 3 + k * .25, synth(ns[k % 3] + (12 if k > 5 else 0), .3), .13))
     ev.append((i * 3, flauta(ns[2], 1.4), .13)); ev.append((i * 3 + 1.5, flauta(ns[1], 1.4), .13))
-salva("musica_guardiao", mistura(L, ev), .78)
 
 # acabamento: passos por tipo de chão, corrente, grito de soltar e penas
 t = T(.17); salva("passo_neve", passa_baixa(ruido(.17), 5) * (rng.uniform(0, 1, len(t)) > .35) * np.sin(np.pi * t / .17) ** .8 * np.exp(-t * 9), .34)
@@ -201,7 +191,6 @@ for i, (b, ns) in enumerate(torre):
         if not (i % 4 == 3 and k > 2): ev.append((i * 3 + k * .5, nota(1500 if k % 2 else 1900, .05, 9), .07))
     ev.append((i * 3, tambor(44, .9), .3))
 for ini, m, d in [(0, 74, 1.4), (1.5, 77, .9), (2.5, 76, .5), (3, 74, 2.6), (6, 70, 1.4), (7.5, 74, 1.4), (9, 73, 2.6), (12, 81, 1.4), (13.5, 79, .9), (14.5, 77, .5), (15, 76, 2.6), (18, 74, 1.4), (19.5, 70, 1.4), (21, 73, 2.6)]: ev.append((ini, flauta(m, d), .13))
-salva("musica_torre", mistura(L, ev), .68)
 ev = [] # Rainha: o mesmo tema correndo, com coro e sinos
 for i, (b, ns) in enumerate(torre):
     ev += [(i * 3, pad(b, 3.6), .3)] + [(i * 3, pad(n + 12, 3.6), .05) for n in ns]
@@ -212,7 +201,6 @@ for i, (b, ns) in enumerate(torre):
         ev.append((i * 3 + k * .25, nota(1900 if k % 2 else 1500, .05, 9), .08))
     ev.append((i * 3, nota(midi(ns[0] - 12), 2.6, 3), .22))
 for ini, m, d in [(0, 74, 1.4), (1.5, 77, .9), (2.5, 76, .5), (3, 74, 2.6), (6, 82, 1.4), (7.5, 81, 1.4), (9, 73, 2.6), (12, 86, 1.4), (13.5, 84, .9), (14.5, 82, .5), (15, 81, 2.6), (18, 79, 1.4), (19.5, 77, 1.4), (21, 76, 2.6)]: ev.append((ini, flauta(m, d), .2)); ev.append((ini, synth(m - 12, d), .1))
-salva("musica_rainha", mistura(L, ev), .8)
 festa = [(50, [66, 69, 74]), (47, [66, 71, 74]), (43, [67, 71, 74]), (45, [64, 69, 73]), (50, [66, 69, 74]), (54, [66, 69, 73]), (43, [67, 71, 74]), (45, [64, 69, 73])]
 ev = [] # Fim: o tema da vila em tom alegre, com o relógio andando certinho
 for i, (b, ns) in enumerate(festa):
@@ -222,7 +210,6 @@ for i, (b, ns) in enumerate(festa):
         ev.append((i * 3 + k * .5, nota(1500 if k % 2 else 1900, .05, 9), .05))
         if k % 3 == 0: ev.append((i * 3 + k * .5, tambor(70, .35), .22))
 for ini, m, d in [(0, 74, 1.4), (1.5, 78, .9), (2.5, 76, .5), (3, 74, 2.4), (6, 71, 1.4), (7.5, 78, 1.4), (9, 76, 2.6), (12, 81, 1.4), (13.5, 79, .9), (14.5, 78, .5), (15, 81, 2.4), (18, 79, 1.4), (19.5, 76, 1.4), (21, 74, 2.6)]: ev.append((ini, flauta(m, d), .17)); ev.append((ini, harpa(m + 12, d + .6), .1))
-salva("musica_fim", mistura(L, ev), .7)
 # Pets: guincho do morcego, chamado da fênix, pio da coruja e grito da águia
 t = T(.5); x = np.zeros(len(t))
 for ini, d, m in [(0, .07, 1.0), (.1, .06, 1.12), (.19, .13, .94)]: u = T(d); i = int(ini * R); f = (5200 - 2300 * u / d) * m; x[i:i + len(u)] += (np.sin(fase(f)) + .3 * np.sin(fase(f * 1.5))) * np.sin(np.pi * np.minimum(u / d, 1)) ** .8
@@ -262,7 +249,6 @@ for i, (b, ns) in enumerate(mar):
     if i % 2 == 0: ev += [(i * 3, tambor(38, 1.2), .4), (i * 3 + .45, tambor(38, 1.0), .22)]
 for ini, d, m0, m1 in [(1, 3.2, 57, 64), (7.5, 3.6, 65, 60), (13, 3.0, 60, 69), (18.5, 4.0, 68, 57)]:
     t = T(d); f = midi(m0) * 2 ** ((m1 - m0) / 12 * (.5 - .5 * np.cos(np.pi * t / d))) * (1 + .012 * np.sin(2 * np.pi * 4.3 * t)); ev.append((ini, passa_baixa((np.sin(fase(f)) + .3 * np.sin(fase(f * 2))) * np.sin(np.pi * t / d) ** 1.3, 7), .13)); ev.append((ini + .55, passa_baixa(np.sin(fase(f)) * np.sin(np.pi * t / d) ** 1.3, 15), .06))
-salva("musica_mar", mistura(L, ev), .68)
 ev = [] # Kraken: tambor de guerra, baixo raspando e coro em semitom
 for i, (b, ns) in enumerate(mar):
     ev += [(i * 3, pad(b, 3.6), .34), (i * 3, pad(b + 13, 3.0), .08)] + [(i * 3, pad(n + 12, 3.5), .05) for n in ns]
@@ -271,7 +257,6 @@ for i, (b, ns) in enumerate(mar):
         ev.append((i * 3 + k * .25, tambor(40 if k in (0, 3, 6) else 62 if k in (8, 9) else 150, .4), .95 if k in (0, 3, 6) else .5 if k in (8, 9) else .16))
     for q, j in [(0, 0), (.75, 1), (1.5, 2), (2.25, 1)]: ev.append((i * 3 + q, nota(midi(ns[j]), .7, 4), .15))
 for ini, m, d in [(0, 69, 2.6), (3, 72, 2.6), (6, 77, 1.4), (7.5, 76, 1.4), (9, 68, 2.7), (12, 76, 2.6), (15, 77, 2.6), (18, 74, 2.6), (21, 71, 2.7)]: ev += [(ini, flauta(m, d), .14), (ini, flauta(m - 12, d), .12)]
-salva("musica_kraken", mistura(L, ev), .8)
 t = T(1.6); salva("carrega", (passa_baixa(ruido(1.6), 16) * 2 + .6 * np.sin(fase(48 + 210 * (t / 1.6) ** 3)) + .25 * np.sin(fase(96 + 640 * (t / 1.6) ** 3) + 2 * np.sin(2 * np.pi * 13 * t))) * (t / 1.6) ** 1.5 * np.minimum((1.6 - t) / .05, 1), .7)
 t = T(3.2); x = np.sin(fase(120 * np.exp(-t * 7) + 31)) * np.exp(-t * 1.5) * 1.6 + passa_baixa(ruido(3.2), 60) * np.exp(-t * 1.9) * 5 + ruido(3.2) * np.exp(-t * 26) * .8 + .3 * np.sin(fase(233 - 20 * t)) * np.exp(-t * 2.2)
 salva("golpe_final", np.tanh(x * 1.3) * np.minimum((3.2 - t) / .4, 1), .97)

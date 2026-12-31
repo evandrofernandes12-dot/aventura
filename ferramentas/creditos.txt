@@ -1,0 +1,37 @@
+Aventura Multiversal - músicas
+Todas foram cortadas para repetir sem parar e tiveram o volume ajustado.
+
+Night of the Streets - nene - CC0
+  https://opengameart.org/content/night-of-the-streets-horrorsuspense
+Midnight Creeping - InspectorJ (Jonathan Shaw, www.jshaw.co.uk) - CC-BY 3.0
+  https://opengameart.org/content/midnight-creeping-rpg-orchestral-essentials-stealth-music
+Running From Something - HaelDB - CC0
+  https://opengameart.org/content/running-from-something
+Theme of Com-Mecha - Matthew Pablo (www.matthewpablo.com) - CC-BY 3.0
+  https://opengameart.org/content/theme-of-com-mecha
+Hunter-class Lifeform - vitalezzz - CC0
+  https://opengameart.org/content/hunter-class-lifeform
+Phase Zero - Snabisch - CC-BY 3.0
+  https://opengameart.org/content/phase-zero
+Final Boss Lair - Hitctrl - CC-BY 3.0
+  https://opengameart.org/content/finalbosslair
+Determined Pursuit - Emma_MA - CC0
+  https://opengameart.org/content/determined-pursuit-epic-orchestra-loop
+Dark Descent - Matthew Pablo (www.matthewpablo.com) - CC-BY 3.0
+  https://opengameart.org/content/dark-descent
+Dream Raid - Matthew Pablo (www.matthewpablo.com) - CC-BY 3.0
+  https://opengameart.org/content/dream-raid-cinematic-action-soundtrack
+Epic Boss Battle - migfus20 - CC-BY 4.0
+  https://opengameart.org/content/epic-boss-battle
+Undead Cyborg - Alexandr Zhelanov - CC-BY 3.0
+  https://opengameart.org/content/undead-cyborg
+The Kraken (Ocean Music Pack) - leohpaz - CC-BY 3.0
+  https://opengameart.org/content/ocean-music-pack
+Rise of Spirit - Alexandr Zhelanov - CC-BY 3.0
+  https://opengameart.org/content/rise-of-spirit
+It's Our Battle - Alexandr Zhelanov - CC-BY 3.0
+  https://opengameart.org/content/its-our-battle
+
+Licenças: https://creativecommons.org/publicdomain/zero/1.0/  https://creativecommons.org/licenses/by/3.0/  https://creativecommons.org/licenses/by/4.0/
+
+Vozes dos heróis: sintéticas, Qwen3-TTS (Apache 2.0).

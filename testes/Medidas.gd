@@ -291,6 +291,62 @@ func _bastao() -> void:
 		b.queue_free()
 
 
+## A câmera só gira quando o jogador pede: nem andando de lado, nem voando, nem com inimigo perto, e volta igual depois da conversa.
+func _camera() -> void:
+	var h: Heroi = j.heroi
+	var c: CameraAventura = j.camera
+	var onde: Vector3 = h.global_position
+	for caso: Array in [["de lado", Vector2(1, 0)], ["na diagonal", Vector2(0.6, -0.8)]]:
+		h.global_position = onde
+		c.giro = 0.4
+		c.inclina = -0.5
+		Controle.mover_toque = caso[1]
+		var maior: float = 0.0
+		for i in 240:
+			await get_tree().physics_frame
+			maior = maxf(maior, absf(angle_difference(0.4, c.giro)) + absf(c.inclina + 0.5))
+		ok("câmera não vira sozinha andando " + caso[0], maior < 0.01, snappedf(rad_to_deg(maior), 0.1))
+	h.global_position = onde + Vector3(0, 6, 0)
+	h.tem_voo = true
+	h.acao = "voa"
+	c.giro = 0.4
+	var gira: float = 0.0
+	var ant: float = c.giro
+	Controle.mover_toque = Vector2(0.7, -0.7)
+	Controle.aperta("pular")
+	for i in 180:
+		h.folego = 3.0
+		await get_tree().physics_frame
+		gira += absf(angle_difference(ant, c.giro))
+		ant = c.giro
+	ok("câmera não gira voando", gira < 0.01 and h.acao == "voa", [snappedf(rad_to_deg(gira), 0.1), h.acao])
+	Controle.solta("pular")
+	Controle.mover_toque = Vector2.ZERO
+	h.acao = ""
+	h.global_position = onde
+	c.giro = 1.0
+	c.inclina = -0.45
+	c.foco = j.aldeoes[0]
+	await quadros(60)
+	c.foco = null
+	await quadros(80)
+	ok("câmera volta igual depois da conversa", absf(angle_difference(1.0, c.giro)) + absf(c.inclina + 0.45) < 0.03, [c.giro, c.inclina])
+	c.olha_objetivo()
+	await quadros(60)
+	var m: Vector3 = j.meta() - h.global_position
+	ok("dois toques olham para o objetivo", j.meta() == Vector3.INF or absf(angle_difference(c.giro, atan2(-m.x, -m.z))) < 0.1, c.giro)
+	Controle.giro = Vector2(100, 0)
+	var g0: float = c.giro
+	await quadros(3)
+	ok("arrastar gira a câmera", absf(angle_difference(g0, c.giro)) > 0.3, c.giro - g0)
+	c.giro = 0.0
+	c.inclina = -0.3
+	h.velocity = Vector3.ZERO
+	h.global_position = onde
+	h.folego = Heroi.VOO_TEMPO
+	await quadros(60)
+
+
 func _ready() -> void:
 	j = (load("res://cenas/Jogo.tscn") as PackedScene).instantiate() as Jogo
 	add_child(j)
@@ -302,6 +358,7 @@ func _ready() -> void:
 	await quadros(40)
 	ok("herói no chão", h.is_on_floor(), h.global_position)
 	await _pets(j)
+	await _camera()
 	_corrida()
 	_bastao()
 	await quadros(40)

@@ -3,7 +3,7 @@ extends Node
 ## Teclado: WASD andar · Espaço pular · J/clique atacar · K escudo · L poder · Q segundo golpe · R especial · Shift rolar · E falar.
 
 const TECLAS: Dictionary = {
-	"atacar": [KEY_J], "pular": [KEY_SPACE], "rolar": [KEY_SHIFT], "escudo": [KEY_K], "poder": [KEY_L], "golpe": [KEY_Q], "especial": [KEY_R], "falar": [KEY_E, KEY_ENTER], "forja": [KEY_F],
+	"atacar": [KEY_J], "pular": [KEY_SPACE], "rolar": [KEY_SHIFT], "escudo": [KEY_K], "poder": [KEY_L], "golpe": [KEY_Q], "especial": [KEY_R], "falar": [KEY_E, KEY_ENTER], "forja": [KEY_F], "olhar": [KEY_X],
 }
 const GUARDA: float = 0.18 # segundos em que um toque adiantado ainda vale
 
@@ -56,6 +56,7 @@ func limpa() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	giro.x += (float(Input.is_physical_key_pressed(KEY_C)) - float(Input.is_physical_key_pressed(KEY_Z))) * 420.0 * delta
 	for acao: String in _pediu.keys():
 		_pediu[acao] = float(_pediu[acao]) - delta
 		if float(_pediu[acao]) <= 0.0:

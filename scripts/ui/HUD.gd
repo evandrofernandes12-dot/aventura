@@ -309,7 +309,7 @@ func _jogando() -> void:
 	if jogo.perto_de != null and not jogo.toque.ativo:
 		escreve(self, Vector2(size.x * 0.5, size.y - 90), ({"MONTAR": "E  ·  Montar em ", "GIRAR": "E  ·  Girar o ", "ABRIR": "E  ·  Abrir o "}.get(jogo.perto_de.get_meta("acao", ""), "E  ·  Falar com ") as String) + (jogo.perto_de.get_meta("nome") as String), 32, OURO, 0.5, 10)
 	if not jogo.toque.ativo and jogo.tempo_jogo < 40.0:
-		var dica: String = "WASD andar · Espaço pular · " + str(Classe.DADOS[jogo.heroi.quem]["tecla"]) + " · Shift rolar · E falar · F forja · Botão direito: câmera"
+		var dica: String = "WASD andar · Espaço pular · " + str(Classe.DADOS[jogo.heroi.quem]["tecla"]) + " · Shift rolar · E falar · F forja · Botão direito ou Z e C: câmera · X olhar o objetivo"
 		var tam: int = mini(20, int(20.0 * (size.x - 40.0) / fonte().get_string_size(dica, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x))
 		escreve(self, Vector2(size.x * 0.5, size.y - 22), dica, tam, Color(1, 1, 1, 0.8), 0.5, 6)
 

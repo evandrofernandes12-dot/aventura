@@ -10,6 +10,13 @@ Aventura 3D original para jogar no navegador do celular, do tablet ou do computa
 O tempo rachou. A Rainha do Tempo abriu fendas que misturam todas as épocas do mundo. Uma delas puxou um herói de outro
 universo, que precisa fechá-las uma a uma com a ajuda de um pet que voa ao seu lado: morcego (Valete), coruja (Mago), águia (Trovão) ou fênix (Flamejante).
 
+## Versão 0.16.3
+**Vozes novas:** cada herói grita o nome do golpe que está dando ("Card storm!", "Giant rune!", "Thunder storm!", "Phoenix fire!"), feitas com `ferramentas/gera_falas.py`.
+**Músicas novas:** trilhas de ação e terror feitas por músicos, no lugar das antigas. Autores e licenças em `ferramentas/creditos.txt`.
+**Câmera:** não vira mais sozinha enquanto o herói anda ou voa, não sobe por causa de árvore e volta igual depois das conversas. Só o jogador gira (arrastar do lado direito; Z e C no teclado).
+Dois toques do lado direito (ou X) olham para o objetivo. Contra chefão, ela só o traz de volta se ele sair da tela.
+**Conversa:** com duas pessoas perto, fala com quem tem a missão ou com a mais próxima.
+
 ## Versão 0.16.2
 Falas de luta em inglês, com voz de homem no Valete e no Mago e de mulher na Trovão e na Flamejante (`ferramentas/gera_falas.py`).
 O chefe das Ilhas do Futuro agora é o Guardião do Futuro.
@@ -100,5 +107,7 @@ Pets: morcego (Valete), coruja (Mago), águia (Trovão) e fênix (Flamejante). S
 - Texturas de grama, terra, areia, pedra, calçamento, capim e galho: ambientCG e Poly Haven (licença CC0).
 - Pessoas: corpo do MakeHuman e roupas, cabelos e peles da comunidade MakeHuman (só pacotes CC0). Feitas em `ferramentas/pessoas`.
 - Movimentos de andar, correr, conversar e rir: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
-- Sons e músicas: criados por código em `ferramentas/gera_sons.py`.
+- Sons: criados por código em `ferramentas/gera_sons.py`.
+- Músicas: OpenGameArt, licenças CC0, CC-BY 3.0 e CC-BY 4.0. Lista completa em `ferramentas/creditos.txt` (também publicada junto do jogo).
+- Vozes dos heróis: sintéticas, Qwen3-TTS (licença Apache 2.0).
 - Motor: Godot Engine (licença MIT).

@@ -183,7 +183,10 @@ func _physics_process(dt: float) -> void:
 		return
 	if j.jornada.objetivo() != "":
 		return _jornada(dt)
-	match j.fase:
+	var f: int = j.fase
+	if f < Jogo.FIM_JOGO: # voltou sem querer pelo portal: atravessa a época de novo até o portal seguinte
+		f = mini(f, [Jogo.FIM_JOGO, Jogo.FIM, Jogo.FIM_VALE, Jogo.FIM_DESERTO, Jogo.FIM_FUTURO, Jogo.FIM_JOGO, Jogo.FIM_JOGO, Jogo.FIM_JOGO][Mundo.regiao])
+	match f:
 		Jogo.CONHECER:
 			var o: Vector3 = j.aldeoes[0].position
 			if _anda(o) < 2.4:
