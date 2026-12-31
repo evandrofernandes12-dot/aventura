@@ -10,6 +10,9 @@ Aventura 3D original para jogar no navegador do celular, do tablet ou do computa
 O tempo rachou. A Rainha do Tempo abriu fendas que misturam todas as épocas do mundo. Uma delas puxou um herói de outro
 universo, que precisa fechá-las uma a uma com a ajuda de um pet que voa ao seu lado: morcego (Valete), coruja (Mago), águia (Trovão) ou fênix (Flamejante).
 
+## Versão 0.16.3
+Falas de luta atuadas: vogal forte esticada, tom que sobe, rouquidão e eco nos especiais (`ATO` em `ferramentas/gera_falas.py`).
+
 ## Versão 0.16.2
 Falas de luta em inglês, com voz de homem no Valete e no Mago e de mulher na Trovão e na Flamejante (`ferramentas/gera_falas.py`).
 O chefe das Ilhas do Futuro agora é o Guardião do Futuro.
