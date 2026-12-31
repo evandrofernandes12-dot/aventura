@@ -10,7 +10,7 @@ Aventura 3D original para jogar no navegador do celular, do tablet ou do computa
 O tempo rachou. A Rainha Sem Hora abriu fendas que misturam todas as épocas do mundo. Uma delas puxou um herói de outro
 universo, que precisa fechá-las uma a uma com a ajuda do besouro Tico.
 
-## Versão 0.15.0
+## Versão 0.15.1
 **Porto Sem Volta:** fase nova antes do mar (`Porto.gd` = lugar, `Cais.gd` = missão). Vila dos pescadores, estaleiro, quebra-mar e farol: em cada parte há uma
 peça da Máscara das Profundezas (`Mascara.gd`), a última com o Faroleiro Maldito. Sem ela não se entra na Fossa Sombria.
 **Falas de luta:** os heróis falam nos golpes, poderes e especiais (`assets/sons/falas`, geradas por `ferramentas/gera_falas.py`).

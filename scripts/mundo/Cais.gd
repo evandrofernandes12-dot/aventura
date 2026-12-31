@@ -14,6 +14,7 @@ const LUGAR: Array = [[5.5, -22.0], [-1.5, -94.0], [2.6, -161.0], [0.0, -199.0]]
 const FAZ: Array[String] = ["PEGAR", "PEGAR", "GIRAR", "PEGAR"]
 const PECA: Array[String] = ["visor de mergulho", "cilindro de ar", "manivela da ponte", "filtro de ar"]
 const BRACOS: Array = [[-10.5, -124.0, 13.0], [10.5, -139.0, 13.0], [-10.5, -154.0, 13.0]] # afastado, z, alcance
+var _bau_farol := Vector2.ZERO # de onde saiu a última peça
 var _raio: float = 5.0
 var _facho: Node3D
 
@@ -172,6 +173,7 @@ func _usa(n: Node3D) -> void:
 		QUEBRAMAR:
 			_onda_em(p, ["a", "h"] if Nivel.n == 0 else ["a", "h", "a"])
 		FAROL:
+			_bau_farol = p
 			_veste()
 			return
 	_confere()
@@ -187,18 +189,42 @@ func _veste() -> void:
 	h.livre = false
 	jogo.toque.visible = false
 	Controle.limpa()
-	await get_tree().create_timer(0.7).timeout
+	# câmera de cinema: rosto, a máscara encaixa, e abre para o corpo inteiro
+	await get_tree().create_timer(0.6).timeout
+	h.velocity = Vector3.ZERO
+	jogo.cine = true
+	jogo.camera.solta = true
+	jogo.tico.visible = false
+	jogo.hud.avisa("", 0.0)
+	var d: Vector3 = h.global_position - Vector3(_bau_farol.x, h.global_position.y, _bau_farol.y) # de costas para o baú
+	h.boneco.rotation.y = atan2(-d.x, -d.z)
+	var luz := OmniLight3D.new()
+	luz.light_color = Color(0.7, 0.88, 0.95)
+	luz.light_energy = 1.5
+	luz.omni_range = 6.0
+	add_child(luz)
+	var gira: Tween = create_tween()
+	gira.tween_method(_filma.bind(luz), 0.0, 4.6, 4.6)
+	await get_tree().create_timer(1.0).timeout
 	Mascara.veste(h.boneco)
+	Som.toca("escudo", 0.0, 0.7)
+	Efeito.faisca(jogo, h.global_position + Vector3(0, 1.6, 0), Color(0.4, 0.95, 0.85), 40)
+	await get_tree().create_timer(0.7).timeout
 	Som.toca("vitoria")
 	h.gesto = "vitoria"
-	h.boneco.rotation.y = jogo.camera.giro + PI
-	Efeito.faisca(jogo, h.global_position + Vector3(0, 1.6, 0), Color(0.4, 0.95, 0.85), 40)
 	jogo.hud._titulo_t = 0.0
 	jogo.hud.titulo = "MÁSCARA DAS PROFUNDEZAS"
 	jogo.hud.subtitulo = "Agora você respira no fundo do mar"
-	await get_tree().create_timer(3.4).timeout
+	await gira.finished
+	luz.queue_free()
+	h.gesto = ""
 	jogo.hud.titulo = ""
 	jogo.hud.subtitulo = ""
+	jogo.cine = false
+	jogo.tico.visible = true
+	jogo.camera.fov = 62.0
+	jogo.camera.solta = false
+	jogo.camera.encaixa()
 	jogo._fala([["Tico", "Visor, cilindro e filtro. Encaixou tudo. O ar dura pouco: lá embaixo, encha nas bolhas das pedras."],
 		["Rainha Sem Hora", "O porto inteiro desceu com máscaras iguais a essa. Conte quantos voltaram."]],
 		func() -> void:
@@ -206,6 +232,18 @@ func _veste() -> void:
 			jogo._atualiza_objetivo()
 			Som.toca("portal")
 			jogo.hud.avisa("O caminho para a Fossa Sombria se abriu", 4.0))
+
+
+func _filma(t: float, luz: OmniLight3D) -> void:
+	var h: Heroi = jogo.heroi
+	var abre: float = smoothstep(1.5, 2.6, t)
+	var a: float = h.boneco.rotation.y + PI + 0.55 - 0.16 * t
+	var longe: float = lerpf(1.25, 3.1, abre)
+	var foco: Vector3 = h.global_position + Vector3(0, lerpf(1.66, 1.2, abre), 0)
+	var de: Vector3 = foco + Vector3(sin(a) * longe, lerpf(0.05, -0.15, abre), cos(a) * longe)
+	jogo.camera.fov = 46.0
+	jogo.camera.look_at_from_position(de, foco)
+	luz.global_position = de + Vector3(0, 1.0, 0)
 
 
 func _abre_saida() -> void:
