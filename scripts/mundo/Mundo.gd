@@ -10,7 +10,7 @@ const MADEIRA := Color(0.42, 0.26, 0.16)
 const PEDRA := Color(0.56, 0.54, 0.62)
 
 # medidas do lugar atual; `prepara` troca tudo antes de montar
-static var regiao: int = 0 # 0 = Vila do Presente, 1 = Montanhas do Norte, 2 = Vale dos Dentes, 3 = Império do Sol Parado, 4 = Ilhas do Amanhã, 5 = Torre da Rainha
+static var regiao: int = 0 # 0 = Vila do Presente, 1 = Montanhas do Norte, 2 = Vale dos Dentes, 3 = Império do Sol Parado, 4 = Ilhas do Amanhã, 5 = Torre da Rainha, 6 = Fossa Afogada
 var mar: ShaderMaterial # nuvens embaixo da torre
 static var salvo: bool = false # a Rainha foi vencida: a Fenda sumiu do céu
 static var CAMINHO: Array[Vector2] = CAMINHO_VILA
@@ -40,15 +40,15 @@ var _apaga: Tween
 
 static func prepara(r: int) -> void:
 	regiao = r
-	CAMINHO = [CAMINHO_VILA, Neve.CAMINHO, Vale.CAMINHO, Deserto.CAMINHO, Futuro.CAMINHO, Torre.CAMINHO][r]
+	CAMINHO = [CAMINHO_VILA, Neve.CAMINHO, Vale.CAMINHO, Deserto.CAMINHO, Futuro.CAMINHO, Torre.CAMINHO, Abissal.caminho()][r]
 	CAMINHO = Chegada.caminho() + CAMINHO
-	CASAS = [CASAS_VILA, Neve.CASAS, Vale.CASAS, Deserto.CASAS, Futuro.CASAS, Torre.CASAS][r]
-	PRACA = [Vector2(0, 34), Neve.PRACA, Vale.PRACA, Deserto.PRACA, Futuro.PRACA, Torre.PRACA][r]
-	CIRCULO = [Vector2(0, -70), Neve.ARENA, Vale.ARENA, Deserto.ARENA, Futuro.ARENA, Torre.ARENA][r]
-	RAIO_CIRCULO = [8.4, 15.0, 15.0, 15.0, 15.0, 18.0][r]
-	LIMITE = [Rect2(-42, -82, 90, 141), Rect2(-44, -84, 88, 143), Rect2(-44, -84, 88, 143), Rect2(-44, -86, 88, 145), Rect2(-46, -90, 92, 154), Rect2(-46, -80, 92, 146)][r]
-	PERIGO_Y = [-99.0, -5.0, -0.5, -99.0, -9.0, -9.0][r]
-	MARGEM = [0.0, 9.6, 6.0, 0.0, 0.0, 0.0][r]
+	CASAS = [CASAS_VILA, Neve.CASAS, Vale.CASAS, Deserto.CASAS, Futuro.CASAS, Torre.CASAS, []][r]
+	PRACA = [Vector2(0, 34), Neve.PRACA, Vale.PRACA, Deserto.PRACA, Futuro.PRACA, Torre.PRACA, Abissal.PRACA][r]
+	CIRCULO = [Vector2(0, -70), Neve.ARENA, Vale.ARENA, Deserto.ARENA, Futuro.ARENA, Torre.ARENA, Abissal.ARENA][r]
+	RAIO_CIRCULO = [8.4, 15.0, 15.0, 15.0, 15.0, 18.0, 19.0][r]
+	LIMITE = [Rect2(-42, -82, 90, 141), Rect2(-44, -84, 88, 143), Rect2(-44, -84, 88, 143), Rect2(-44, -86, 88, 145), Rect2(-46, -90, 92, 154), Rect2(-46, -80, 92, 146), Rect2(-66, -398, 132, 450)][r]
+	PERIGO_Y = [-99.0, -5.0, -0.5, -99.0, -9.0, -9.0, -99.0][r]
+	MARGEM = [0.0, 9.6, 6.0, 0.0, 0.0, 0.0, 0.0][r]
 
 
 ## Até onde o herói anda, já com a trilha de chegada.
@@ -66,6 +66,8 @@ static func ilhas() -> Array[Vector4]:
 
 
 static func altura(x: float, z: float) -> float:
+	if regiao == 6:
+		return Abissal.altura(x, z)
 	if regiao == 5:
 		return Torre.altura(x, z)
 	if regiao == 4:
@@ -130,6 +132,9 @@ func _ready() -> void:
 		_longe()
 		Torre.monta(self)
 		return
+	if regiao == 6:
+		Abissal.monta(self)
+		return
 	_relevo()
 	if regiao > 0:
 		_circulo()
@@ -152,7 +157,7 @@ func _ready() -> void:
 	_natureza()
 
 
-## O tempo fechado de cada época. chuva: 1 = água, 2 = neve, 3 = areia no vento.
+## O tempo fechado de cada época. chuva: 1 = água, 2 = neve, 3 = areia no vento, 4 = sujeirinha do mar.
 static func clima() -> Dictionary:
 	var c: Dictionary = [
 		{"alto": Color(0.1, 0.115, 0.16), "baixo": Color(0.42, 0.37, 0.35), "nuvens": 1.0, "fenda": 0.3, "aurora": 0.0, "ambiente": Color(0.62, 0.68, 0.8), "forca": 0.72, "nevoa": Color(0.3, 0.285, 0.295), "densa": 0.0115, "sol": Color(1.0, 0.78, 0.6), "brilho": 1.15, "rumo": Vector3(-30, 138, 0), "chuva": 0.0},
@@ -161,8 +166,9 @@ static func clima() -> Dictionary:
 		{"alto": Color(0.13, 0.115, 0.115), "baixo": Color(0.52, 0.41, 0.3), "nuvens": 0.9, "fenda": 0.1, "aurora": 0.0, "ambiente": Color(0.66, 0.68, 0.78), "forca": 0.85, "nevoa": Color(0.37, 0.3, 0.235), "densa": 0.013, "sol": Color(1.0, 0.8, 0.62), "brilho": 1.2, "rumo": Vector3(-26, 145, 0), "chuva": 3.0},
 		{"alto": Color(0.04, 0.055, 0.1), "baixo": Color(0.2, 0.25, 0.32), "nuvens": 1.0, "fenda": 0.3, "aurora": 0.0, "ambiente": Color(0.55, 0.66, 0.9), "forca": 0.7, "nevoa": Color(0.13, 0.17, 0.225), "densa": 0.0075, "sol": Color(0.72, 0.84, 1.0), "brilho": 1.2, "rumo": Vector3(-34, 140, 0), "chuva": 1.0},
 		{"alto": Color(0.03, 0.022, 0.045), "baixo": Color(0.3, 0.075, 0.085), "nuvens": 1.0, "fenda": 0.6, "aurora": 0.0, "ambiente": Color(0.6, 0.6, 0.72), "forca": 0.9, "nevoa": Color(0.15, 0.05, 0.07), "densa": 0.009, "sol": Color(1.0, 0.82, 0.76), "brilho": 1.0, "rumo": Vector3(-34, -140, 0), "chuva": 0.0},
+		{"alto": Color(0.05, 0.3, 0.33), "baixo": Color(0.03, 0.2, 0.26), "nuvens": 0.0, "fenda": 0.0, "aurora": 0.0, "ambiente": Color(0.46, 0.64, 0.76), "forca": 0.95, "nevoa": Color(0.03, 0.2, 0.26), "densa": 0.024, "sol": Color(0.66, 0.88, 1.0), "brilho": 1.15, "rumo": Vector3(-62, 150, 0), "chuva": 4.0},
 	][regiao]
-	if salvo: # a Rainha caiu: o céu abre um pouco
+	if salvo and regiao != 6: # a Rainha caiu: o céu abre um pouco
 		c["alto"] = (c["alto"] as Color).lerp(Color(0.2, 0.34, 0.55), 0.6)
 		c["baixo"] = (c["baixo"] as Color).lerp(Color(0.85, 0.72, 0.58), 0.6)
 		c["nevoa"] = (c["nevoa"] as Color).lerp(Color(0.6, 0.55, 0.5), 0.5)
@@ -250,7 +256,7 @@ func _tochas() -> void:
 	if _luzes.is_empty():
 		for i in 4:
 			var l := OmniLight3D.new()
-			l.light_color = Color(1.0, 0.52, 0.2)
+			l.light_color = Color(1.0, 0.52, 0.2) if regiao != 6 else Color(0.45, 0.95, 0.85)
 			l.omni_range = 11.0
 			l.omni_attenuation = 1.2
 			add_child(l)
@@ -327,10 +333,14 @@ static func velha(viva: bool, qual: String = "") -> Mesh:
 
 
 func _relevo() -> void:
-	var x0: float = -90.0
-	var z0: float = -126.0
-	var nx: int = 120
-	var nz: int = 150 if not Chegada.tem() else 198
+	_placa(-90.0, -126.0, 120, 150 if not Chegada.tem() else 186)
+	if Chegada.tem(): # a travessia comprida, em pedaços
+		for b in 2:
+			_placa(-60.0, 151.5 + b * 97.5, 81, 66)
+
+
+func _placa(x0: float, z0: float, nx: int, nz: int) -> void:
+	var longe: bool = z0 > 150.0
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
@@ -349,7 +359,9 @@ func _relevo() -> void:
 			v.append(p)
 			n.append(nn)
 			var q := Vector2(p.x, p.z)
-			var trilha: float = 1.0 - smoothstep(1.2, 3.2, perto_caminho(q)) if absf(p.x) < 16.0 and absf(p.z - Chegada.FOSSO) > 5.5 else 0.0
+			var trilha: float = 0.0
+			if not Chegada.no_fosso(p.z, 5.5) and (longe or absf(p.x) < 16.0):
+				trilha = 1.0 - smoothstep(1.2, 3.2, perto_caminho(q) if not longe else absf(p.x - Chegada.eixo(p.z)))
 			var praca: float = 1.0 - smoothstep(7.0, 9.5, q.distance_to(PRACA))
 			praca = maxf(praca, 1.0 - smoothstep(RAIO_CIRCULO - 0.9, RAIO_CIRCULO + 1.6, q.distance_to(CIRCULO)))
 			var areia: float = 1.0 - smoothstep(-0.7, -0.05, p.y)
@@ -989,7 +1001,7 @@ static func _flor() -> ArrayMesh:
 func _process(_dt: float) -> void:
 	_tochas()
 	var t: float = Time.get_ticks_msec() * 0.001
-	if not _fechando:
+	if not _fechando and fenda_ceu != null:
 		fenda_ceu.scale.x = 1.0 + 0.1 * sin(t * 1.3)
 	for p in _ponteiros:
 		p.rotation.z = t * float(p.get_meta("rapidez"))

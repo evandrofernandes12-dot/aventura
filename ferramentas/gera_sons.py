@@ -234,3 +234,38 @@ salva("aguia", x, .5)
 # a onda do Valete: pancada grave, metal cantando e cinco batidas que se afastam
 t = T(1.5); bate = sum(np.where(t > .115 * i, np.exp(-9 * (t - .115 * i).clip(0)) * .75 ** i, 0) for i in range(5))
 salva("onda", np.sin(fase(92 - 34 * t.clip(0, 1))) * bate * 1.6 + sum(np.sin(2 * np.pi * f * t + 2 * np.sin(2 * np.pi * 8.7 * t)) * a for f, a in [(311, .3), (466, .22), (747, .14), (1180, .08)]) * np.exp(-3.2 * t) * (.4 + .6 * bate) + passa_baixa(ruido(1.5), 22) * bate * 2.2, .95)
+
+# ---- parte 7: Fossa Afogada
+def glub(d, f): t = T(d); return np.sin(fase(f * (1 + 1.6 * (t / d) ** 2))) * np.sin(np.pi * t / d) ** .6 * np.exp(-2 * t / d)
+x = np.zeros(int(1.1 * R))
+for k in range(15):
+    s = glub(rng.uniform(.05, .13), rng.uniform(260, 780)); i = int(rng.uniform(0, .9) * R); x[i:i + len(s)] += s[:len(x) - i] * rng.uniform(.4, 1)
+salva("bolhas", passa_baixa(x, 5), .5)
+t = T(.8); salva("lanterneiro", passa_baixa(np.sin(fase(210 - 120 * t / .8) + 3.5 * np.sin(2 * np.pi * 34 * t)) * np.sin(np.pi * t / .8) ** .6 + ruido(.8) * .6 * np.sin(np.pi * t / .8) ** 3, 9), .65)
+t = T(.6); salva("couracado", passa_baixa(ruido(.6) * (np.sin(2 * np.pi * 27 * t) > .3), 5) * np.sin(np.pi * t / .6) * 1.6 + np.sin(fase(88 + 30 * t)) * env(.6, .01, 4), .65)
+t = T(1.3); salva("afogado", passa_baixa((np.sin(fase(78 + 14 * np.sin(2 * np.pi * 1.4 * t)) + 3 * np.sin(2 * np.pi * 17 * t)) + .5 * np.sin(fase(163 - 25 * t) + 2 * np.sin(2 * np.pi * 23 * t))) * np.sin(np.pi * t / 1.3) ** .7 + passa_baixa(ruido(1.3), 18) * np.sin(np.pi * t / 1.3) * 1.5, 7), .7)
+t = T(.55); salva("choque", np.sign(np.sin(fase(120 + 70 * np.sin(2 * np.pi * 41 * t)))) * env(.55, .001, 7) * .5 + ruido(.55) * (rng.uniform(0, 1, len(t)) > .8) * env(.55, .001, 6), .5)
+t = T(1.1); salva("tentaculo", passa_baixa(ruido(1.1), 24) * np.sin(np.pi * t / 1.1) ** 1.4 * 3 + .6 * np.sin(fase(70 + 40 * np.sin(np.pi * t / 1.1))) * np.sin(np.pi * t / 1.1), .75)
+t = T(2.6); e = np.minimum(t / .25, 1) * np.minimum((2.6 - t) / 1.2, 1); g = sum(np.sin(fase((46 + 20 * np.sin(np.pi * np.minimum(t / 1.9, 1)) ** 2) * k * (1 + .01 * np.sin(2 * np.pi * 19 * t)))) / k ** .75 for k in range(1, 10))
+salva("kraken", np.tanh((g * (.6 + .4 * np.sin(2 * np.pi * 21 * t)) + passa_baixa(ruido(2.6), 22) * 3.5) * e * .8), .95)
+t = T(3.0); salva("suga", passa_baixa(ruido(3.0), 14) * np.sin(np.pi * t / 3) ** .8 * (.75 + .25 * np.sin(2 * np.pi * (3 + 3 * t) * t)) * 2 + .5 * np.sin(fase(50 + 60 * t)) * np.sin(np.pi * t / 3), .7)
+t = T(3.6); salva("sino_fundo", sum(np.sin(2 * np.pi * f * t + p) * a * np.exp(-t * q) for f, a, q, p in [(98, .7, .9, 0), (196.8, .6, 1.2, 1), (235, .5, 1.5, 2), (294, .35, 1.9, 0), (393, .3, 2.4, 1), (588, .15, 3.6, 0)]) * np.minimum(t / .004, 1) * np.minimum((3.6 - t) / .3, 1), .85)
+t = T(2.4); salva("portao", passa_baixa(ruido(2.4), 26) * np.sin(np.pi * t / 2.4) ** .5 * (.6 + .4 * np.sin(2 * np.pi * 7 * t)) * 3 + sum(np.sin(2 * np.pi * f * t + 4 * np.sin(2 * np.pi * 6.3 * t)) * .16 for f in (171, 263, 402)) * np.sin(np.pi * t / 2.4) + np.sin(fase(52 + 60 * np.exp(-((t - 2.1) / .05) ** 2))) * np.exp(-((t - 2.15) / .16) ** 2) * 1.5, .8)
+mar = [(33, [57, 60, 64]), (33, [57, 60, 65]), (29, [53, 57, 60]), (28, [52, 56, 59]), (33, [57, 60, 64]), (34, [58, 62, 65]), (31, [55, 58, 62]), (28, [52, 56, 59])]
+ev = [] # Mar: fundo grave, canto distante de baleia e gotas soltas
+for i, (b, ns) in enumerate(mar):
+    ev += [(i * 3, pad(b, 4.3), .34), (i * 3, pad(b + 12, 4.3), .12)] + [(i * 3, pad(n, 4.2), .055) for n in ns]
+    for k, j in [(.4, 0), (1.15, 2), (2.2, 1)]: ev.append((i * 3 + k, harpa(ns[j] + 12, 2.6), .11))
+    if i % 2 == 0: ev += [(i * 3, tambor(38, 1.2), .4), (i * 3 + .45, tambor(38, 1.0), .22)]
+for ini, d, m0, m1 in [(1, 3.2, 57, 64), (7.5, 3.6, 65, 60), (13, 3.0, 60, 69), (18.5, 4.0, 68, 57)]:
+    t = T(d); f = midi(m0) * 2 ** ((m1 - m0) / 12 * (.5 - .5 * np.cos(np.pi * t / d))) * (1 + .012 * np.sin(2 * np.pi * 4.3 * t)); ev.append((ini, passa_baixa((np.sin(fase(f)) + .3 * np.sin(fase(f * 2))) * np.sin(np.pi * t / d) ** 1.3, 7), .13)); ev.append((ini + .55, passa_baixa(np.sin(fase(f)) * np.sin(np.pi * t / d) ** 1.3, 15), .06))
+salva("musica_mar", mistura(L, ev), .68)
+ev = [] # Kraken: tambor de guerra, baixo raspando e coro em semitom
+for i, (b, ns) in enumerate(mar):
+    ev += [(i * 3, pad(b, 3.6), .34), (i * 3, pad(b + 13, 3.0), .08)] + [(i * 3, pad(n + 12, 3.5), .05) for n in ns]
+    for k in range(12):
+        ev.append((i * 3 + k * .25, synth(b + (12 if k in (3, 9) else 1 if k in (5, 11) else 0), .24), .38))
+        ev.append((i * 3 + k * .25, tambor(40 if k in (0, 3, 6) else 62 if k in (8, 9) else 150, .4), .95 if k in (0, 3, 6) else .5 if k in (8, 9) else .16))
+    for q, j in [(0, 0), (.75, 1), (1.5, 2), (2.25, 1)]: ev.append((i * 3 + q, nota(midi(ns[j]), .7, 4), .15))
+for ini, m, d in [(0, 69, 2.6), (3, 72, 2.6), (6, 77, 1.4), (7.5, 76, 1.4), (9, 68, 2.7), (12, 76, 2.6), (15, 77, 2.6), (18, 74, 2.6), (21, 71, 2.7)]: ev += [(ini, flauta(m, d), .14), (ini, flauta(m - 12, d), .12)]
+salva("musica_kraken", mistura(L, ev), .8)

@@ -356,7 +356,7 @@ func _mapa() -> void:
 	var r: float = 82.0
 	var c := Vector2(size.x - 138, 106)
 	draw_circle(c, r + 6, Color(OURO, 0.9))
-	draw_circle(c, r, [Color(0.2, 0.36, 0.24, 0.94), Color(0.5, 0.6, 0.75, 0.94), Color(0.16, 0.38, 0.16, 0.94), Color(0.66, 0.46, 0.24, 0.94), Color(0.34, 0.26, 0.62, 0.94), Color(0.2, 0.12, 0.36, 0.94)][Mundo.regiao])
+	draw_circle(c, r, [Color(0.2, 0.36, 0.24, 0.94), Color(0.5, 0.6, 0.75, 0.94), Color(0.16, 0.38, 0.16, 0.94), Color(0.66, 0.46, 0.24, 0.94), Color(0.34, 0.26, 0.62, 0.94), Color(0.2, 0.12, 0.36, 0.94), Color(0.03, 0.15, 0.19, 0.94)][Mundo.regiao])
 	var esc: float = r / 46.0
 	var h: Heroi = jogo.heroi
 	var o := Vector2(h.global_position.x, h.global_position.z)
@@ -367,8 +367,8 @@ func _mapa() -> void:
 		var a: Vector2 = conv.call(Vector2(x, Mundo.riacho(x)))
 		var b: Vector2 = conv.call(Vector2(x + 5, Mundo.riacho(x + 5)))
 		if dentro.call(a) and dentro.call(b):
-			draw_line(a, b, [Color(0.3, 0.72, 0.9), Color(0.1, 0.12, 0.3), Color(1.0, 0.42, 0.1), Color.WHITE, Color.WHITE, Color.WHITE][Mundo.regiao], [7.0, 20.0, 14.0, 1.0, 1.0, 1.0][Mundo.regiao])
-	if Mundo.regiao >= 4: # ilhas recortadas pela borda do mapa
+			draw_line(a, b, [Color(0.3, 0.72, 0.9), Color(0.1, 0.12, 0.3), Color(1.0, 0.42, 0.1), Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE][Mundo.regiao], [7.0, 20.0, 14.0, 1.0, 1.0, 1.0, 1.0][Mundo.regiao])
+	if Mundo.regiao in [4, 5]: # ilhas recortadas pela borda do mapa
 		var borda := PackedVector2Array()
 		for k in 32:
 			borda.append(c + Vector2.from_angle(TAU * k / 32.0) * (r - 1.0))
@@ -379,14 +379,14 @@ func _mapa() -> void:
 			for pedaco in Geometry2D.intersect_polygons(ilha, borda):
 				if not Geometry2D.triangulate_polygon(pedaco).is_empty(): # lasquinha na borda não dá para pintar
 					draw_colored_polygon(pedaco, Color(0.25, 0.68, 0.68) if Mundo.regiao == 4 else Color(0.52, 0.4, 0.8))
-	for i in (Mundo.CAMINHO.size() - 1 if Mundo.regiao < 4 else 0):
+	for i in (Mundo.CAMINHO.size() - 1 if Mundo.regiao not in [4, 5] else 0):
 		if minf(Mundo.CAMINHO[i].distance_to(o), Mundo.CAMINHO[i + 1].distance_to(o)) > 60.0:
 			continue
 		for k in 8:
 			var a: Vector2 = conv.call(Mundo.CAMINHO[i].lerp(Mundo.CAMINHO[i + 1], k / 8.0))
 			var b: Vector2 = conv.call(Mundo.CAMINHO[i].lerp(Mundo.CAMINHO[i + 1], (k + 1) / 8.0))
 			if dentro.call(a) and dentro.call(b):
-				draw_line(a, b, Color(0.82, 0.68, 0.46), 5.0)
+				draw_line(a, b, Color(0.82, 0.68, 0.46) if Mundo.regiao != 6 else Color(0.2, 0.46, 0.48), 5.0 if Mundo.regiao != 6 else 13.0)
 	for k: Array in Mundo.CASAS:
 		var p: Vector2 = conv.call(Vector2(k[0], k[1]))
 		if dentro.call(p):

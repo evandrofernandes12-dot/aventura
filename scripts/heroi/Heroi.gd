@@ -45,6 +45,7 @@ var tem_impulso: bool = false # Impulso Cometa: ROLAR no ar
 var _impulsou: bool = false # um por salto
 var _seguro := Vector3.ZERO # último chão firme, para voltar de um abismo
 var _seguro_t: float = 0.0
+var _preso_t: float = 0.0
 var _bateu: bool = false
 var _emenda: bool = false
 var _ultimo_corte: int = 0
@@ -79,6 +80,7 @@ func _ready() -> void:
 			jogo.pegadas.pisa(global_position, boneco.rotation.y, _passo_vez * 2.0 - 1.0, 0.62))
 
 
+var _cometa_t: float = 0.0
 var contra: float = 0.0 # tempo para revidar depois da esquiva perfeita
 var _perfeita: float = 0.0
 var _guarda: float = 0.0 # quanto o escudo já aguentou
@@ -107,6 +109,15 @@ func forca(d: int) -> int:
 		contra = 0.0
 		return (d + mais) * 2
 	return d + mais
+
+
+## Tem onde se apoiar para lutar: chão, ou a própria água.
+func firme() -> bool:
+	return is_on_floor() or Mundo.regiao == 6
+
+
+func nadando() -> bool:
+	return Mundo.regiao == 6 and not is_on_floor()
 
 
 func frente() -> Vector3:
@@ -191,7 +202,10 @@ func _physics_process(dt: float) -> void:
 	match acao:
 		"":
 			alvo = d * (2.4 if defende else CORRE)
-			if not is_on_floor():
+			if nadando():
+				alvo = d * (2.4 if defende else 6.0)
+				acel = 20.0
+			elif not is_on_floor():
 				acel = 16.0
 			if defende:
 				var s: Sombra = jogo.mais_perto(global_position, 9.0)
@@ -238,7 +252,16 @@ func _physics_process(dt: float) -> void:
 	_empurrao = _empurrao.move_toward(Vector3.ZERO, 30.0 * dt)
 	if is_on_floor():
 		velocity.y = maxf(velocity.y, -1.0)
-	velocity.y -= QUEDA * dt
+	if Mundo.regiao == 6: # na água: segurar PULAR sobe, soltar afunda devagar
+		if livre and acao != "caiu" and Controle.segurando("pular"):
+			velocity.y = move_toward(velocity.y, 4.4, 22.0 * dt)
+		else:
+			velocity.y = move_toward(velocity.y, -2.6, (9.0 if velocity.y > -2.6 else 30.0) * dt)
+		_cometa_t -= dt
+		if _cometa_t <= 0.0:
+			_impulsou = false
+	else:
+		velocity.y -= QUEDA * dt
 	if acao == "impulso":
 		velocity.y = 0.0
 		if fmod(tempo, 0.06) < dt:
@@ -260,12 +283,16 @@ func _physics_process(dt: float) -> void:
 	var lim: Rect2 = Mundo.limite()
 	global_position.x = clampf(global_position.x, lim.position.x, lim.end.x)
 	global_position.z = clampf(global_position.z, lim.position.y, lim.end.y)
-	global_position = jogo.jornada.prende(Chegada.prende(global_position))
+	global_position = jogo.jornada.prende(Chegada.prende(global_position)) if Mundo.regiao != 6 else Abissal.prende(jogo, global_position)
 	var chao: float = Mundo.altura(global_position.x, global_position.z)
-	if global_position.y < chao - 1.5 and Mundo.regiao < 4: # nunca deixa cair para baixo do mundo
+	if global_position.y < chao - 1.5 and Mundo.regiao not in [4, 5]: # nunca deixa cair para baixo do mundo
 		global_position.y = chao + 0.3
 		velocity.y = 0.0
-	if global_position.y < Mundo.perigo(global_position):
+	# entalado na beira de um buraco, sem chão e sem cair: conta como queda
+	var preso: bool = Mundo.regiao in [1, 2, 3] and not is_on_floor() and global_position.y < -0.2 and Mundo.altura(global_position.x, global_position.z) < -1.0 and get_real_velocity().length() < 1.2
+	_preso_t = _preso_t + dt if preso else 0.0
+	if global_position.y < Mundo.perigo(global_position) or _preso_t > 0.5:
+		_preso_t = 0.0
 		if acao != "caiu":
 			jogo.caiu_no_abismo(_seguro)
 		else: # caiu na luta bem na beirada: não some no abismo
@@ -275,7 +302,10 @@ func _physics_process(dt: float) -> void:
 	_seguro_t += dt
 	if _seguro_t > 0.25 and is_on_floor() and chao > -0.5:
 		_seguro_t = 0.0
-		if absf(global_position.z - Mundo.riacho(global_position.x)) >= Mundo.MARGEM:
+		var firme_aqui: bool = true # na beira do buraco não vale: ele nasceria escorregando de novo
+		if Chegada.tem() and Mundo.regiao != 4 and global_position.z > 62.0:
+			firme_aqui = not Chegada.no_fosso(global_position.z, 8.2)
+		if firme_aqui and absf(global_position.z - Mundo.riacho(global_position.x)) >= Mundo.MARGEM:
 			_seguro = global_position
 	if no_ar and is_on_floor():
 		if acao == "voa":
@@ -292,6 +322,8 @@ func _physics_process(dt: float) -> void:
 	if acao == "giro":
 		pose = "corte2"
 		boneco.rotation.y = _giro0 + TAU * smoothstep(0.0, 1.0, tempo / dur) * 2.0
+	if acao == "" and nadando():
+		pose = "nada"
 	boneco.asas(dt, acao == "voa" or (acao == "especial" and quem == "flamejante"), Controle.segurando("pular"))
 	if acao == "voa" and fmod(folego, 0.34) < dt:
 		if quem == "trovao":
@@ -316,11 +348,12 @@ func _comandos(d: Vector3) -> void:
 		acao = "" # parado termina o gesto; se o jogador anda ou ataca, já responde
 	var golpe: bool = acao.begins_with("corte")
 	var antes: bool = defende
-	defende = Controle.segurando("escudo") and _sem_escudo <= 0.0 and acao == "" and is_on_floor()
+	defende = Controle.segurando("escudo") and _sem_escudo <= 0.0 and acao == "" and firme()
 	if defende and not antes and tem_sol and sol <= 0.0:
 		_clarao()
 	if acao in ["", "voa"] and tem_impulso and not _impulsou and not is_on_floor() and _coiote <= 0.0 and Controle.usou("rolar"):
 		_impulsou = true
+		_cometa_t = 1.5
 		olha(d if d.length() > 0.2 else frente())
 		_comeca("impulso")
 		velocity = _dir * COMETA
@@ -332,7 +365,7 @@ func _comandos(d: Vector3) -> void:
 		Som.toca("corte_forte", -1.0, 0.85)
 		return
 	if acao in ["", "magia"] or golpe:
-		if carga >= 1.0 and is_on_floor() and Controle.usou("especial"):
+		if carga >= 1.0 and firme() and Controle.usou("especial"):
 			_especial()
 			return
 	var soltou: bool = acao == "golpe" and _bateu and tempo > float({"valete": 0.5, "mago": 0.3, "trovao": 0.76, "flamejante": 0.4}[quem]) # o poder segue sozinho: já dá para escapar
@@ -345,11 +378,11 @@ func _comandos(d: Vector3) -> void:
 			return
 		if _coiote > 0.0 and Controle.usou("pular"):
 			acao = ""
-			velocity.y = PULO
+			velocity.y = PULO if Mundo.regiao != 6 else 4.6
 			_coiote = 0.0
 			Som.toca("pulo", -6.0)
 			return
-	if acao == "" and tem_voo and _coiote <= 0.0 and folego > 0.2 and not is_on_floor() and Controle.usou("pular"):
+	if acao == "" and tem_voo and Mundo.regiao != 6 and _coiote <= 0.0 and folego > 0.2 and not is_on_floor() and Controle.usou("pular"):
 		_comeca("voa")
 		velocity.y = maxf(velocity.y, 3.0) # decola mesmo apertando já perto do chão
 		Som.toca("asas", -3.0)
@@ -359,13 +392,13 @@ func _comandos(d: Vector3) -> void:
 		_comeca("queda")
 		Som.toca("corte_forte", -4.0, 0.8)
 		return
-	if (acao in ["", "magia"] or (golpe and _bateu)) and recarga <= 0.0 and is_on_floor() and Controle.usou("poder"):
+	if (acao in ["", "magia"] or (golpe and _bateu)) and recarga <= 0.0 and firme() and Controle.usou("poder"):
 		_mira(d, float(Classe.DADOS[quem]["alcance"]))
 		_comeca("poder")
 		recarga = float(Classe.DADOS[quem]["recarga"]) * (0.6 if sabe(3) else 1.0)
 		defende = false
 		return
-	if (acao in ["", "magia"] or (golpe and _bateu)) and recarga2 <= 0.0 and is_on_floor() and Controle.usou("golpe"):
+	if (acao in ["", "magia"] or (golpe and _bateu)) and recarga2 <= 0.0 and firme() and Controle.usou("golpe"):
 		_mira(d, 13.0)
 		_comeca("golpe")
 		recarga2 = float(Classe.DADOS[quem]["recarga2"]) * (0.75 if sabe(3) else 1.0)
@@ -380,7 +413,7 @@ func _comandos(d: Vector3) -> void:
 		_emenda = true
 		return
 	if acao == "" and Controle.usou("atacar"):
-		if not is_on_floor():
+		if not firme():
 			_comeca("queda")
 			Som.toca("corte_forte", -4.0, 0.8)
 		elif de_longe():

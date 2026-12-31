@@ -22,6 +22,8 @@ func _process(_dt: float) -> void:
 			return
 		if espera == "palco":
 			_palco()
+		elif espera.is_valid_float(): # filme=segundo em que começa,duração
+			ligado = Time.get_ticks_msec() >= 0 and j.tempo_jogo > float(espera)
 		elif espera == "bando":
 			var c: int = 0
 			for s in j.sombras:

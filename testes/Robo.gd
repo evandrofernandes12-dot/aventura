@@ -96,9 +96,13 @@ func _physics_process(dt: float) -> void:
 		return _erro("herói fora do mundo")
 	if j.arg("conta") != "" and fmod(t, 5.0) < dt:
 		print("ROBO ", snappedf(t, 1), " fase ", j.fase, " pos ", p.snapped(Vector3.ONE * 0.1), " ", h.acao, " vida ", h.vida, " ", j.estado, " núcleos ", j.nucleos, " selos ", j.selos, " etapa ", j.jornada.etapa, " meta ", j.meta().snapped(Vector3.ONE * 0.1), " perto ", _quem(p), " chefe ", (str(j.chefe.vida) + " " + j.chefe.estado) if is_instance_valid(j.chefe) else "-")
-	if t > 3600.0:
+	if t > 5400.0: # o jogo inteiro, com a travessia e o mar
 		return _erro("demorou demais")
-	var passo: int = j.fase * 1000000 + j.jornada.etapa * 100000 + j.cacos * 10000 + j.jornada.pegas * 100 + j.sombras.filter(func(x: Variant) -> bool: return is_instance_valid(x)).size()
+	var passo: int = j.fase * 1000000 + j.jornada.etapa * 100000 + j.cacos * 10000 + j.jornada.pegas * 100 + (j.jornada.trav.etapa * 53 + j.jornada.trav.faltam() * 17 if j.jornada.trav != null else 0) + j.sombras.filter(func(x: Variant) -> bool: return is_instance_valid(x)).size()
+	if j.abismo != null:
+		passo += j.abismo.etapa * 7919 + j.abismo._ligados * 577 + j.abismo.vivos() * 31
+		if is_instance_valid(j.chefe):
+			passo += j.chefe.vida
 	if passo != _passo:
 		_passo = passo
 		_passo_t = t
@@ -166,6 +170,15 @@ func _physics_process(dt: float) -> void:
 			_voltas += 1
 			_desvio = 0.7 * (1 + _voltas % 5)
 			_lado = -_lado
+	if j.abismo != null:
+		return _mar(dt)
+	if (j.arg("ir").begins_with("mar") or j.arg("ir") == "kraken") and Mundo.regiao == 5: # o teste do mar acaba quando chega na torre
+		if int(Save.le("mar", 0)) != Abismo.FEITO or not Save.le("mar_feito", false):
+			return _erro("o mar não foi salvo")
+		print("ROBO TERMINOU o mar com ", h.quem, " em ", snappedf(t, 0.1), " s de jogo (", Time.get_ticks_msec() - _tempo_real, " ms), quedas ", _mortes, ", golpes ", _golpes, ", usou ", _fez)
+		set_physics_process(false)
+		get_tree().quit(0)
+		return
 	if _foge_do_chao():
 		return
 	if j.jornada.objetivo() != "":
@@ -284,7 +297,7 @@ func _physics_process(dt: float) -> void:
 			_livre_t += dt
 			if _livre_t > 25.0:
 				return _erro("portal da torre não abriu")
-			var pt: Node3D = j.mundo.portal("torre")
+			var pt: Node3D = j.mundo.portal("torre") if j.mundo.portal("mar") == null else j.mundo.portal("mar")
 			if pt != null:
 				if p.z > -52.0: # jogador antigo: volta da praça até a arena
 					_livre_t = 0.0
@@ -360,6 +373,8 @@ func _jornada(dt: float) -> void:
 	match g.etapa:
 		Jornada.TRILHA, Jornada.CERCO:
 			_fez["trilha"] = 1
+			if g.trav.ligada():
+				return _travessia(dt)
 			if _salta_fosso():
 				return
 			if g._vivos() > 0 and j.mais_perto(p, 14.0) != null:
@@ -437,18 +452,20 @@ func _salta_fosso() -> bool:
 	var p: Vector3 = h.global_position
 	var alvos: Array[Vector3] = []
 	if Mundo.regiao == 4:
-		for i in range(9, Mundo.ilhas().size()):
-			var q: Vector4 = Mundo.ilhas()[i]
+		var pedras: Array = Mundo.ilhas().slice(9)
+		pedras.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.y > b.y)
+		for q: Vector4 in pedras:
 			alvos.append(Vector3(q.x, q.w, q.y + (0.0 if q.z < 3.0 else q.z - 2.0)))
 		alvos.append(Vector3(0, 1, 60.0))
 		if p.z < 61.0 or (h.is_on_floor() and _ilha_grande(p)):
 			return false
 	else:
-		if p.z > 119.4 or p.z < 105.2:
+		var mais: float = Chegada.FOSSOS[1] - Chegada.FOSSOS[0] if p.z > 200.0 else 0.0
+		if p.z > 119.4 + mais or p.z < 105.2 + mais:
 			return false
 		for i in 3:
-			alvos.append(Chegada.pedra(i))
-		alvos.append(Vector3(Chegada.eixo(104.0), 0.5, 104.0))
+			alvos.append(Chegada.pedra(i, mais))
+		alvos.append(Vector3(Chegada.eixo(104.0 + mais), 0.5, 104.0 + mais))
 	if h.is_on_floor():
 		for a in alvos:
 			if a.z < p.z - 1.0:
@@ -460,6 +477,33 @@ func _salta_fosso() -> bool:
 	elif _anda(_pedra) < 0.35:
 		Controle.mover_toque = Vector2.ZERO
 	return true
+
+
+## A travessia antes da trilha: emboscada, âncoras e Vigia.
+func _travessia(dt: float) -> void:
+	var v: Travessia = j.jornada.trav
+	var p: Vector3 = j.heroi.global_position
+	_fez["travessia"] = 1
+	if _salta_fosso():
+		return
+	if v.etapa == Travessia.VIGIA and is_instance_valid(v.vigia) and p.distance_to(v.vigia.global_position) < 14.0:
+		return _capitao(dt)
+	if v.vivos() > 0 and j.mais_perto(p, 11.0) != null:
+		return _luta(dt)
+	var m: Vector3 = v.meta()
+	if m == Vector3.INF:
+		return
+	if v.etapa == Travessia.ANCORAS and v.faltam() > 0:
+		if p.z > m.z + 11.0:
+			return _segue(-999.0)
+		if _anda(m) < 2.1 and _pausa <= 0.0 and j.heroi.acao == "":
+			_fez["ancora"] = 1
+			_clica("atacar")
+			_pausa = 0.4
+	elif p.z > m.z + 6.0:
+		_segue(-999.0)
+	else:
+		_anda(m)
 
 
 var _pedra := Vector3(0, 0, 118) # para qual pedra está pulando
@@ -477,11 +521,11 @@ func _ilha_grande(p: Vector3) -> bool:
 func _capitao(dt: float) -> void:
 	var h: Heroi = j.heroi
 	var p: Vector3 = h.global_position
-	var k: Capitao = j.jornada.capitao
+	var k: Capitao = j.jornada.capitao if j.jornada.trav == null or not j.jornada.trav.ligada() else j.jornada.trav.vigia
 	if k == null or not k.viva():
 		return
 	var d: float = p.distance_to(k.global_position)
-	if Mundo.regiao == 4 and _ilha() != 1:
+	if Mundo.regiao == 4 and _ilha() != 1 and p.z < 60.0:
 		_viaja_ilha(1)
 		return
 	if d > 14.0:
@@ -938,6 +982,120 @@ func _gigante() -> void:
 		_anda(p + (p - g.global_position))
 	elif d > 9.0:
 		_anda(g.global_position)
+
+
+# ------------------------------------------------------------------ fundo do mar
+
+var _ar_baixo: bool = false
+var _ref := Vector3.ZERO
+var _barrado: float = 0.0
+
+
+## Vai nadando: longe sobe por cima das pedras, perto desce.
+func _nada(p: Vector3) -> float:
+	var h: Vector3 = j.heroi.global_position
+	var d: float = _anda(p)
+	var alto: float = h.y - Mundo.altura(h.x, h.z)
+	if d > 7.0 and alto < 4.2 or _barrado > 0.8 and d > 3.2 and alto < 9.0:
+		Controle.aperta("pular")
+		_fez["nadar"] = 1
+	return d
+
+
+func _mar(dt: float) -> void:
+	var a: Abismo = j.abismo
+	var h: Heroi = j.heroi
+	var p: Vector3 = h.global_position
+	_barrado += dt
+	if Vector2(p.x - _ref.x, p.z - _ref.z).length() > 1.5:
+		_ref = p
+		_barrado = 0.0
+	Controle.solta("pular")
+	var k: Kraken = j.chefe as Kraken if is_instance_valid(j.chefe) and j.chefe is Kraken else null
+	var bracos: Array = a._bracos.map(func(q: Array) -> Tentaculo: return q[0])
+	if k != null:
+		bracos.append_array(k.bracos)
+	for b: Tentaculo in bracos: # foge da faixa vermelha; na varrida, sobe
+		if b.modo == "arma" and b.t > 0.0 and b.longe(p) < 2.8 and Vector2(p.x - b.base.x, p.z - b.base.z).length() < 16.0:
+			var lado: Vector3 = b.dir.cross(Vector3.UP)
+			_anda(p + lado * (5.0 if (p - b.base).dot(lado) > 0.0 else -5.0))
+			if b.t > b.aviso * 0.5 and _pausa <= 0.0 and h.acao in ["", "magia"]:
+				_clica("rolar")
+				_pausa = 0.5
+			return
+		if b.modo in ["deita", "varre"] and Vector2(p.x - b.base.x, p.z - b.base.z).length() < 18.0:
+			Controle.aperta("pular")
+			return
+	if a.ar < 0.4 and (k == null or not k.alerta() or a.ar < 0.2):
+		_ar_baixo = true
+	if a.ar > 0.93:
+		_ar_baixo = false
+	var perto: Sombra = null
+	for s in a._guardas:
+		if is_instance_valid(s) and s.viva() and s.global_position.distance_to(p) < 9.0:
+			perto = s
+	if _ar_baixo and (perto == null or a.ar < 0.15):
+		_fez["respirar"] = 1
+		if _nada(a.respiro_perto(p)) < 1.6:
+			Controle.mover_toque = Vector2.ZERO
+		return
+	if a.etapa == Abismo.FEITO:
+		var pt: Node3D = j.mundo.portal("torre")
+		_livre_t += dt
+		if _livre_t > 40.0:
+			return _erro("o portal do covil não abriu")
+		if pt != null:
+			_anda(pt.position)
+		return
+	if a.etapa == Abismo.KRAKEN:
+		if k == null or k.estado in ["dorme", "nasce"]:
+			_nada(Mundo.no_chao(Abissal.ARENA.x, Abissal.ARENA.y))
+			return
+		if k.estado == "suga":
+			_anda(p + (p - k.boca()))
+			if _pausa <= 0.0:
+				_clica("rolar")
+				_pausa = 0.6
+			return
+		if perto != null:
+			return _luta(dt)
+		if k.aberto():
+			if h.tem_especial() and h.acao == "":
+				_clica("especial")
+				_fez["especial"] = 1
+			elif _anda(k.global_position) < 2.6:
+				Controle.mover_toque = Vector2.ZERO
+				if _pausa <= 0.0:
+					_clica("atacar")
+					_pausa = 0.2
+			return
+		for n in j.get_children():
+			if n is Gelo and (n as Gelo).global_position.distance_to(p) < 6.0 and h.acao == "":
+				_clica("escudo")
+				return
+		if Vector2(p.x, p.z).distance_to(Abissal.ARENA) > 4.0:
+			_anda(Vector3(Abissal.ARENA.x, 0, Abissal.ARENA.y))
+		return
+	if perto != null:
+		return _luta(dt)
+	var n: Node3D = a.proximo()
+	if n != null and not a._esperando and not a._perto_dele(n):
+		if _nada(n.position) < 2.9:
+			Controle.mover_toque = Vector2.ZERO
+			if _pausa <= 0.0:
+				_clica("falar")
+				_fez["ligar_" + Abismo.COISA[a.etapa]] = 1
+				_pausa = 0.5
+		return
+	var alvo: Sombra = a.mais_perto()
+	if n != null and not a._esperando: # limpa em volta do que vai ligar
+		for s in a._guardas:
+			if is_instance_valid(s) and s.viva() and s.global_position.distance_to(n.position) < 15.0:
+				alvo = s
+	if alvo != null:
+		_nada(alvo.global_position)
+	else:
+		_nada(a.inicio() + Vector3(0, 0, -20))
 
 
 func _luta(_dt: float) -> void:

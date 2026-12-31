@@ -76,4 +76,5 @@ def glb(arq,sup,ossos):
 def pesos(v,segs,n,p=7,eps=.12):
     W=np.zeros((len(v),n),np.float32)
     for b,a,c,r in segs: W[:,b]=np.maximum(W[:,b],1/(np.maximum(segd(v,a,c)-r,0)+eps)**p)
-    o=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,o,1); return o,w/w.sum(1,keepdims=True)
+    N=W.shape[1]; W=np.pad(W,((0,0),(0,max(0,4-N))))
+    o=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,o,1); o=np.where(o<N,o,0); return o,w/w.sum(1,keepdims=True)

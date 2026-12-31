@@ -14,6 +14,10 @@ var vida: int = 4
 var vida_max: int = 4
 var indice: int = 0
 var extra: bool = false # inimigo da Jornada: não entra na conta do progresso
+var traje: String = "" # outro corpo com os mesmos ossos
+var salto: float = 9.5 # força do bote
+var alcance: float = 2.5 # de onde arma o bote
+var bocada: float = 1.3
 var ilha := Vector4.ZERO # na torre: não sai deste pedaço de chão
 var estado: String = "ronda"
 var t: float = 0.0
@@ -42,7 +46,7 @@ static var _branco: StandardMaterial3D
 func _ready() -> void:
 	vida = Nivel.inimigo(vida) if nome_chefe == "" else Nivel.chefe(vida)
 	vida_max = vida
-	if gelo:
+	if gelo and traje == "":
 		PRETO = Color(0.3, 0.45, 0.68)
 		_racha = Color(0.5, 0.92, 1.0)
 	casa = global_position
@@ -96,7 +100,12 @@ func _ready() -> void:
 	for m in find_children("*", "MeshInstance3D", true, false):
 		_malhas.append(m as MeshInstance3D)
 	var cap: bool = nome_chefe != ""
-	Fera.veste(self, "capitao" if cap else "sombra", {"corpo": _corpo, "cab": _cab, "braco_e": _br[0], "braco_d": _br[1], "perna_e": _pe[0], "perna_d": _pe[1]}, {"escama": "casca", "tamanho": 1.6, "fino": -9.0, "relevo": 1.2, "molhado": 0.4, "tinta": Color(1.5, 1.9, 2.5) if gelo else Color(1.25, 1.2, 1.25), "fonte": Vector4(0, 1.15, -0.15, 0.62), "olho": Vector3(0.066, 1.613, -0.338), "rumo": Vector3(0.25, 0.0, -1.0), "brilho": 1.8, "longe": 0.0 if cap else 60.0})
+	if traje != "": # as juntas deste corpo ficam em outro lugar
+		_cab.position = Vector3(0, 1.55, 0)
+		for i in 2:
+			_br[i].position = Vector3(0.36 * (i * 2 - 1), 1.4, 0)
+			_pe[i].position = Vector3(0.16 * (i * 2 - 1), 0.86, 0)
+	Fera.veste(self, traje if traje != "" else "capitao" if cap else "sombra", {"corpo": _corpo, "cab": _cab, "braco_e": _br[0], "braco_d": _br[1], "perna_e": _pe[0], "perna_d": _pe[1]}, {"escama": "casca", "tamanho": 1.6, "fino": -9.0, "relevo": 1.2, "molhado": 0.4, "tinta": Color(1.5, 1.9, 2.5) if gelo else Color(1.25, 1.2, 1.25), "fonte": Vector4(0, 1.15, -0.15, 0.62), "olho": Vector3(0.066, 1.613, -0.338), "rumo": Vector3(0.25, 0.0, -1.0), "brilho": 1.8, "longe": 0.0 if cap else 60.0})
 	if _branco == null:
 		_branco = Mundo.luz(Color(1, 0.9, 1), 1.0, 0.8)
 
@@ -258,7 +267,7 @@ func _physics_process(dt: float) -> void:
 			elif _percebe(h, para, d):
 				pass
 			elif _espera <= 0.0 and _vez():
-				if d < 2.5 + 0.4 * tamanho:
+				if d < alcance + 0.4 * tamanho:
 					_arma()
 				elif gelo and d > 5.0 and d < 13.0:
 					_muda("mira")
@@ -280,8 +289,8 @@ func _physics_process(dt: float) -> void:
 				_espera = 1.8 * Nivel.descanso()
 				_muda("descansa")
 		"bote":
-			alvo = frente() * (9.5 if t < 0.26 else 0.0)
-			if not _acertou and t > 0.06 and t < 0.34 and d < 1.3 + 0.35 * tamanho and frente().dot(para.normalized()) > 0.2:
+			alvo = frente() * (salto if t < 0.26 else 0.0)
+			if not _acertou and t > 0.06 and t < 0.34 and d < bocada + 0.35 * tamanho and (Mundo.regiao != 6 or absf(h.global_position.y - global_position.y) < 1.7 * tamanho) and frente().dot(para.normalized()) > 0.2:
 				_acertou = true
 				var r: String = h.recebe(2, global_position)
 				if r == "escudo":
@@ -356,6 +365,10 @@ func _physics_process(dt: float) -> void:
 
 ## Até onde este bicho pode ir.
 func limita(p: Vector3) -> Vector3:
+	if Mundo.regiao == 6: # dentro do vale, nunca no paredão
+		var l: float = Abissal.largura(p.z) - 0.5
+		var e: float = Abissal.eixo(p.z)
+		p.x = clampf(p.x, e - l, e + l)
 	if ilha.z > 0.0:
 		var c := Vector2(p.x - ilha.x, p.z - ilha.y).limit_length(ilha.z - 1.0)
 		return Vector3(ilha.x + c.x, p.y, ilha.y + c.y)

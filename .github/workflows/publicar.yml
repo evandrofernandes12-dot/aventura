@@ -13,10 +13,10 @@ concurrency:
 jobs:
   testar:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       matrix:
-        grupo: ["medidas valete rainha", "mago torre", "continuar deserto", "veterano veterano5", "veterano3 veterano4 futuro"]
+        grupo: ["medidas valete rainha", "mago torre", "continuar deserto", "veterano mar", "veterano3 veterano5", "veterano4 futuro"]
     container:
       image: barichello/godot-ci:4.3
     steps:

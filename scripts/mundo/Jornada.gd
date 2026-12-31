@@ -13,7 +13,9 @@ const COISAS: Array = [[],
 	[[-30, 13, true], [27, 10, false], [7, -14, true], [-28, -9, false], [31, -13, true]],
 	[[-29, 11, true], [28, 7, false], [6, -11, true], [-29, -6, false], [30, -15, true]],
 	[[-15, 32, false], [5.5, -1, true], [-13.4, 3, false], [13.4, 1, false], [-5.5, 7, true]]]
-const BAUS: Array = [[[27, 19], [-25, -33], [33, -58]], [[-99, 98], [38, 8], [-37, -19]], [[-99, 98], [39, 12], [-38, 8]], [[-99, 98], [38, 14], [-37, -20]], [[8, 113], [-4, 57], [31, 2]], [[7, 50], [-31, 17], [22, -17]]]
+const BAUS: Array = [[[27, 19], [-25, -33], [33, -58]], [[-99, 98], [38, 8], [-37, -19]], [[-99, 98], [39, 12], [-38, 8]], [[-99, 98], [38, 14], [-37, -20]], [[8, 113], [-4, 57], [31, 2]], [[7, 50], [-31, 17], [22, -17]], [[-10, -44], [-20, -178], [19, -254]]]
+const BAUS_LONGE: Array = [[99, 288], [-99, 222]] # na travessia
+const BAUS_ILHAS: Array = [[-8, 272], [7, 206]]
 const CAPITAES: Array = [[], [1, -14, 9.5, -23.0], [3, -5, 10.0, -16.0], [0, -14, 9.5, -23.5], [0, 4, 9.6, -34.0]] # x, z, raio, até onde deixa passar
 const FEIXE: Array[Color] = [Color.WHITE, Color(0.95, 1.0, 1.0), Color(1.0, 0.5, 0.35), Color(1.0, 0.85, 0.3), Color(1.0, 0.4, 0.75)]
 const COISA: Array[String] = ["", "Pena do Vento", "Fruta-Sol", "Raio Dourado", "Pilha Estelar"]
@@ -29,7 +31,8 @@ var _sinos: Array[Node3D] = []
 var _certos: int = 0
 var _demo: float = 0.0
 var _espera_sino: float = 0.0
-var _cortinas: Array[Node3D] = [null, null, null]
+var _cortinas: Array[Node3D] = [null, null, null, null, null, null] # as três últimas são da travessia
+var trav: Travessia
 var _gaiola: Node3D
 var _onda: int = 0
 var _pausa: float = 0.0
@@ -62,12 +65,21 @@ func le(continua: bool) -> void:
 		e = clampi(e, TRILHA, VOLTA)
 	etapa = e
 	pegas = int(Save.le("coleta_%d" % r, 0)) if continua and e == COLETA else 0
+	trav = Travessia.new()
+	trav.jogo = jogo
+	trav.jornada = self
+	if e == TRILHA:
+		trav.etapa = clampi(int(Save.le("trav_%d" % r, 0)) if continua else 0, 0, Travessia.PASSOU)
+	if jogo.arg("trav") != "": # atalho para testar
+		trav.etapa = int(jogo.arg("trav"))
+	add_child(trav)
 
 
 func grava() -> void:
 	if Chegada.tem():
 		Save.grava("etapa_%d" % Mundo.regiao, etapa)
 		Save.grava("coleta_%d" % Mundo.regiao, pegas)
+		Save.grava("trav_%d" % Mundo.regiao, trav.etapa)
 
 
 func na_trilha() -> bool:
@@ -76,7 +88,7 @@ func na_trilha() -> bool:
 
 ## Onde o herói nasce na trilha.
 func nasce() -> Vector3:
-	var p: Vector2 = Chegada.inicio()
+	var p: Vector2 = Chegada.inicio() if not trav.ligada() else trav.nasce()
 	if etapa == CERCO:
 		p = Vector2(Chegada.eixo(103.5), 103.5) if Mundo.regiao != 4 else Vector2(0, 119)
 	elif etapa == SINOS:
@@ -89,6 +101,7 @@ func monta() -> void:
 	_monta_baus()
 	if not Chegada.tem():
 		return
+	trav.monta()
 	if etapa == TRILHA and Mundo.regiao != 4:
 		for sx: float in [-3.0, 3.0] if Nivel.n == 0 else [-3.6, 0.0, 3.6]:
 			bicho(Vector2(Chegada.eixo(125.0) + sx, 125.0), Vector4(Chegada.eixo(126.0), 126.0, 8.0, 0))
@@ -179,6 +192,8 @@ func reforco(c: Capitao) -> void:
 
 ## Um inimigo da jornada sumiu.
 func sumiu(s: Sombra) -> void:
+	if trav != null and trav.sumiu(s):
+		return
 	if s is Capitao:
 		_venceu_capitao(s.global_position)
 		return
@@ -196,25 +211,42 @@ func premio(l: int, e: int) -> void:
 
 # ------------------------------------------------------------------ cenário das etapas
 
+static var _ruido: NoiseTexture2D
+
+
+static func _fumaca() -> NoiseTexture2D:
+	if _ruido == null:
+		_ruido = NoiseTexture2D.new()
+		_ruido.width = 256
+		_ruido.height = 256
+		_ruido.seamless = true
+		var fn := FastNoiseLite.new()
+		fn.seed = 3
+		fn.frequency = 0.018
+		_ruido.noise = fn
+	return _ruido
+
+
 func _cortina(z: float) -> Node3D:
 	var n := Node3D.new()
 	var x: float = Chegada.eixo(z)
 	n.position = Vector3(x, 1.0, z)
 	add_child(n)
 	var larg: float = 2.0 * Chegada.largura(z) + 7.0 if z > 58.0 and Mundo.regiao != 4 else 24.0 if Mundo.regiao != 4 else 15.0
-	for k: Array in [[0.0, Color(0.55, 0.25, 0.95), 0.32, 7.0], [0.12, Color(0.35, 0.8, 1.0), 0.16, 4.0]]:
+	for k: Array in [[0.0, 7.5], [-0.7, 5.5]]:
 		var mi := MeshInstance3D.new()
 		var q := QuadMesh.new()
-		q.size = Vector2(larg, k[3])
+		q.size = Vector2(larg, k[1])
 		mi.mesh = q
-		mi.position = Vector3(0, float(k[3]) * 0.5 - 0.8, k[0])
-		mi.material_override = Mundo.luz(k[1], 1.2, k[2])
+		mi.position = Vector3(0, float(k[1]) * 0.5 - 1.6, k[0])
+		var mt := ShaderMaterial.new()
+		mt.shader = load("res://assets/shaders/cortina.gdshader") as Shader
+		mt.set_shader_parameter("ruido", _fumaca())
+		mt.set_shader_parameter("tam", q.size)
+		mi.material_override = mt
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(mi)
 	var f := Forma.new()
-	for i in int(larg / 1.6):
-		var px: float = -larg * 0.5 + 0.8 + i * 1.6
-		f.caixa(Vector3(0.07, 5.4, 0.07), Vector3(px, 1.9, 0), Color(0.75, 0.5, 1.0), Vector3.ZERO, 0.0, Forma.BRILHO)
 	f.anel(1.25, 1.5, Vector3(0, 2.2, 0.15), Boneco.LATAO, Vector3(90, 0, 0), Forma.METAL) # relógio parado
 	f.osso(Vector3(0, 2.2, 0.2), Vector3(0, 3.2, 0.2), 0.08, 0.04, HUD.OURO, Forma.BRILHO)
 	f.osso(Vector3(0, 2.2, 0.2), Vector3(0.7, 2.5, 0.2), 0.08, 0.04, HUD.OURO, Forma.BRILHO)
@@ -239,7 +271,9 @@ func prende(p: Vector3) -> Vector3:
 	if jogo.estado == "menu" or etapa in [CHEFE, COLETA, VOLTA, MISSAO, FEITA]:
 		return p
 	var z: float = -999.0
-	if etapa <= CERCO:
+	if trav.ligada():
+		z = trav.cortina()
+	elif etapa <= CERCO:
 		z = Chegada.cortina(0)
 	elif etapa == SINOS:
 		z = Chegada.cortina(1)
@@ -249,7 +283,7 @@ func prende(p: Vector3) -> Vector3:
 		p.z = z + 0.8
 		if _dica <= 0.0:
 			_dica = 4.0
-			jogo.hud.avisa({TRILHA: "Vença os inimigos para passar", CERCO: "Vença os inimigos para passar", SINOS: "Toque os sinos na ordem das luzes", CAPITAO: "Vença o capitão para passar"}[etapa], 2.4)
+			jogo.hud.avisa(trav.dica() if trav.ligada() else {TRILHA: "Vença os inimigos para passar", CERCO: "Vença os inimigos para passar", SINOS: "Toque os sinos na ordem das luzes", CAPITAO: "Vença o capitão para passar"}[etapa], 2.4)
 	return p
 
 
@@ -447,7 +481,7 @@ func _monta_coisas() -> void:
 func _livre(x: float, z: float) -> Vector3:
 	for k in 60:
 		var p := Vector2(x, z) + Vector2.from_angle(k * 2.4) * 0.42 * sqrt(float(k)) * 1.6
-		var bom: bool = Mundo.regiao < 4 or Mundo.altura(p.x, p.y) > -5.0
+		var bom: bool = Mundo.regiao not in [4, 5] or Mundo.altura(p.x, p.y) > -5.0
 		for o in jogo.mundo.obstaculos:
 			bom = bom and p.distance_to(Vector2(o.x, o.y)) > o.z + 1.3
 		if bom:
@@ -533,17 +567,21 @@ func _monta_vasos() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 90 + Mundo.regiao
 	var f := Forma.new()
-	var cor: Color = [Color(0.75, 0.42, 0.25), Color(0.45, 0.6, 0.85), Color(0.8, 0.62, 0.4), Color(0.2, 0.62, 0.62), Color(0.85, 0.88, 1.0), Color(0.5, 0.36, 0.72)][Mundo.regiao]
-	f.cil(0.2, 0.33, 0.3, Vector3(0, 0.15, 0), cor, Vector3.ZERO, Forma.FOSCO, 12)
-	f.cil(0.33, 0.17, 0.26, Vector3(0, 0.43, 0), cor, Vector3.ZERO, Forma.FOSCO, 12)
-	f.cil(0.17, 0.23, 0.12, Vector3(0, 0.62, 0), cor.darkened(0.2), Vector3.ZERO, Forma.FOSCO, 12)
-	f.anel(0.3, 0.36, Vector3(0, 0.3, 0), HUD.OURO, Vector3.ZERO, Forma.BRILHO)
+	var cor: Color = [Color(0.42, 0.26, 0.18), Color(0.34, 0.38, 0.45), Color(0.45, 0.37, 0.28), Color(0.48, 0.32, 0.2), Color(0.32, 0.35, 0.4), Color(0.28, 0.22, 0.34), Color(0.42, 0.36, 0.3)][Mundo.regiao]
+	# ânforas antigas; no mar, meio caídas
+	var antes := Vector2(0.05, 0.0)
+	for q: Array in [[0.1, 0.08], [0.23, 0.3], [0.27, 0.48], [0.2, 0.68], [0.085, 0.8], [0.08, 0.95], [0.13, 1.0]]:
+		f.cil(antes.x, q[0], float(q[1]) - antes.y, Vector3(0, (float(q[1]) + antes.y) * 0.5, 0), cor, Vector3.ZERO, Forma.CENA, 14)
+		antes = Vector2(q[0], q[1])
+	for sx: float in [-1.0, 1.0]:
+		f.osso(Vector3(sx * 0.08, 0.92, 0), Vector3(sx * 0.21, 0.86, 0), 0.028, 0.028, cor, Forma.CENA)
+		f.osso(Vector3(sx * 0.21, 0.86, 0), Vector3(sx * 0.21, 0.66, 0), 0.028, 0.024, cor, Forma.CENA)
 	var malha: ArrayMesh = f.malha()
 	var tenta: int = 0
-	while _vasos.size() < 18 and tenta < 400:
+	while _vasos.size() < (18 if Mundo.regiao in [0, 5] else 34) and tenta < 700:
 		tenta += 1
 		var c: Vector2 = Mundo.CAMINHO[rng.randi() % Mundo.CAMINHO.size()]
-		if Mundo.regiao >= 4:
+		if Mundo.regiao in [4, 5]:
 			var q: Vector4 = Mundo.ilhas()[rng.randi() % Mundo.ilhas().size()]
 			if q.z < 5.0:
 				continue
@@ -551,7 +589,7 @@ func _monta_vasos() -> void:
 		else:
 			c += Vector2(rng.randf_range(2.8, 7.0) * (1.0 if rng.randf() < 0.5 else -1.0), rng.randf_range(-3.0, 3.0))
 		var y: float = Mundo.altura(c.x, c.y)
-		if y < 0.0 or y > 14.0 or c.distance_to(Mundo.CIRCULO) < Mundo.RAIO_CIRCULO + 2.0 or not Mundo.limite().grow(-3.0).has_point(c):
+		if y < 0.0 or (y > 14.0 and Mundo.regiao != 6) or c.distance_to(Mundo.CIRCULO) < Mundo.RAIO_CIRCULO + 2.0 or not Mundo.limite().grow(-3.0).has_point(c):
 			continue
 		if absf(Mundo.altura(c.x + 0.6, c.y) - y) > 0.35 or absf(Mundo.altura(c.x, c.y + 0.6) - y) > 0.35:
 			continue
@@ -565,6 +603,9 @@ func _monta_vasos() -> void:
 		var n := MeshInstance3D.new()
 		n.mesh = malha
 		n.position = Vector3(c.x, y, c.y)
+		if Mundo.regiao == 6:
+			n.rotation = Vector3(rng.randf_range(0.1, 1.2), rng.randf() * TAU, 0)
+			n.position.y += 0.06
 		n.visibility_range_end = 45.0
 		add_child(n)
 		_vasos.append(n)
@@ -584,16 +625,17 @@ func _quebra(n: Node3D) -> void:
 
 func _monta_baus() -> void:
 	var ja: int = int(Save.le("baus", 0))
-	for i in 3:
-		var bit: int = Mundo.regiao * 3 + i
-		var q: Array = BAUS[Mundo.regiao][i]
+	var lista: Array = BAUS[Mundo.regiao] + ((BAUS_LONGE if Mundo.regiao != 4 else BAUS_ILHAS) if Chegada.tem() else [])
+	for i in lista.size():
+		var bit: int = Mundo.regiao * 3 + i if i < 3 else 21 + (Mundo.regiao - 1) * 2 + i - 3
+		var q: Array = lista[i]
 		var x: float = q[0]
-		if x < -90.0: # ao lado do cerco
-			x = Chegada.eixo(q[1]) - 9.0
+		if absf(x) > 90.0: # ao lado do cerco
+			x = Chegada.eixo(q[1]) + 9.0 * signf(x)
 		var n := Node3D.new()
 		n.position = _livre(x, q[1])
 		var f := Forma.new()
-		var mad := Color(0.45, 0.26, 0.15)
+		var mad := Color(0.45, 0.26, 0.15) if Mundo.regiao != 6 else Color(0.2, 0.16, 0.12)
 		f.caixa(Vector3(1.1, 0.55, 0.72), Vector3(0, 0.28, 0), mad, Vector3.ZERO, 0.05)
 		for sx: float in [-0.42, 0.42]:
 			f.caixa(Vector3(0.1, 0.6, 0.78), Vector3(sx, 0.29, 0), Boneco.LATAO, Vector3.ZERO, 0.02, Forma.METAL)
@@ -647,6 +689,8 @@ func bate(de: Vector3, dir: Vector3, alcance: float, cos_min: float) -> bool:
 	if perto != null:
 		_toca_sino(perto)
 		return true
+	if trav != null and trav.bate(de, dir, alcance, cos_min):
+		return true
 	return acertou
 
 
@@ -678,6 +722,8 @@ func anima(dt: float) -> void:
 		_anima_sinos(dt)
 	if jogo.estado != "jogo" or h.vida <= 0:
 		return
+	if trav.ligada():
+		return trav.anima(dt)
 	var c: Vector2 = Chegada.arena()
 	match etapa:
 		TRILHA:
@@ -714,6 +760,8 @@ func _vivos_no_cerco() -> int:
 
 
 func objetivo() -> String:
+	if trav != null and trav.ligada():
+		return trav.objetivo()
 	var r: int = Mundo.regiao
 	match etapa:
 		TRILHA:
@@ -734,6 +782,8 @@ func objetivo() -> String:
 
 
 func meta() -> Vector3:
+	if trav != null and trav.ligada():
+		return trav.meta()
 	match etapa:
 		TRILHA, CERCO:
 			var c: Vector2 = Chegada.arena()

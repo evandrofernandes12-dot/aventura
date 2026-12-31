@@ -10,6 +10,11 @@ Aventura 3D original para jogar no navegador do celular, do tablet ou do computa
 O tempo rachou. A Rainha Sem Hora abriu fendas que misturam todas as épocas do mundo. Uma delas puxou um herói de outro
 universo, que precisa fechá-las uma a uma com a ajuda do besouro Tico.
 
+## Versão 0.14.0
+**Fossa Afogada:** época nova no fundo do mar, entre as Ilhas do Amanhã e a Torre (`Abissal.gd` = lugar, `Abismo.gd` = missão). Seis partes: recife morto,
+floresta de algas, cemitério de navios, cidade afundada, fossa e covil do Kraken. Nada-se segurando PULAR; a barra azul é o ar, que enche nos respiros.
+**Travessia:** as épocas 2 a 5 começam mais longe: emboscada em três levas → três Âncoras da Fenda → o Vigia (`Travessia.gd`).
+
 ## Versão 0.13.0
 **Clima novo:** tudo mais sombrio e sério (sem sangue), com chefões, inimigos e heróis esculpidos. **Dificuldade** no menu (três níveis, `scripts/nucleo/Nivel.gd`):
 inimigos que cercam, desviam e emendam golpes, chefões que ficam piores a cada parte da luta.

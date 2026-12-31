@@ -823,6 +823,23 @@ func anima(dt: float, vel: float, no_chao: bool, vy: float, acao: String = "", t
 			p["anteE"] = Vector3(14, 0, 0)
 			p["anteD"] = Vector3(10, 0, 0)
 			p["maoD"] = Vector3(20, 0, 0)
+		"nada": # corpo deitado na água, braçada larga e pernas em tesoura
+			planta = 0.0
+			rigidez = 8.0
+			var b: float = 0.5 + 0.5 * sin(_tempo * (2.6 + 1.6 * k))
+			var sobe: float = clampf(vy / 4.0, -0.4, 1.0)
+			var deita: float = k * (1.0 - 0.45 * maxf(sobe, 0.0))
+			p["quadril"] = Vector3(-14.0 - 58.0 * deita, 0, sin(_tempo * 1.3) * 4.0)
+			p["tronco"] = Vector3(-4.0 - 5.0 * b, 0, 0)
+			p["cabeca"] = Vector3(10.0 + 46.0 * deita, 0, 0)
+			for l: String in ["E", "D"]:
+				var lado: float = -1.0 if l == "E" else 1.0
+				p["braco" + l] = Vector3(lerpf(lerpf(20.0, 158.0, deita), lerpf(48.0, 62.0, deita), b), 0, lado * lerpf(14.0, 72.0, b))
+				p["ante" + l] = Vector3(lerpf(10.0, 38.0, b), 0, 0)
+				var pe: float = sin(_tempo * (3.2 + 5.0 * k) + (0.0 if l == "E" else PI))
+				p["coxa" + l] = Vector3(6.0 + pe * (15.0 + 7.0 * k), 0, lado * 5.0)
+				p["canela" + l] = Vector3(-20.0 - 14.0 * maxf(0.0, -pe), 0, 0)
+				p["pe" + l] = Vector3(-42, 0, 0)
 		"dano":
 			rigidez = 30.0
 			var d: float = 1.0 - smoothstep(0.4, 1.0, t)

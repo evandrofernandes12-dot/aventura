@@ -2,7 +2,7 @@ class_name Capitao
 extends Sombra
 ## Capitão da Rainha: guarda o caminho até o chefão de cada época. Salta, bate no chão (pule a onda!) e fica cansado.
 
-const NOMES: Array[String] = ["", "Capitão Geada", "Capitão Garra", "Capitão das Areias", "Capitão Cromo"]
+const NOMES: Array[String] = ["", "Capitão Geada", "Capitão Garra", "Capitão das Areias", "Capitão Cromo", "", "Almirante Afogado"]
 var _salta: float = 4.0
 var _de := Vector3.ZERO
 var _para := Vector3.ZERO
@@ -15,14 +15,16 @@ var _pulos: int = 0
 
 
 func _ready() -> void:
-	var r: int = clampi(Mundo.regiao, 1, 4)
+	var r: int = clampi(Mundo.regiao, 1, 4) if Mundo.regiao != 6 else 6
+	if r == 6:
+		traje = "capitao_mar"
 	extra = true
 	nome_chefe = NOMES[r]
 	tamanho = 1.85
 	vida = 26 + r * 4
 	corrida = 4.0
-	PRETO = [Color.BLACK, Color(0.24, 0.36, 0.6), Color(0.36, 0.16, 0.12), Color(0.34, 0.24, 0.14), Color(0.22, 0.2, 0.36)][r]
-	_racha = [Color.WHITE, Color(0.5, 0.92, 1.0), Color(1.0, 0.45, 0.1), Color(1.0, 0.8, 0.25), Color(1.0, 0.32, 0.68)][r]
+	PRETO = [Color.BLACK, Color(0.24, 0.36, 0.6), Color(0.36, 0.16, 0.12), Color(0.34, 0.24, 0.14), Color(0.22, 0.2, 0.36), Color.BLACK, Color(0.2, 0.24, 0.24)][r]
+	_racha = [Color.WHITE, Color(0.5, 0.92, 1.0), Color(1.0, 0.45, 0.1), Color(1.0, 0.8, 0.25), Color(1.0, 0.32, 0.68), Color.WHITE, Color(0.45, 0.95, 0.85)][r]
 	super()
 	_onda_no = MeshInstance3D.new()
 	var t2 := TorusMesh.new()
@@ -88,7 +90,10 @@ func _physics_process(dt: float) -> void:
 					h.recebe(2, global_position)
 				if not _chamou and vida * 2 <= vida_max:
 					_chamou = true
-					jogo.jornada.reforco(self)
+					if jogo.abismo != null:
+						jogo.abismo.reforco(global_position)
+					else:
+						jogo.jornada.reforco(self)
 		"cansa":
 			if t > 2.0 * Nivel.aberto():
 				_muda("persegue")

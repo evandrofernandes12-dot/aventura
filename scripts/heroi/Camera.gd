@@ -11,6 +11,7 @@ var _dist: float = 5.6
 var _ponto := Vector3.ZERO
 var _parado: float = 9.0
 var _treme: float = 0.0
+var _ergue: float = 0.0    # sobe e olha por cima quando uma parede tira o espaço de trás
 
 
 func _ready() -> void:
@@ -77,6 +78,9 @@ func _physics_process(dt: float) -> void:
 	elif is_instance_valid(alvo.jogo.chefe) and alvo.jogo.chefe is Guardiao and alvo.jogo.chefe.alerta():
 		centro.y += 0.7
 		quer = 7.6
+	elif is_instance_valid(alvo.jogo.chefe) and alvo.jogo.chefe is Kraken and alvo.jogo.chefe.alerta():
+		centro.y += 1.5
+		quer = 8.8
 	elif _chefao:
 		centro.y += 0.6
 		quer = 7.2
@@ -114,14 +118,32 @@ func _physics_process(dt: float) -> void:
 	_ponto.x = lerpf(_ponto.x, centro.x, 1.0 - exp(-16.0 * dt))
 	_ponto.z = lerpf(_ponto.z, centro.z, 1.0 - exp(-16.0 * dt))
 	_ponto.y = lerpf(_ponto.y, centro.y, 1.0 - exp(-7.0 * dt))
-	var b := Basis.from_euler(Vector3(inclina, giro, 0))
-	var raio := PhysicsRayQueryParameters3D.create(_ponto, _ponto + b.z * (quer + 0.35), 1)
-	var bate: Dictionary = get_world_3d().direct_space_state.intersect_ray(raio)
-	if not bate.is_empty():
-		quer = maxf(1.1, _ponto.distance_to(bate["position"]) - 0.35)
+	var alvo_ergue: float = 0.0
+	if foco == null:
+		var melhor: float = _livre(inclina, quer)
+		if melhor < 3.2:
+			for k: float in [-0.35, -0.7]:
+				if inclina + k < -1.25:
+					break
+				var cabe: float = _livre(inclina + k, quer)
+				if cabe > melhor + 0.5:
+					melhor = cabe
+					alvo_ergue = k
+	_ergue = lerpf(_ergue, alvo_ergue, 1.0 - exp((-5.0 if alvo_ergue < _ergue else -1.2) * dt))
+	var b := Basis.from_euler(Vector3(inclina + _ergue, giro, 0))
+	quer = _livre(inclina + _ergue, quer)
 	_dist = quer if quer < _dist else lerpf(_dist, quer, 1.0 - exp(-4.0 * dt))
 	var p: Vector3 = _ponto + b.z * _dist
 	p.y = maxf(p.y, Mundo.altura(p.x, p.z) + 0.35)
 	global_transform = Transform3D(b, p)
 	sacode(dt)
 	alvo.boneco.transparency_perto(_dist)
+	if is_instance_valid(alvo.jogo.tico) and alvo.jogo.arg("sotico") == "": # colado na tela, o Tico taparia tudo
+		alvo.jogo.tico.visible = alvo.jogo.tico.global_position.distance_to(global_position) > 2.7
+
+
+## Quanto a câmera pode recuar com essa inclinação sem atravessar parede.
+func _livre(inc: float, quer: float) -> float:
+	var z: Vector3 = Basis.from_euler(Vector3(inc, giro, 0)).z
+	var bate: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(_ponto, _ponto + z * (quer + 0.35), 1))
+	return quer if bate.is_empty() else maxf(1.1, _ponto.distance_to(bate["position"]) - 0.35)

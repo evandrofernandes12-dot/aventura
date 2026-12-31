@@ -29,7 +29,7 @@ func botoes() -> Dictionary:
 		}
 	var b: Dictionary = {
 		"atacar": [Vector2(w - 158, h - 150), 78.0, "ATACAR", Color(0.86, 0.24, 0.3)],
-		"pular": [Vector2(w - 330, h - 92), 58.0, "VOAR" if jogo.heroi != null and jogo.heroi.tem_voo and not jogo.heroi.is_on_floor() else "PULAR", Color(0.16, 0.62, 0.45)],
+		"pular": [Vector2(w - 330, h - 92), 58.0, "NADAR" if Mundo.regiao == 6 else "VOAR" if jogo.heroi != null and jogo.heroi.tem_voo and not jogo.heroi.is_on_floor() else "PULAR", Color(0.16, 0.62, 0.45)],
 		"rolar": [Vector2(w - 322, h - 222), 54.0, "IMPULSO" if jogo.heroi != null and jogo.heroi.tem_impulso and not jogo.heroi.is_on_floor() else "ROLAR", Color(0.18, 0.46, 0.8)],
 		"escudo": [Vector2(w - 224, h - 322), 54.0, "ESCUDO", Color(1.0, 0.72, 0.1) if jogo.heroi != null and jogo.heroi.tem_sol and jogo.heroi.sol <= 0.0 else Color(0.62, 0.44, 0.2)],
 		"poder": [Vector2(w - 88, h - 316), 54.0, str(Classe.DADOS[jogo.heroi.quem]["botao"]) if jogo.heroi != null else "PODER", Color(0.52, 0.3, 0.86)],

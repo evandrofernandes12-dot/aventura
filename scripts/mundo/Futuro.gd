@@ -9,7 +9,8 @@ const CASAS: Array = [[-13.5, 44.0, -90.0, 1], [13.5, 45.0, 90.0, 4], [14.0, 30.
 ## x, z, raio, altura do topo
 const ILHAS: Array[Vector4] = [Vector4(0, 40, 22, 1), Vector4(0, 4, 10, 1), Vector4(-27, 2, 10, 3), Vector4(27, -2, 10, 4), Vector4(0, -26, 10, 5), Vector4(0, -68, 17, 3),
 	Vector4(-13.4, 3, 1.9, 1.8), Vector4(13.4, 1, 1.9, 2.2), Vector4(0, -11, 2.2, 2.6),
-	Vector4(0, 141, 9.5, 1), Vector4(0.8, 128.8, 1.45, 1.4), Vector4(-0.8, 124.8, 1.45, 1.4), Vector4(0, 109, 13, 1), Vector4(-0.8, 93.2, 1.45, 1.2), Vector4(0.8, 89.4, 1.45, 1.2), Vector4(0, 78, 8.5, 1), Vector4(0, 66, 1.7, 1.2)] # a segunda linha é a trilha de chegada
+	Vector4(0, 141, 9.5, 1), Vector4(0.8, 128.8, 1.45, 1.4), Vector4(-0.8, 124.8, 1.45, 1.4), Vector4(0, 109, 13, 1), Vector4(-0.8, 93.2, 1.45, 1.2), Vector4(0.8, 89.4, 1.45, 1.2), Vector4(0, 78, 8.5, 1), Vector4(0, 66, 1.7, 1.2),
+	Vector4(0.8, 153.2, 1.45, 1.3), Vector4(-0.8, 157.2, 1.45, 1.3), Vector4(0, 172, 12, 1), Vector4(0.8, 186.7, 1.45, 1.3), Vector4(-0.8, 190.7, 1.45, 1.5), Vector4(0.8, 194.7, 1.45, 1.4), Vector4(0, 208, 10.5, 1.2), Vector4(-0.8, 221.2, 1.45, 1.4), Vector4(0.8, 225.2, 1.45, 1.4), Vector4(0, 239, 11, 1), Vector4(-0.8, 252.7, 1.45, 1.3), Vector4(0.8, 256.7, 1.45, 1.3), Vector4(0, 270.5, 11, 1)] # da segunda linha em diante, a trilha de chegada
 const NUCLEOS: Array[int] = [2, 3, 4] # em quais ilhas ficam
 const VAZIO: float = -40.0
 const CIANO := Color(0.3, 0.62, 0.8)

@@ -44,7 +44,7 @@ const VISITAS: Array = [ # depois do fim, gente de todas as épocas vem para a f
 	["zahra", "Zahra", Vector3(6.6, 0, 43.4), 20.0],
 	["iris", "Íris", Vector3(-3.4, 0, 45.4), 200.0],
 ]
-const LUGARES: Dictionary = {"norte": 1, "runas": 1, "gigante": 1, "volta_norte": 1, "vale": 2, "ovos": 2, "muro": 2, "rex": 2, "volta_vale": 2, "deserto": 3, "espelhos": 3, "templo": 3, "volta_deserto": 3, "futuro": 4, "ilhas": 4, "guardiao": 4, "volta_futuro": 4, "torre": 5, "rainha": 5}
+const LUGARES: Dictionary = {"norte": 1, "runas": 1, "gigante": 1, "volta_norte": 1, "vale": 2, "ovos": 2, "muro": 2, "rex": 2, "volta_vale": 2, "deserto": 3, "espelhos": 3, "templo": 3, "volta_deserto": 3, "futuro": 4, "ilhas": 4, "guardiao": 4, "volta_futuro": 4, "torre": 5, "rainha": 5, "mar": 6, "mar_algas": 6, "mar_navios": 6, "mar_cidade": 6, "mar_fossa": 6, "kraken": 6}
 # a ordem fica gravada no progresso: só acrescentar no fim
 enum { CONHECER, CACAR, FECHAR, LIVRE, CHEGAR, RUNAS, GIGANTE, FIM, CHEGAR_VALE, OVOS, MURO, REX, FIM_VALE, CHEGAR_DESERTO, ESPELHOS, TEMPLO, FIM_DESERTO, CHEGAR_FUTURO, NUCLEOS, GUARDIAO, FIM_FUTURO, CHEGAR_TORRE, SELOS, RAINHA, FIM_JOGO }
 
@@ -56,6 +56,7 @@ var trovoada: Trovoada
 var imperio: Imperio # só no deserto
 var amanha: Amanha # só no futuro
 var subida: Subida # só na torre
+var abismo: Abismo # só no fundo do mar
 var selos: int = 0 # cada bit é um Selo do Tempo aberto
 var nucleos: int = 0 # cada bit é um Núcleo do Tempo ligado
 var _filhotes: Array[Trovoada] = []
@@ -124,11 +125,11 @@ func _ready() -> void:
 	Mundo.prepara(int(LUGARES.get(ir, 0)))
 	var do_salvo: bool = destino["continua"] if not destino.is_empty() else ir in ["", "menu"]
 	Mundo.salvo = ir == "festa" or do_salvo and int(Save.le("fase", 0)) >= FIM_JOGO
-	Som.lugar(["musica_vila", "musica_neve", "musica_vale", "musica_deserto", "musica_futuro", "musica_torre"][Mundo.regiao] if not Mundo.salvo or Mundo.regiao not in [0, 5] else "musica_fim", "musica_luta")
+	Som.lugar(["musica_vila", "musica_neve", "musica_vale", "musica_deserto", "musica_futuro", "musica_torre", "musica_mar"][Mundo.regiao] if not Mundo.salvo or Mundo.regiao not in [0, 5] else "musica_fim", "musica_luta")
 	add_child(mundo)
 	add_child(camera)
 	camera.make_current()
-	for a: Array in [ALDEOES, ALDEOES_NORTE, ALDEOES_VALE, ALDEOES_DESERTO, ALDEOES_FUTURO, []][Mundo.regiao] + (VISITAS if Mundo.salvo and Mundo.regiao == 0 else []):
+	for a: Array in [ALDEOES, ALDEOES_NORTE, ALDEOES_VALE, ALDEOES_DESERTO, ALDEOES_FUTURO, [], []][Mundo.regiao] + (VISITAS if Mundo.salvo and Mundo.regiao == 0 else []):
 		var b := Boneco.new()
 		add_child(b)
 		b.monta(a[0])
@@ -189,7 +190,7 @@ func _abre_menu(tela: CanvasLayer) -> void:
 		if continua and int(Save.le("regiao", 0)) > 0:
 			Save.grava("heroi", menu.escolhido)
 			menu.visible = false
-			viaja(["vila", "norte", "vale", "deserto", "futuro", "torre"][int(Save.le("regiao", 0))], true)
+			viaja(["vila", "norte", "vale", "deserto", "futuro", "torre", "mar"][int(Save.le("regiao", 0))], true)
 		elif not continua and Mundo.salvo: # começar de novo: o céu volta a ter a Fenda
 			menu.visible = false
 			viaja("vila", false)
@@ -238,11 +239,11 @@ func _comeca(continua: bool, lugar: String) -> void:
 			mortas = int(Save.le("mortas_torre", 0))
 			selos = int(Save.le("selos", 0))
 	else:
-		fase = {"campo": CACAR, "circulo": FECHAR, "norte": CHEGAR, "runas": RUNAS, "gigante": GIGANTE, "vale": CHEGAR_VALE, "ovos": OVOS, "muro": MURO, "rex": REX, "deserto": CHEGAR_DESERTO, "espelhos": ESPELHOS, "templo": TEMPLO, "futuro": CHEGAR_FUTURO, "ilhas": NUCLEOS, "guardiao": GUARDIAO, "torre": CHEGAR_TORRE, "rainha": RAINHA, "festa": FIM_JOGO}.get(lugar, CONHECER)
+		fase = {"campo": CACAR, "circulo": FECHAR, "norte": CHEGAR, "runas": RUNAS, "gigante": GIGANTE, "vale": CHEGAR_VALE, "ovos": OVOS, "muro": MURO, "rex": REX, "deserto": CHEGAR_DESERTO, "espelhos": ESPELHOS, "templo": TEMPLO, "futuro": CHEGAR_FUTURO, "ilhas": NUCLEOS, "guardiao": GUARDIAO, "torre": CHEGAR_TORRE, "rainha": RAINHA, "festa": FIM_JOGO, "mar": FIM_FUTURO, "mar_algas": FIM_FUTURO, "mar_navios": FIM_FUTURO, "mar_cidade": FIM_FUTURO, "mar_fossa": FIM_FUTURO, "kraken": FIM_FUTURO}.get(lugar, CONHECER)
 		runas = 7 if lugar == "gigante" or Mundo.regiao >= 2 else 0
 		ovos = 7 if lugar in ["muro", "rex"] or Mundo.regiao >= 3 else 0
 		espelhos = 3 if lugar == "templo" or Mundo.regiao >= 4 else 0
-		nucleos = 7 if lugar == "guardiao" or Mundo.regiao == 5 else 0
+		nucleos = 7 if lugar == "guardiao" or Mundo.regiao >= 5 else 0
 	if Mundo.regiao == 1:
 		fase = maxi(fase, CHEGAR)
 	elif Mundo.regiao == 2:
@@ -253,6 +254,8 @@ func _comeca(continua: bool, lugar: String) -> void:
 		fase = maxi(fase, CHEGAR_FUTURO)
 	elif Mundo.regiao == 5:
 		fase = maxi(fase, CHEGAR_TORRE)
+	elif Mundo.regiao == 6:
+		fase = maxi(fase, FIM_FUTURO)
 	if not continua and lugar == "vila":
 		Melhoria.zera()
 		Heroi.carga = 0.0
@@ -273,7 +276,7 @@ func _comeca(continua: bool, lugar: String) -> void:
 	heroi.tem_voo = fase >= RUNAS
 	heroi.tem_sol = fase >= ESPELHOS
 	heroi.tem_impulso = fase >= NUCLEOS
-	var onde_s: Array[Vector3] = [SOMBRAS, SOMBRAS_NORTE, [] as Array[Vector3], [] as Array[Vector3], [] as Array[Vector3], [] as Array[Vector3]][Mundo.regiao]
+	var onde_s: Array[Vector3] = [SOMBRAS, SOMBRAS_NORTE, [] as Array[Vector3], [] as Array[Vector3], [] as Array[Vector3], [] as Array[Vector3], [] as Array[Vector3]][Mundo.regiao]
 	for i in onde_s.size():
 		if mortas & (1 << i):
 			cacos += 1
@@ -299,16 +302,29 @@ func _comeca(continua: bool, lugar: String) -> void:
 		_monta_futuro(mortas)
 	elif Mundo.regiao == 5:
 		_monta_torre(mortas)
+	elif Mundo.regiao == 6:
+		_monta_mar(continua, lugar)
 	var onde: Vector3 = {"vila": INICIO, "norte": INICIO_NORTE, "runas": Vector3(3, 0, 20), "gigante": Vector3(0, 0, -46), "volta": Vector3(0, 0, -64), "volta_norte": Vector3(0, 0, -62), "vale": INICIO_VALE, "ovos": Vector3(-3, 0, 19), "muro": Vector3(6, 0, 22), "rex": Vector3(0, 0, -53), "volta_vale": Vector3(0, 0, -57), "deserto": INICIO_DESERTO, "espelhos": Vector3(-3, 0, 16), "templo": Vector3(0, 0, -24), "volta_deserto": Vector3(0, 0, -57), "futuro": INICIO_FUTURO, "ilhas": Vector3(0, 0, 9), "guardiao": Vector3(2.8, 0, -31), "volta_futuro": Vector3(0, 0, -62), "torre": INICIO_TORRE, "rainha": Vector3(0, 0, 4), "festa": Vector3(0, 0, 45.5), "campo": Vector3(-7, 0, -13), "circulo": Vector3(0, 0, -60)}.get(lugar, INICIO)
 	heroi.global_position = Vector3(onde.x, maxf(0.0, Mundo.altura(onde.x, onde.z)) + 0.2, onde.z)
 	if Chegada.tem() and jornada.na_trilha() and lugar in ["norte", "vale", "deserto", "futuro"]:
 		heroi.global_position = jornada.nasce()
+	if abismo != null:
+		heroi.global_position = abismo.inicio()
 	jornada.monta()
 	camera.alvo = heroi
 	camera.solta = false
 	camera.encaixa()
 	tico.alvo = heroi
 	tico.visible = true
+	if abismo != null: # o Tico respira dentro de uma bolha
+		var bolha := MeshInstance3D.new()
+		var bs := SphereMesh.new()
+		bs.radius = 0.42
+		bs.height = 0.84
+		bolha.mesh = bs
+		bolha.material_override = Abissal.bolhas(1, 1.0, 1.0, 0.1).mesh.surface_get_material(0)
+		bolha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tico.add_child(bolha)
 	tico.global_position = heroi.global_position + Vector3(2, 3, 0)
 	toque.visible = true
 	if fase >= LIVRE and Mundo.regiao == 0:
@@ -361,6 +377,8 @@ func _comeca(continua: bool, lugar: String) -> void:
 
 func _abre_portal_vila() -> void:
 	mundo.abre_portal(Mundo.no_chao(Mundo.CIRCULO.x, Mundo.CIRCULO.y - 3.4), "norte", "MONTANHAS DO NORTE")
+	if Mundo.salvo:
+		mundo.abre_portal(Mundo.no_chao(Mundo.CIRCULO.x + 6.0, Mundo.CIRCULO.y + 1.0), "mar", "FOSSA AFOGADA")
 
 
 func _abre_portal_norte() -> void:
@@ -377,6 +395,27 @@ func _abre_portal_futuro() -> void:
 
 func _abre_portal_torre() -> void:
 	mundo.abre_portal(Mundo.no_chao(0, -78.0), "torre", "TORRE DA RAINHA")
+
+
+## Do futuro se desce para o fundo do mar; quem já venceu o Kraken vai direto para a torre.
+func _abre_portal_fim() -> void:
+	if Save.le("mar_feito", false):
+		_abre_portal_torre()
+	else:
+		mundo.abre_portal(Mundo.no_chao(0, -78.0), "mar", "FOSSA AFOGADA")
+
+
+func _monta_mar(continua: bool, lugar: String) -> void:
+	heroi.tem_voo = true # a barra azul vira o ar
+	abismo = Abismo.new()
+	abismo.jogo = self
+	abismo.etapa = int(Save.le("mar", 0)) if continua else maxi(0, ["mar", "mar_algas", "mar_navios", "mar_cidade", "mar_fossa", "kraken"].find(lugar))
+	add_child(abismo)
+	abismo.monta()
+	if abismo.etapa == 0:
+		_fala.call_deferred([["Tico", "O portal da torre foi puxado para cá. Estamos no fundo do mar."],
+			["Tico", "Segure PULAR para nadar para cima. A barra azul é o seu ar: encha nas bolhas que saem das pedras."],
+			["Rainha Sem Hora", "Ninguém desce até aqui e volta. Eu mesma parei de contar os que tentaram."]])
 
 
 func _monta_torre(mortas: int) -> void:
@@ -448,7 +487,7 @@ func _festa() -> void:
 
 func _monta_futuro(mortas: int) -> void:
 	if fase >= FIM_FUTURO:
-		_abre_portal_torre()
+		_abre_portal_fim()
 	amanha = Amanha.new()
 	amanha.jogo = self
 	if fase >= GUARDIAO:
@@ -894,12 +933,12 @@ func _venceu_guardiao() -> void:
 		["Tico", "Então o futuro mudou! Bzzt! Dá para mudar o futuro!"],
 		["Rainha Sem Hora", "Chega de épocas. Você sabe onde eu moro, viajante. A torre no meio de todos os tempos."],
 		["Rainha Sem Hora", "Suba, se tiver coragem. Lá em cima não existe ontem nem amanhã. Só EU."],
-		["Tico", "A torre dela... a gente viu essa torre no horizonte desde o começo. É a última parada."]],
+		["Tico", "A torre dela... a gente viu essa torre no horizonte desde o começo. Mas o portal está cheio de água."]],
 		func() -> void:
-			_abre_portal_torre()
+			_abre_portal_fim()
 			_atualiza_objetivo()
 			Som.toca("portal")
-			hud.avisa("O último portal se abriu na arena!", 5.0))
+			hud.avisa("Um portal se abriu na arena!", 5.0))
 
 
 func _venceu_gigante() -> void:
@@ -924,6 +963,9 @@ func _venceu_gigante() -> void:
 
 
 func _atualiza_objetivo() -> void:
+	if abismo != null:
+		hud.muda_objetivo(abismo.objetivo())
+		return
 	if jornada.objetivo() != "":
 		hud.muda_objetivo(jornada.objetivo())
 		return
@@ -986,12 +1028,12 @@ func _atualiza_objetivo() -> void:
 
 
 func _grava() -> void:
-	var mortas: int = [7, 15, 63, 63, 63, 255][Mundo.regiao]
+	var mortas: int = [7, 15, 63, 63, 63, 255, 0][Mundo.regiao]
 	for s in sombras:
 		if is_instance_valid(s) and s.viva() and s.nome_chefe == "" and not s.extra:
 			mortas &= ~(1 << s.indice)
 	Save.grava("fase", fase)
-	Save.grava(["mortas", "mortas_norte", "mortas_vale", "mortas_deserto", "mortas_futuro", "mortas_torre"][Mundo.regiao], mortas)
+	Save.grava(["mortas", "mortas_norte", "mortas_vale", "mortas_deserto", "mortas_futuro", "mortas_torre", "mortas_mar"][Mundo.regiao], mortas)
 	Save.grava("runas", runas)
 	if Mundo.regiao == 2:
 		Save.grava("ovos", ovos)
@@ -1014,6 +1056,11 @@ func _grava() -> void:
 		Save.grava("selos", 0)
 		Save.grava("mortas_torre", 0)
 		Save.grava("epilogo", false)
+	if abismo != null:
+		Save.grava("mar", abismo.etapa)
+	elif fase < FIM_FUTURO:
+		Save.grava("mar", 0)
+		Save.grava("mar_feito", false)
 	Save.grava("regiao", Mundo.regiao)
 	jornada.grava()
 	if fase < CHEGAR:
@@ -1022,6 +1069,8 @@ func _grava() -> void:
 
 ## Lugar para onde o mapa aponta.
 func meta() -> Vector3:
+	if abismo != null:
+		return abismo.meta()
 	if jornada.objetivo() != "":
 		return jornada.meta()
 	if fase >= LIVRE and Mundo.regiao == 0:
@@ -1033,7 +1082,10 @@ func meta() -> Vector3:
 	if fase >= FIM_DESERTO and Mundo.regiao == 3:
 		return mundo.portal("futuro").position if mundo.portal("futuro") != null and fase < FIM_JOGO else Vector3.INF
 	if fase >= FIM_FUTURO and Mundo.regiao == 4:
-		return mundo.portal("torre").position if mundo.portal("torre") != null and fase < FIM_JOGO else Vector3.INF
+		for ir: String in ["mar", "torre"]:
+			if mundo.portal(ir) != null and fase < FIM_JOGO:
+				return mundo.portal(ir).position
+		return Vector3.INF
 	match fase:
 		SELOS:
 			return subida.proximo().position if subida.proximo() != null else Vector3.INF
@@ -1319,7 +1371,10 @@ func golpe(de: Vector3, dir: Vector3, alcance: float, cos_min: float, dano: int,
 
 func sombra_sumiu(s: Sombra) -> void:
 	if s.extra:
-		jornada.sumiu(s)
+		if abismo != null:
+			abismo.sumiu(s)
+		else:
+			jornada.sumiu(s)
 		return
 	if s.nome_chefe != "":
 		jornada.premio(25, 1)
@@ -1334,6 +1389,9 @@ func sombra_sumiu(s: Sombra) -> void:
 		return
 	if s is Naja:
 		_venceu_naja()
+		return
+	if s is Kraken:
+		abismo.venceu()
 		return
 	if s is Rainha: # antes do Guardião: ela é feita em cima dele
 		_venceu_rainha()
@@ -1354,7 +1412,7 @@ func sombra_sumiu(s: Sombra) -> void:
 func _solta_coleta(tipo: String, p: Vector3) -> void:
 	var n := Node3D.new()
 	add_child(n)
-	n.global_position = Mundo.no_chao(p.x, p.z) + Vector3(0, 0.9, 0)
+	n.global_position = Mundo.no_chao(p.x, p.z) + Vector3(0, 0.9 if abismo == null else maxf(0.9, p.y - Mundo.altura(p.x, p.z)), 0)
 	n.set_meta("tipo", tipo)
 	n.set_meta("t", 0.0)
 	var f := Forma.new()
@@ -1511,6 +1569,9 @@ func heroi_caiu() -> void:
 		p = (Mundo.no_chao(0, -40.5) if heroi.global_position.y > 8.5 and heroi.global_position.z < -30.0 else Mundo.no_chao(0, 17)) + Vector3(0, 0.3, 0)
 	elif heroi.global_position.z < -46.0:
 		p = Mundo.no_chao(4.0, -39.0) + Vector3(0, 0.2, 0)
+	if abismo != null:
+		p = abismo.inicio()
+		abismo.ar = 1.0
 	if Chegada.tem() and heroi.global_position.z > 62.0:
 		p = jornada.nasce()
 	heroi.renasce(p)
@@ -1612,6 +1673,10 @@ func _quadro(dt: float) -> void:
 		subida.anima(dt)
 		if is_instance_valid(chefe) and chefe.alerta():
 			Som.lugar("musica_torre", "musica_rainha")
+	elif Mundo.regiao == 6:
+		abismo.anima(dt)
+		if is_instance_valid(chefe) and chefe.alerta():
+			Som.lugar("musica_mar", "musica_kraken")
 	if estado == "jogo" and heroi.livre and heroi.vida > 0 and heroi.montaria == null:
 		var ir: String = mundo.portal_em(heroi.global_position)
 		if ir != "":
@@ -1629,7 +1694,7 @@ var _perigo_t: float = 8.0
 
 ## A Fenda rasga o chão perto do herói enquanto ele explora. Nas aldeias e nas arenas, não.
 func _ameaca(dt: float) -> void:
-	if Mundo.salvo or estado != "jogo" or not heroi.livre or heroi.vida <= 0 or heroi.montaria != null or (Controle.robo and arg("robo") == ""):
+	if abismo != null or Mundo.salvo or estado != "jogo" or not heroi.livre or heroi.vida <= 0 or heroi.montaria != null or (Controle.robo and arg("robo") == ""):
 		return
 	var p: Vector3 = heroi.global_position
 	var solto: bool = (p.z < -4.0 and fase >= CACAR) if Mundo.regiao == 0 else p.z < 15.0 or (Chegada.tem() and jornada.na_trilha() and p.z > 66.0)
@@ -1781,6 +1846,9 @@ func _foto() -> void:
 			for s in sombras:
 				if s is Mumia and (s as Mumia).chacal:
 					b = s
+		for s in sombras: # bicho=Lanterneiro
+			if is_instance_valid(s) and (s.get_script() as GDScript).get_global_name() == arg("bicho") and (b == null or s.global_position.distance_to(heroi.global_position) < b.global_position.distance_to(heroi.global_position)):
+				b = s
 		if b == null:
 			for s in sombras:
 				if is_instance_valid(s) and (b == null or s.global_position.distance_to(heroi.global_position) < b.global_position.distance_to(heroi.global_position)):
