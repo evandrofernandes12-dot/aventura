@@ -242,6 +242,55 @@ func _pets(j: Jogo) -> void:
 	h.velocity = Vector3.ZERO
 
 
+## Correndo, os braços têm de balançar de verdade: para a frente e para trás, um contra o outro, com o cotovelo vivo.
+func _corrida() -> void:
+	for c: String in Classe.TODAS:
+		var b := Boneco.new()
+		add_child(b)
+		b.monta(c)
+		var fr: Dictionary = {"E": [], "D": []}
+		var cot: Array = []
+		for i in 150:
+			b.anima(1.0 / 60.0, 5.2, true, 0.0)
+			if i > 60:
+				for l: String in ["E", "D"]:
+					fr[l].append(((b.j["braco" + l] as Node3D).quaternion * Vector3.DOWN).z)
+				cot.append(rad_to_deg((b.j["anteE"] as Node3D).quaternion.get_angle()))
+		var junto: float = 0.0
+		for i in cot.size():
+			junto += (fr["E"][i] + 0.1) * (fr["D"][i] + 0.1)
+		ok(c + " balança os braços ao correr", (fr["E"] as Array).max() > 0.35 and (fr["E"] as Array).min() < -0.25 and junto < 0.0 and (cot.max() as float) - (cot.min() as float) > 20.0, [snappedf(fr["E"].min(), 0.01), snappedf(fr["E"].max(), 0.01), snappedf(junto, 0.1), snappedf(cot.max() - cot.min(), 1.0)])
+		b.queue_free()
+
+
+## O bastão do Valete não pode entrar no corpo: menor distância dele até o tronco e as pernas, parado, andando e correndo.
+func _bastao() -> void:
+	for vel: float in [1.4, 3.0, 5.2]:
+		var b := Boneco.new()
+		add_child(b)
+		b.monta("valete")
+		var caixa := AABB()
+		for m: MeshInstance3D in b.espada.find_children("*", "MeshInstance3D", true, false):
+			caixa = caixa.merge(m.transform * m.get_aabb())
+		var pior: float = 9.0
+		var onde: String = ""
+		for i in 200:
+			b.anima(1.0 / 60.0, vel, true, 0.0)
+			b.force_update_transform()
+			var de: Vector3 = b.espada.global_transform * Vector3(0, caixa.position.y, 0)
+			var ate: Vector3 = b.espada.global_transform * Vector3(0, caixa.end.y, 0)
+			if i < 40:
+				continue
+			for q: Array in [["quadril", "cabeca", 0.17], ["coxaE", "canelaE", 0.1], ["coxaD", "canelaD", 0.1], ["canelaE", "peE", 0.07], ["canelaD", "peD", 0.07]]:
+				var r: PackedVector3Array = Geometry3D.get_closest_points_between_segments(de, ate, (b.j[q[0]] as Node3D).global_position, (b.j[q[1]] as Node3D).global_position)
+				var d: float = r[0].distance_to(r[1]) - float(q[2])
+				if d < pior:
+					pior = d
+					onde = q[0]
+		ok("bastão fora do corpo a %.1f m/s" % vel, pior > 0.02, [snappedf(pior, 0.001), onde])
+		b.queue_free()
+
+
 func _ready() -> void:
 	j = (load("res://cenas/Jogo.tscn") as PackedScene).instantiate() as Jogo
 	add_child(j)
@@ -253,6 +302,8 @@ func _ready() -> void:
 	await quadros(40)
 	ok("herói no chão", h.is_on_floor(), h.global_position)
 	await _pets(j)
+	_corrida()
+	_bastao()
 	await quadros(40)
 	var y0: float = h.global_position.y
 	Controle.aperta("pular")

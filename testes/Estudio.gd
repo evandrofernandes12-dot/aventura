@@ -65,6 +65,18 @@ func _ready() -> void:
 					b.anima(0.03, 0.0, true, 0.0, q[1] if q.size() > 1 else "", float(q[3]) * (k + 1) / 30.0 if q.size() > 3 else 0.0)
 			cam.fov = 26
 			cam.look_at_from_position(Vector3(0, 1.5, -(a.size() - 2) * 1.72 - 0.4), Vector3(0, 0.95, 0))
+		"corrida": # Estudio.tscn -- corrida saida.png heroi giro velocidade: oito momentos do mesmo ciclo
+			for i in 8:
+				var b := Boneco.new()
+				add_child(b)
+				b.monta(a[2])
+				b.position = Vector3(2.4 - (i % 4) * 1.6, 0, (i / 4) * 2.6)
+				b.rotation_degrees.y = float(a[3])
+				var dt: float = 1.0 / 60.0
+				for k in 200 + i * int(roundf(3.121 / float(a[4]) * 60.0 / 8.0)):
+					b.anima(dt, float(a[4]), true, 0.0)
+			cam.fov = 30
+			cam.look_at_from_position(Vector3(0, 3.4, -8.2), Vector3(0, 0.75, 1.2))
 		"poses":
 			var l: Array = []
 			for q in 6:

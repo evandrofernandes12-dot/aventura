@@ -10,6 +10,10 @@ Aventura 3D original para jogar no navegador do celular, do tablet ou do computa
 O tempo rachou. A Rainha do Tempo abriu fendas que misturam todas as épocas do mundo. Uma delas puxou um herói de outro
 universo, que precisa fechá-las uma a uma com a ajuda de um pet que voa ao seu lado: morcego (Valete), coruja (Mago), águia (Trovão) ou fênix (Flamejante).
 
+## Versão 0.16.1
+**Corrida e caminhada:** braços refeitos (`_bracos` em `Boneco.gd`): balançam com a perna contrária, com ombro, cotovelo e mão soltos, e cada herói tem
+o seu jeito (`JEITO`). O bastão do Valete fica firme na mão.
+
 ## Versão 0.16.0
 **Pets:** no lugar do besouro Tico, cada herói tem um bicho pequeno que voa ao lado dele e dá as dicas (`scripts/heroi/Pet.gd`). O corpo é esculpido e coberto
 pena por pena, ou tufo por tufo de pelo (`ferramentas/pets/pets.py`; quem desenha a pena é `assets/pets/pena.gdshader`). Nas falas, quem se chama

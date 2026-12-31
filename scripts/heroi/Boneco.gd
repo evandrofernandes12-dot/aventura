@@ -577,6 +577,10 @@ func anima(dt: float, vel: float, no_chao: bool, vy: float, acao: String = "", t
 			var q: Quaternion = _clipe(c1, nome, x * c1["n"]).slerp(_clipe(c2, nome, x * c2["n"]), corre)
 			p[nome] = (p[nome] as Quaternion).slerp(q, andar)
 		p["cabeca"] = (p["cabeca"] as Quaternion).slerp(_graus(Vector3(4, 0, 0)), 0.45 * andar)
+		_bracos(p, x, corre, andar)
+	_solta = lerpf(_solta, andar * lerpf(0.3, 0.55, corre) if acao == "" and no_chao else 0.0, 1.0 - exp(-8.0 * dt))
+	if andar <= 0.0:
+		_ombro = {"E": 0.0, "D": 0.0}
 	if visual.has("heroi"):
 		_vive(p, dt, andar, acao == "" and no_chao and not defende, resp)
 	# embalo: deita na curva, joga o peso ao arrancar e ao frear; a cabeça vai na frente
@@ -595,10 +599,15 @@ func anima(dt: float, vel: float, no_chao: bool, vy: float, acao: String = "", t
 	if cetro: # segura o cetro na frente do corpo
 		p["bracoD"] = _graus(Vector3(8, 6, 20)).slerp(p["bracoD"], 0.3 * andar)
 		p["anteD"] = _graus(Vector3(76, 0, 0)).slerp(p["anteD"], 0.15 * andar)
-	elif espada != null: # quem carrega o bastão balança menos o braço dela
-		p["bracoD"] = (p["bracoD"] as Quaternion).slerp(_graus(Vector3(-6, 0, 16)), 0.4)
-		p["anteD"] = (p["anteD"] as Quaternion).slerp(_graus(Vector3(26, 0, 0)), 0.4)
+	elif espada != null: # leva o bastão ao lado do corpo, por fora do quadril, com o braço quase esticado
 		p["maoD"] = _graus(Vector3(-42.0 + 34.0 * k, 0, 0))
+		if andar > 0.0 and no_chao and acao == "":
+			var vai: float = cos(_fase - TAU * 0.19)
+			p["bracoD"] = (p["bracoD"] as Quaternion).slerp(_graus(Vector3(lerpf(0.0, -10.0, corre) + lerpf(9.0, 17.0, corre) * vai, 0, 20.0 + 2.0 * corre - 2.0 * vai)), andar)
+			p["anteD"] = (p["anteD"] as Quaternion).slerp(_graus(Vector3(lerpf(20.0, 34.0, corre) + 9.0 * cos(_fase - TAU * 0.19 - 0.5), 0, 0)), andar)
+			var ate: Quaternion = _quat(p, "quadril") * _quat(p, "tronco") * _quat(p, "bracoD") * _quat(p, "anteD")
+			var ponta: Vector3 = _graus(Vector3(-15.0 + 4.0 * sin(_fase * 2.0), 5.0, 0)) * Vector3.FORWARD # a ponta fica baixa e firme
+			p["maoD"] = (p["maoD"] as Quaternion).slerp(ate.inverse() * _arco(ate * Vector3.FORWARD, ponta) * ate, andar)
 	var y: float = 0.0
 	var planta: float = 1.0 if no_chao else 0.0
 	if _pouso > 0.0:
@@ -1039,7 +1048,7 @@ func _expressao(dt: float, acao: String) -> void:
 		m.set_blend_shape_value(1, _boca)
 	var arma: String = "" if espada == null else "D"
 	for l: String in ["E", "D"]:
-		var fecha: float = 1.0 if l == arma else 0.0
+		var fecha: float = 1.0 if l == arma else _solta # andando, os dedos ficam meio fechados, sem força
 		if l != arma and acao in ["corte3", "impacto", "queda", "rolar", "monta", "impulso"]:
 			fecha = 0.9
 		_garra[l] = lerpf(_garra[l], fecha, 1.0 - exp(-14.0 * dt))
@@ -1078,10 +1087,38 @@ func _mola(nome: String, alvo: Quaternion, duro: float, jeito: Array, dt: float)
 	_gira_v[nome] = v
 
 
+## Braços de quem anda e corre: cada um vai com a perna do outro lado. O ombro puxa, o cotovelo abre quando passa pelo
+## quadril e fecha na frente, a mão cruza para dentro e chega por último, solta. JEITO = [amplitude, cotovelo, abertura, mão].
+const JEITO: Dictionary = {"valete": [0.95, 0.0, 2.0, 1.0], "mago": [0.78, -8.0, 5.0, 0.8], "trovao": [1.12, 6.0, 0.0, 0.7], "flamejante": [1.0, -3.0, 4.0, 1.35]}
+var _ombro: Dictionary = {"E": 0.0, "D": 0.0}
+var _solta: float = 0.0
+
+func _bracos(p: Dictionary, x: float, corre: float, andar: float) -> void:
+	var g: Array = JEITO.get(quem, [0.9, 0.0, 2.0, 1.0])
+	for l: Array in [["E", -1.0], ["D", 1.0]]:
+		var lado: float = l[1]
+		var c: float = TAU * (x - 0.19) + (PI if lado < 0.0 else 0.0)
+		var amp: float = float(g[0]) * (1.0 + 0.07 * sin(_tempo * 1.3 + lado) + (0.05 if lado < 0.0 else 0.0)) # nunca dois passos iguais
+		var s: float = sin(c + PI * 0.5 + 0.22 * sin(c)) # vai mais ligeiro do que volta
+		var atraso: float = cos(c - 0.45)
+		var mao: float = cos(c - 1.05)
+		var frente: float = 0.5 + 0.5 * s
+		var braco: Vector3 = Vector3(1.0 + 17.0 * s, lado * (10.0 + 7.0 * frente), lado * (7.0 + 2.0 * (1.0 - frente))).lerp(Vector3(-9.0 + 37.0 * s, lado * (2.0 + 10.0 * frente), lado * (12.0 + float(g[2]) + 8.0 * (1.0 - frente))), corre) * Vector3(amp, 1, 1)
+		var ante: float = lerpf(17.0 + 11.0 * atraso, 80.0 + float(g[1]) + 19.0 * atraso - 9.0 * cos(2.0 * c - 0.6), corre)
+		for n: Array in [["braco", braco, 0.12], ["ante", Vector3(ante, 0, 0), 0.0], ["mao", Vector3(3.0 - 13.0 * mao * float(g[3]), 0, lado * 5.0 * mao), 0.0]]:
+			p[n[0] + l[0]] = _graus(n[1]).slerp(p[n[0] + l[0]], lerpf(1.0, n[2], andar))
+		_ombro[l[0]] = lerpf(3.0, 9.0, corre) * s * amp * andar
+	var vira: float = cos(TAU * (x - 0.19)) * andar * float(g[0])
+	var pisa: float = cos(TAU * 2.0 * (x - 0.05)) * andar # duas vezes por ciclo: o corpo cede em cada pisada
+	_soma(p, "quadril", Vector3(0, -lerpf(2.0, 5.0, corre) * vira, 0))
+	_soma(p, "tronco", Vector3(-3.5 * corre * andar + lerpf(0.6, 2.2, corre) * pisa, lerpf(3.0, 9.0, corre) * vira, lerpf(0.8, 2.6, corre) * vira))
+	_soma(p, "cabeca", Vector3(2.5 * corre * andar - lerpf(0.4, 1.5, corre) * pisa, -lerpf(1.0, 4.0, corre) * vira, -lerpf(0.6, 2.0, corre) * vira))
+
+
 ## O que faz cada herói parecer vivo parado: guarda de luta perto de inimigo e um gesto só dele quando está à toa.
 func _vive(p: Dictionary, dt: float, andar: float, livre: bool, resp: float) -> void:
 	for l: Array in [["E", 1.0], ["D", -1.0]]: # os ombros sobem quando enche o peito
-		_esq.set_bone_pose_rotation(_osso["ombro" + l[0]], _graus(Vector3(0, 0, float(l[1]) * (0.8 + 1.3 * resp))))
+		_esq.set_bone_pose_rotation(_osso["ombro" + l[0]], _graus(Vector3(0, -float(l[1]) * _ombro[l[0]], -float(l[1]) * (0.8 + 1.3 * resp + absf(_ombro[l[0]]) * 0.25))))
 	var g: float = _alerta * (1.0 - andar)
 	if g > 0.01:
 		var ginga: float = sin(_tempo * 3.4)
