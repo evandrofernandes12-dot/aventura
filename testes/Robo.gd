@@ -879,6 +879,9 @@ func _voa_para(m: Vector3, sai: bool) -> void:
 		elif d < 9.0 and not sai:
 			Controle.mover_toque = Vector2.ZERO
 	elif h.acao == "" and h.velocity.y < 1.0 and h.folego > 0.3:
+		if _ilha() >= 0 and h.global_position.y < Mundo.ilhas()[_ilha()].w + 0.6: # voltando de uma queda: pousa antes de tentar de novo
+			Controle.mover_toque = Vector2.ZERO
+			return
 		Controle.solta("pular")
 		Controle.aperta("pular")
 	elif h.acao == "voa":
