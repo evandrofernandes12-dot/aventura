@@ -13,6 +13,8 @@ static var _tempo_real: int = Time.get_ticks_msec()
 static var _fez: Dictionary = {}
 var _golpe: float = 0.0
 static var _mortes: int = 0
+var _passo: int = -1
+var _passo_t: float = 0.0
 var _golpes: int = 0
 var _vida_ant: int = 0
 var _luta_t: float = 0.0
@@ -85,6 +87,10 @@ func _physics_process(dt: float) -> void:
 	t += dt
 	_pausa -= dt
 	var h: Heroi = j.heroi
+	if j.arg("em") != "" and not _fez.has("em") and t > 0.5: # começa num ponto escolhido: em=x,y,z
+		_fez["em"] = 1
+		var e: PackedStringArray = j.arg("em").split(",")
+		h.global_position = Vector3(float(e[0]), float(e[1]), float(e[2]))
 	var p: Vector3 = h.global_position
 	if not is_finite(p.x + p.y + p.z) or p.y < (Mundo.altura(p.x, p.z) - 2.0 if Mundo.regiao < 4 else -14.0) or p.y > 60.0:
 		return _erro("herói fora do mundo")
@@ -92,6 +98,14 @@ func _physics_process(dt: float) -> void:
 		print("ROBO ", snappedf(t, 1), " fase ", j.fase, " pos ", p.snapped(Vector3.ONE * 0.1), " ", h.acao, " vida ", h.vida, " ", j.estado, " núcleos ", j.nucleos, " selos ", j.selos, " etapa ", j.jornada.etapa, " meta ", j.meta().snapped(Vector3.ONE * 0.1), " perto ", _quem(p), " chefe ", (str(j.chefe.vida) + " " + j.chefe.estado) if is_instance_valid(j.chefe) else "-")
 	if t > 3600.0:
 		return _erro("demorou demais")
+	var passo: int = j.fase * 1000000 + j.jornada.etapa * 100000 + j.cacos * 10000 + j.jornada.pegas * 100 + j.sombras.filter(func(x: Variant) -> bool: return is_instance_valid(x)).size()
+	if passo != _passo:
+		_passo = passo
+		_passo_t = t
+	elif t - _passo_t > 400.0: # nada muda há muito tempo: diz o que estava acontecendo
+		print("ROBO TRAVOU ação ", h.acao, " chão ", h.is_on_floor(), " livre ", h.livre, " estado ", j.estado, " etapa ", j.jornada.etapa, " fôlego ", h.folego, " meta ", j.meta(), " perto ", _quem(p), " anda ", Controle.mover_toque, " capitão ", (j.jornada.capitao.estado + str(j.jornada.capitao.global_position)) if is_instance_valid(j.jornada.capitao) else "-", " chefe ", (j.chefe.estado + str(j.chefe.global_position)) if is_instance_valid(j.chefe) else "-")
+		if t - _passo_t > 401.0:
+			return _erro("parou de avançar")
 	if h.vida <= 0 and _vivo:
 		_mortes += 1
 		print("ROBO caiu na fase ", j.fase, " etapa ", j.jornada.etapa, " t ", int(t), " com ", _quem(p))
