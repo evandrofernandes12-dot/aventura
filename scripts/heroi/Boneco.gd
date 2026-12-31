@@ -379,6 +379,8 @@ func _faz_asa(sx: float) -> void:
 	f.no(ponta)
 	for m in asa.find_children("*", "MeshInstance3D", true, false):
 		_malhas.erase(m as MeshInstance3D)
+	if quem != "trovao":
+		Multi.pluma(asa)
 	asa.visible = false
 	_asas.append(asa)
 	_pontas.append(ponta)
@@ -785,6 +787,37 @@ func anima(dt: float, vel: float, no_chao: bool, vy: float, acao: String = "", t
 						_mistura(p, n[0], n[1], flutua)
 					for n: Array in [["coxaE", Vector3(58, 0, -9)], ["canelaE", Vector3(-70, 0, 0)], ["peE", Vector3(14, 0, 0)], ["coxaD", Vector3(4, 0, 12)], ["canelaD", Vector3(-54, 0, 0)], ["peD", Vector3(30, 0, 0)]]:
 						_mistura(p, n[0], n[1], desce * fica)
+		"invoca": # concentra a força antes do especial: um jeito para cada herói
+			rigidez = 13.0
+			var solta: float = smoothstep(0.7, 0.86, t) # no fim, libera
+			match quem:
+				"valete": # a carta na frente do rosto, a outra mão para trás; depois atira tudo para o alto
+					for n: Array in [["quadril", Vector3(0, -16, 0)], ["tronco", Vector3(-8, -20, 0)], ["cabeca", Vector3(-14, 28, 6)], ["bracoD", Vector3(42, 24, 4).lerp(Vector3(172, 0, 14), solta)], ["anteD", Vector3(104, 0, 0).lerp(Vector3(6, 0, 0), solta)], ["maoD", Vector3(-12, 0, 0)],
+							["bracoE", Vector3(-22, 0, -30)], ["anteE", Vector3(44, 0, 0)], ["coxaE", Vector3(26, 0, -10)], ["canelaE", Vector3(-30, 0, 0)], ["coxaD", Vector3(-12, 0, 10)], ["canelaD", Vector3(-20, 0, 0)]]:
+						p[n[0]] = n[1]
+					p["cabeca"] = (p["cabeca"] as Vector3).lerp(Vector3(20, 10, 0), solta)
+				"mago": # as mãos giram uma em volta da outra na frente do peito e se abrem
+					var g: float = t * 9.0
+					for l: Array in [["E", -1.0], ["D", 1.0]]:
+						var e: float = l[1]
+						p["braco" + l[0]] = Vector3(52 + 12 * e * sin(g), 30 * e, (10 + 8 * cos(g)) * e).lerp(Vector3(80, 0, 66 * e), solta)
+						p["ante" + l[0]] = Vector3(62 + 12 * cos(g + e), 0, 0).lerp(Vector3(20, 0, 0), solta)
+						p["mao" + l[0]] = Vector3(-34, 0, 0).lerp(Vector3(-50, 0, 0), solta)
+					p["tronco"] = Vector3(-10, 0, 0).lerp(Vector3(12, 0, 0), solta)
+					p["cabeca"] = Vector3(-10, 0, 0).lerp(Vector3(14, 0, 0), solta)
+				"trovao": # punhos fechados embaixo, corpo curvado; depois o braço no céu
+					var treme: float = 1.6 * sin(_tempo * 60.0) * (1.0 - solta)
+					for n: Array in [["tronco", Vector3(-14 + treme, 0, 0).lerp(Vector3(16, 0, 0), solta)], ["cabeca", Vector3(4, 0, treme).lerp(Vector3(34, 0, 0), solta)], ["bracoD", Vector3(22, 0, 34).lerp(Vector3(174, 0, 8), solta)], ["bracoE", Vector3(22, 0, -34).lerp(Vector3(-10, 0, -44), solta)],
+							["anteD", Vector3(74, 0, 0).lerp(Vector3(4, 0, 0), solta)], ["anteE", Vector3(74, 0, 0).lerp(Vector3(30, 0, 0), solta)], ["coxaE", Vector3(40, 0, -14)], ["canelaE", Vector3(-54, 0, 0)], ["peE", Vector3(14, 0, 0)], ["coxaD", Vector3(8, 0, 14)], ["canelaD", Vector3(-46, 0, 0)], ["peD", Vector3(30, 0, 0)]]:
+						p[n[0]] = n[1]
+				_: # Flamejante: braços cruzados no peito, cabeça baixa; ergue o rosto e abre
+					var ergue: float = smoothstep(0.35, 0.62, t)
+					for l: Array in [["E", -1.0], ["D", 1.0]]:
+						var e: float = l[1]
+						p["braco" + l[0]] = Vector3(48, 46 * e, 6 * e).lerp(Vector3(20, 0, 84 * e), solta)
+						p["ante" + l[0]] = Vector3(92, 0, 0).lerp(Vector3(10, 0, 0), solta)
+					p["tronco"] = Vector3(-12, 0, 0).lerp(Vector3(14, 0, 0), solta)
+					p["cabeca"] = Vector3(-30, 0, 0).lerp(Vector3(4, 0, 0), ergue)
 		"especial": # flutua de braços abertos
 			rigidez = 16.0
 			planta = 0.0
@@ -1100,6 +1133,11 @@ func _vive(p: Dictionary, dt: float, andar: float, livre: bool, resp: float) -> 
 	elif quem == "trovao" and m > 0.6 and randf() < dt * 14.0:
 		var q := Vector3(randf_range(-1, 1), randf_range(-0.3, 1), randf_range(-1, 1)) * 0.17
 		Efeito.raio(get_parent(), mao("D") + q, mao("D") - q * 0.7, 0.14)
+
+
+## Altura dos olhos, no mundo.
+func cabeca() -> Vector3:
+	return (j["cabeca"] as Node3D).global_position + (j["cabeca"] as Node3D).global_basis.y.normalized() * 0.1
 
 
 func mao(l: String) -> Vector3:

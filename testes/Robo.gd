@@ -172,7 +172,7 @@ func _physics_process(dt: float) -> void:
 			_lado = -_lado
 	if j.abismo != null:
 		return _mar(dt)
-	if (j.arg("ir").begins_with("mar") or j.arg("ir") == "kraken") and Mundo.regiao == 5: # o teste do mar acaba quando chega na torre
+	if (j.arg("ir").begins_with("mar") or j.arg("ir").begins_with("porto") or j.arg("ir") == "kraken") and Mundo.regiao == 5: # o teste do mar acaba quando chega na torre
 		if int(Save.le("mar", 0)) != Abismo.FEITO or not Save.le("mar_feito", false):
 			return _erro("o mar não foi salvo")
 		print("ROBO TERMINOU o mar com ", h.quem, " em ", snappedf(t, 0.1), " s de jogo (", Time.get_ticks_msec() - _tempo_real, " ms), quedas ", _mortes, ", golpes ", _golpes, ", usou ", _fez)
@@ -297,7 +297,7 @@ func _physics_process(dt: float) -> void:
 			_livre_t += dt
 			if _livre_t > 25.0:
 				return _erro("portal da torre não abriu")
-			var pt: Node3D = j.mundo.portal("torre") if j.mundo.portal("mar") == null else j.mundo.portal("mar")
+			var pt: Node3D = j.mundo.portal(j._rumo_mar()) if j.mundo.portal("torre") == null else j.mundo.portal("torre")
 			if pt != null:
 				if p.z > -52.0: # jogador antigo: volta da praça até a arena
 					_livre_t = 0.0
@@ -1002,8 +1002,52 @@ func _nada(p: Vector3) -> float:
 	return d
 
 
+## Porto: acha as peças da máscara, vence o Faroleiro e entra no portal.
+func _cais(dt: float) -> void:
+	var a: Cais = j.abismo as Cais
+	var p: Vector3 = j.heroi.global_position
+	for q: Array in a._bracos: # sai da faixa vermelha
+		var b: Tentaculo = q[0]
+		if b.modo == "arma" and b.t > 0.0 and b.longe(p) < 2.6 and Vector2(p.x - b.base.x, p.z - b.base.z).length() < 16.0:
+			_anda(p + Vector3(0, 0, 5.0 if (p - b.base).z > 0.0 else -5.0))
+			if b.t > b.aviso * 0.5 and _pausa <= 0.0 and j.heroi.acao == "":
+				_clica("rolar")
+				_pausa = 0.5
+			return
+	if a.etapa == Cais.PRONTO:
+		_livre_t += dt
+		if _livre_t > 40.0:
+			return _erro("o portal da Fossa não abriu")
+		if j.mundo.portal("mar") != null:
+			if not j.heroi.boneco._topo.has_node("Mascara"):
+				return _erro("sem máscara")
+			_fez["mascara"] = 1
+			_anda(j.mundo.portal("mar").position)
+		return
+	if is_instance_valid(a._capitao) and a._capitao.viva() and p.z < -181.0 and j.sombras.filter(func(s: Variant) -> bool: return is_instance_valid(s) and s.viva()).size() == 1:
+		j.jornada.capitao = a._capitao
+		return _capitao(dt)
+	var s: Sombra = a.mais_perto()
+	if s != null and s.global_position.distance_to(p) < 9.0:
+		return _luta(dt)
+	var n: Node3D = a.proximo()
+	if n != null and not a._esperando and not a._perto_dele(n):
+		if _anda(n.position) < 2.4:
+			Controle.mover_toque = Vector2.ZERO
+			if _pausa <= 0.0:
+				_clica("falar")
+				_fez["peca_" + Cais.PECA[a.etapa]] = 1
+				_pausa = 0.5
+		return
+	if s != null:
+		var z: float = p.z + clampf(s.global_position.z - p.z, -8.0, 8.0)
+		_anda(s.global_position if absf(s.global_position.z - p.z) < 9.0 else Vector3(Porto.eixo(z), 0, z))
+
+
 func _mar(dt: float) -> void:
 	var a: Abismo = j.abismo
+	if a is Cais:
+		return _cais(dt)
 	var h: Heroi = j.heroi
 	var p: Vector3 = h.global_position
 	_barrado += dt

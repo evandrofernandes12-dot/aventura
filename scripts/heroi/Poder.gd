@@ -4,6 +4,8 @@ extends Node3D
 ## Chefe não é puxado, preso nem erguido: só leva o dano.
 
 const DURA: Dictionary = {"valete": 3.0, "mago": 3.4, "trovao": 3.2, "flamejante": 3.6} # especial, em segundos
+const INTRO: Dictionary = {"valete": 1.25, "mago": 1.6, "trovao": 1.4, "flamejante": 1.25} # cena do herói se concentrando
+const ESPECIAIS: Array[String] = ["baralho", "runona", "tempestade", "fenix"]
 const FOGO := Color(1.0, 0.42, 0.08)
 
 var jogo: Jogo
@@ -21,6 +23,18 @@ var _tomada: int = -1
 var _lado_cam: float = 0.0
 var _escureceu: bool = false
 var _tocou: Dictionary = {} # Sombra -> quando as pedras acertaram
+var _espera: float = 0.0 # quanto falta da cena de concentração
+var _gelados: Array[Sombra] = [] # inimigos parados durante essa cena
+var _cam_de := Vector3.ZERO
+var _cam_para := Vector3.ZERO
+var _mira := Vector3.ZERO
+var _vitima: Sombra # quem a câmera mostra levando o golpe
+var _vitima_p := Vector3.ZERO
+var _vitima_t: float = 1.0
+var _lento: bool = false
+var _luz: OmniLight3D # luz de cinema: acompanha quem está em cena
+var _placas: Array[Node3D] = []
+var _aura: MeshInstance3D # círculo atrás do Mago
 
 
 static func solta(heroi: Heroi, qual: String, quem: Sombra) -> Poder:
@@ -32,16 +46,37 @@ static func solta(heroi: Heroi, qual: String, quem: Sombra) -> Poder:
 	p._dir = heroi.frente()
 	heroi.jogo.add_child(p)
 	p.global_position = heroi.global_position
-	p.call("_comeca_" + qual)
+	if qual in ESPECIAIS:
+		p._concentra()
+	else:
+		p.call("_comeca_" + qual)
 	return p
 
 
 func _physics_process(dt: float) -> void:
+	if _espera > 0.0:
+		if h.vida <= 0 or jogo.estado == "cena":
+			_fim()
+			return
+		_espera -= dt
+		_cena_concentra(INTRO[h.quem] - _espera, dt)
+		if _espera <= 0.0:
+			_degela()
+			for n in _coisas:
+				n.queue_free()
+			_coisas.clear()
+			Som.fala(h.quem, "especial")
+			global_position = h.global_position
+			_tomada = -1
+			call("_comeca_" + tipo)
+		return
 	t += dt
 	if h.vida <= 0 or jogo.estado == "cena": # a história não espera o golpe acabar
 		_fim()
 		return
 	call("_" + tipo, dt)
+	if _filma and is_inside_tree() and not is_queued_for_deletion():
+		_camera_golpe(dt)
 
 
 func _fim() -> void:
@@ -50,6 +85,7 @@ func _fim() -> void:
 
 
 func _exit_tree() -> void:
+	_degela()
 	for s: Variant in _presos.keys():
 		if is_instance_valid(s):
 			(s as Sombra).set_physics_process(true)
@@ -60,8 +96,251 @@ func _exit_tree() -> void:
 			h.poder = null
 		if tipo == "fenix":
 			h.boneco.position.y = 0.0
-	if _filma and jogo.estado != "cena":
-		jogo.camera.solta = false
+	if _filma:
+		jogo.cine = false
+		if is_instance_valid(jogo.tico):
+			jogo.tico.visible = true
+			jogo.tico.global_position = h.global_position - h.frente() * 1.5 + Vector3(0, 2.2, 0)
+		for n in _placas:
+			if is_instance_valid(n):
+				n.visible = true
+		if is_instance_valid(jogo.toque):
+			jogo.toque.modulate.a = 1.0
+		if jogo.estado != "cena":
+			jogo.camera.fov = 62.0
+			jogo.camera.solta = false
+
+
+# ------------------------------------------------------------------ cinema dos especiais
+
+## O tempo para: a câmera vai ao rosto do herói enquanto ele junta a força.
+func _concentra() -> void:
+	_espera = INTRO[h.quem]
+	_filma = true
+	jogo.cine = true
+	jogo.camera.solta = true
+	jogo.toque.modulate.a = 0.0
+	jogo.hud.avisa("", 0.0)
+	jogo.hud.grita(str(Classe.DADOS[h.quem]["grito"]), Classe.cor(h.quem))
+	for s in jogo.sombras:
+		if is_instance_valid(s) and s.is_physics_processing() and s.global_position.distance_to(h.global_position) < 45.0:
+			s.set_physics_process(false)
+			_gelados.append(s)
+	_penumbra(0.3)
+	jogo.tico.visible = false
+	for n in jogo.find_children("*", "Label3D", true, false):
+		if (n as Node3D).visible:
+			(n as Node3D).visible = false
+			_placas.append(n)
+	_luz = OmniLight3D.new()
+	_luz.light_color = Classe.cor(h.quem).lerp(Color.WHITE, 0.45)
+	_luz.omni_range = 7.0
+	_luz.light_energy = 1.6
+	add_child(_luz)
+	Som.fala(h.quem, "intro")
+	Som.toca("para_tempo", -7.0, 0.7)
+	Som.toca("carrega", -2.0, 1.0)
+	match h.quem:
+		"valete":
+			_coisas.append(Multi.carta(self, 2, Vector3.ZERO, Vector3.ZERO, 0.55))
+		"mago":
+			for k in 2:
+				_coisas.append(Multi.circulo(self, k, 0.1, [Multi.JADE, Multi.AMBAR][k], [1.6, -1.1][k], 1.0))
+		"trovao":
+			_coisas.append(Multi.halo(self, Vector3.ZERO, 0.6, Multi.RAIO, 0.8))
+		_:
+			for i in 8:
+				_coisas.append(Multi.chama(self, Vector3.ZERO, 0.5, 0.8, i * 1.7))
+
+
+func _degela() -> void:
+	for s in _gelados:
+		if is_instance_valid(s):
+			s.set_physics_process(true)
+	_gelados.clear()
+
+
+func _cena_concentra(u: float, dt: float) -> void:
+	var k: float = u / float(INTRO[h.quem])
+	var f: Vector3 = h.frente()
+	var lado: Vector3 = f.cross(Vector3.UP)
+	var o: Vector3 = h.global_position
+	var solta: float = smoothstep(0.7, 0.86, k)
+	match h.quem:
+		"valete":
+			_coisas[0].global_position = h.boneco.mao("D") + Vector3(0, 0.2, 0) + f * 0.04
+			_coisas[0].rotation = Vector3(0, h.boneco.rotation.y + PI + 0.5 * sin(u * 5.0) * (1.0 - solta), 0.2 + 14.0 * solta * k)
+			if fmod(u, 0.1) < dt:
+				Efeito.faisca(jogo, h.boneco.mao("D"), [Multi.ROSA, Multi.CIANO][int(u * 10.0) % 2], 3)
+		"mago":
+			var meio: Vector3 = (h.boneco.mao("D") + h.boneco.mao("E")) * 0.5 + f * 0.16
+			for i in 2:
+				_coisas[i].global_position = meio + f * 0.05 * i
+				_coisas[i].look_at(meio + f * 3.0)
+				_coisas[i].scale = Vector3.ONE * maxf(0.01, (0.55 + 0.25 * i) * smoothstep(0.0, 0.5, k) * (1.0 + 1.4 * solta))
+				if solta > 0.0: # no fim os círculos passam para trás dele
+					_coisas[i].global_position = (meio + f * 0.05 * i).lerp(o + Vector3(0, 1.5, 0) - f * (0.5 + 0.2 * i), solta)
+		"trovao":
+			var alto: Vector3 = h.boneco.mao("D") if k > 0.75 else o + Vector3(0, 0.9, 0)
+			_coisas[0].global_position = alto
+			_coisas[0].scale = Vector3.ONE * (1.2 + 2.2 * k + 0.4 * sin(u * 50.0))
+			h.boneco.sopra = Vector3(randf_range(-9, 9), 16, randf_range(-9, 9)) * k
+			if fmod(u, 0.11) < dt:
+				var q := Vector3(randf_range(-0.7, 0.7), randf_range(0.1, 1.7), randf_range(-0.7, 0.7))
+				Efeito.raio(jogo, o + q, o + Vector3(-q.x, 1.9 - q.y, -q.z), 0.3)
+			if k > 0.8 and _tomada < 9:
+				_tomada = 9
+				Efeito.raio(jogo, alto + Vector3(0.6, 12.0, 0.4), alto, 2.2)
+				Som.toca("relampago", 0.0, 1.0)
+				jogo.camera.treme(0.4)
+		_:
+			h.boneco.sopra = Vector3(0, 14, 0) * k - f * 5.0
+			for i in 8:
+				var a: float = u * 2.6 + TAU * i / 8.0
+				var r: float = lerpf(1.5, 0.95, k) + 0.7 * solta
+				_coisas[i].global_position = o + Vector3(cos(a) * r, -0.05, sin(a) * r)
+				_coisas[i].scale = Vector3.ONE * maxf(0.001, smoothstep(0.0, 0.3, k - 0.03 * i) * (0.55 + 0.35 * k))
+	# de perto, no rosto, por baixo; no fim a câmera recua e mostra o corpo inteiro
+	if _cam_de == Vector3.ZERO:
+		_lado_cam = -1.0 if _folga_cam(o + Vector3(0, 1.4, 0), o + f * 3.4 - lado * 1.4 + Vector3(0, 1.0, 0)) >= _folga_cam(o + Vector3(0, 1.4, 0), o + f * 3.4 + lado * 1.4 + Vector3(0, 1.0, 0)) else 1.0
+	var rosto: Vector3 = h.boneco.cabeca()
+	_luz.global_position = rosto + f * 1.6 + lado * _lado_cam * -1.1 + Vector3(0, 0.7, 0)
+	var longe: float = smoothstep(0.58, 0.82, k)
+	var de: Vector3 = (rosto + f * lerpf(1.25, 1.02, k) + lado * _lado_cam * 0.42 + Vector3(0, -0.12, 0)).lerp(o + f * 3.4 + lado * _lado_cam * 1.4 + Vector3(0, 0.55, 0), longe)
+	var para: Vector3 = (rosto + Vector3(0, -0.12, 0)).lerp(o + Vector3(0, 1.05, 0), longe)
+	_poe_camera(de, para, lerpf(38.0, 52.0, longe), dt)
+
+
+## Quanto do caminho entre o assunto e a câmera está livre (1 = tudo).
+func _folga_cam(foco: Vector3, de: Vector3) -> float:
+	var b: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(foco, de, 1))
+	var k: float = 1.0 if b.is_empty() else foco.distance_to(b["position"]) / foco.distance_to(de)
+	for o in jogo.mundo.obstaculos:
+		var c := Vector2(o.x, o.y)
+		var p2 := Vector2(foco.x, foco.z)
+		if c.distance_to(p2) > o.z + 0.3 and c.distance_to(Geometry2D.get_closest_point_to_segment(c, p2, Vector2(de.x, de.z))) < o.z + 0.35:
+			k = minf(k, 0.55)
+	return k
+
+
+func _poe_camera(de: Vector3, para: Vector3, campo: float, dt: float) -> void:
+	var b: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(para, de, 1))
+	if not b.is_empty():
+		de = para.lerp(b["position"], 0.88)
+	var chao: float = Mundo.altura(de.x, de.z)
+	if chao > -20.0:
+		de.y = maxf(de.y, chao + 0.3)
+	_cam_de = de
+	_cam_para = para
+	jogo.camera.fov = campo
+	jogo.camera.look_at_from_position(de, para)
+	jogo.camera.sacode(dt)
+
+
+## Um lugar para filmar em volta do assunto, sem parede nem árvore no meio. `rumo` é o ângulo preferido.
+func _angulo(foco: Vector3, rumo: float, longe: float, alto: float) -> float:
+	var melhor: float = rumo
+	var nota: float = -1.0
+	for x: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, PI]:
+		var a: float = rumo + x
+		var f: float = _folga_cam(foco, foco + Vector3(sin(a) * longe, alto, cos(a) * longe)) - 0.02 * absf(x)
+		if f > nota + 0.08:
+			nota = f
+			melhor = a
+	return melhor
+
+
+## Tomadas de cada especial: [começa, qual]. heroi = ele no meio da magia; alvo = o inimigo levando; tudo = de longe, a explosão.
+const TOMADAS: Dictionary = {
+	"baralho": [[0.0, "heroi"], [0.95, "alvo"], [2.02, "tudo"]],
+	"runona": [[0.0, "heroi"], [1.0, "alvo"], [2.12, "tudo"]],
+	"tempestade": [[0.0, "heroi"], [0.85, "alvo"], [1.85, "tudo"]],
+	"fenix": [[2.3, "alvo"], [2.8, "tudo"]],
+}
+const PANCADA: Dictionary = {"baralho": 1.35, "runona": 1.7, "tempestade": 0.95, "fenix": 2.3} # hora em que o tempo quase para
+
+
+func _camera_golpe(dt: float) -> void:
+	if jogo.estado != "jogo":
+		return
+	var qual: String = ""
+	var n: int = -1
+	var desde: float = 0.0
+	for i in (TOMADAS[tipo] as Array).size():
+		var c: Array = TOMADAS[tipo][i]
+		if t >= float(c[0]):
+			qual = c[1]
+			n = i
+			desde = c[0]
+	if n < 0:
+		return # a fênix abre com as tomadas dela
+	if _vitima == null and _vitima_p == Vector3.ZERO:
+		_acha_vitima()
+	if qual == "alvo" and _vitima_p == Vector3.ZERO: # golpe no vazio: mostra de longe
+		qual = "tudo"
+	var u: float = t - desde
+	var o: Vector3 = h.global_position
+	var meio: Vector3 = o if tipo == "tempestade" else _centro
+	var rumo: float = atan2(_centro.x - o.x, _centro.z - o.z) if tipo != "tempestade" else atan2(h.frente().x, h.frente().z)
+	if _vitima_p != Vector3.ZERO and tipo == "tempestade":
+		rumo = atan2(_vitima_p.x - o.x, _vitima_p.z - o.z)
+	var troca: bool = _tomada != 10 + n
+	_tomada = 10 + n
+	match qual:
+		"heroi": # por baixo, com o céu atrás
+			if troca:
+				_lado_cam = _angulo(o + Vector3(0, 1.6, 0), rumo + 0.45, 3.6, -0.9)
+			var a: float = _lado_cam + 0.22 * u
+			_poe_camera(o + Vector3(sin(a) * (3.4 + 0.7 * u), 0.55, cos(a) * (3.4 + 0.7 * u)), o + Vector3(0, 1.45 + 0.6 * u, 0), 58.0, dt)
+			_luz.global_position = _cam_de.lerp(o, 0.4) + Vector3(0, 1.4, 0)
+			if tipo == "runona":
+				if _aura == null:
+					_aura = Multi.circulo(self, 0, 3.6, Multi.JADE, 2.0)
+				_aura.scale = Vector3.ONE * maxf(0.01, 3.6 * smoothstep(0.0, 0.35, u))
+				_aura.global_position = h.boneco.cabeca() - (_cam_de - o).normalized() * 0.8
+				_aura.look_at(_aura.global_position + (_aura.global_position - _cam_de))
+		"alvo": # o rosto do inimigo quando leva
+			var foi: bool = is_instance_valid(_vitima) and _vitima.viva()
+			if foi:
+				_vitima_p = Tiro.peito(_vitima)
+			var tam: float = _vitima_t
+			var longe: float = 2.7 + 1.7 * tam
+			if troca:
+				_lado_cam = _angulo(_vitima_p, atan2(o.x - _vitima_p.x, o.z - _vitima_p.z) + 0.6, longe, 0.1 * tam)
+				_mira = _vitima_p
+				if _aura != null:
+					_aura.visible = false
+				if foi and _vitima.nome_chefe == "": # vira o rosto para quem atacou
+					_vitima.rotation.y = atan2(-(o.x - _vitima_p.x), -(o.z - _vitima_p.z))
+			_mira = _mira.lerp(_vitima_p, 1.0 - exp(-9.0 * dt))
+			var a: float = _lado_cam - 0.28 * u
+			longe *= 1.0 - 0.1 * u
+			_poe_camera(_mira + Vector3(sin(a) * longe, (1.3 if tipo == "fenix" else -0.1) * tam, cos(a) * longe), _mira + Vector3(0, 0.18 * tam, 0), 50.0, dt)
+			_luz.global_position = _cam_de.lerp(_mira, 0.35) + Vector3(0, 1.2 * tam, 0)
+			_luz.omni_range = 5.0 + 3.0 * tam
+			if not _lento and t >= float(PANCADA[tipo]):
+				_lento = true
+				if foi:
+					_vitima.tranco((_vitima_p - o) * Vector3(1, 0, 1))
+					Efeito.faisca(jogo, _vitima_p, Classe.cor(h.quem), 30)
+				jogo.devagar(0.22, 0.5)
+		_: # de longe, por trás do herói
+			if troca:
+				_lado_cam = _angulo(o + Vector3(0, 1.6, 0), rumo + PI - 0.35, 6.4, 1.6)
+			var a: float = _lado_cam + 0.1 * u
+			var r: float = 5.4 + 1.3 * u
+			_poe_camera(o + Vector3(sin(a) * r, 2.5 + 0.4 * u, cos(a) * r), o.lerp(meio, 0.5) + Vector3(0, 1.4, 0), 62.0, dt)
+
+
+func _acha_vitima() -> void:
+	var c: Vector3 = h.global_position if tipo == "tempestade" else _centro
+	var l: Array[Sombra] = _vivas(c, 14.0 if tipo == "tempestade" else 7.5)
+	if l.is_empty():
+		return
+	l.sort_custom(func(a: Sombra, b: Sombra) -> bool: return a.global_position.distance_squared_to(c) - a.tamanho * 40.0 < b.global_position.distance_squared_to(c) - b.tamanho * 40.0)
+	_vitima = l[0]
+	_vitima_p = Tiro.peito(_vitima)
+	_vitima_t = _vitima.tamanho_na_tela()
 
 
 # ------------------------------------------------------------------ ferramentas
@@ -1037,6 +1316,8 @@ func _comeca_tempestade() -> void:
 	var n := Node3D.new()
 	add_child(n)
 	f.no(n, false)
+	n.position.y = 8.6
+	n.scale = Vector3.ONE * 0.01
 	_coisas.append(n)
 	_coisas.append(Multi.tornado(self, 0.55))
 	_coisas.append(Multi.halo(self, Vector3(0, 2.4, 0), 5.0, Multi.RAIO, 0.5))
@@ -1081,8 +1362,6 @@ func _comeca_fenix() -> void:
 	_dir = _dir.normalized() if _dir.length() > 0.5 else h.frente()
 	h.olha(_dir)
 	_penumbra(0.4)
-	_filma = true
-	jogo.camera.solta = true
 	Som.toca("asas", 0.0)
 	Som.toca("sol", -4.0, 0.7)
 	for i in 10: # anel de fogo que gira com ela
@@ -1158,7 +1437,7 @@ func _fogueira() -> void:
 
 ## Duas tomadas: de frente, com a fênix crescendo atrás dela, e por trás, vendo o mergulho.
 func _camera_fenix(peito: Vector3, lado: Vector3, dt: float) -> void:
-	if jogo.estado != "jogo":
+	if jogo.estado != "jogo" or t >= 2.3:
 		return
 	var tomada: int = 0 if t < 1.85 else 1
 	if _tomada != tomada:
@@ -1174,6 +1453,7 @@ func _camera_fenix(peito: Vector3, lado: Vector3, dt: float) -> void:
 		de = h.global_position - _dir * 5.6 + lado * _lado_cam + Vector3(0, 2.3, 0)
 		para = _centro.lerp(peito, 0.55)
 	de.y = maxf(de.y, Mundo.altura(de.x, de.z) + 0.5)
+	cam.fov = 62.0
 	cam.look_at_from_position(de, para)
 	cam.sacode(dt)
 	cam.giro = atan2(-_dir.x, -_dir.z)

@@ -14,7 +14,7 @@ roda valete -- robo=1 ir=vila heroi=valete &
 roda mago -- robo=2 ir=vila heroi=mago &
 roda deserto -- robo=6 ir=deserto heroi=trovao &
 roda futuro -- robo=8 ir=futuro heroi=flamejante &
-roda mar -- robo=14 ir=mar heroi=valete &
+roda mar -- robo=14 ir=porto heroi=valete &
 roda torre -- robo=10 ir=torre heroi=trovao &
 roda rainha -- robo=12 ir=rainha heroi=flamejante &
 { pede continuar && quer="$quer vale "; roda vale -- robo=3 ir=vale heroi=flamejante; mkdir -p "$T/continuar"; cp -r "$T/vale/." "$T/continuar/"; roda continuar -- robo=4 ir=menu; } &

@@ -13,8 +13,8 @@ void vertex() {
 }
 void fragment() {
 	float y = 1.0 - UV.y; vec2 p = vec2((UV.x - 0.5) * 2.0, y); float t = TIME * 1.6 + semente * 7.3;
-	float w = n(vec2(p.x * 2.6 + semente, y * 3.2 - t)) * 0.65 + n(vec2(p.x * 6.0 - semente, y * 7.0 - t * 1.7)) * 0.35;
-	float x = p.x + (w - 0.5) * 1.1 * y; float larg = 0.78 * sqrt(clamp(y * 5.0, 0.0, 1.0)) * pow(1.0 - y, 0.75);
-	float d = larg - abs(x) - (w - 0.35) * 0.55 * y;
-	ALBEDO = mix(mix(fora, meio, smoothstep(0.03, 0.2, d)), miolo, smoothstep(0.24, 0.6, d)) * 0.95; ALPHA = smoothstep(0.0, 0.06, d) * forca;
+	float w = n(vec2(p.x * 2.6 + semente, y * 3.0 - t)) * 0.5 + n(vec2(p.x * 6.0 - semente, y * 6.5 - t * 1.8)) * 0.3 + n(vec2(p.x * 14.0 + semente, y * 13.0 - t * 3.1)) * 0.2;
+	float x = p.x + (w - 0.5) * 1.5 * y; float larg = 0.78 * sqrt(clamp(y * 5.0, 0.0, 1.0)) * pow(1.0 - y, 0.75);
+	float d = larg - abs(x) - (w - 0.3) * 0.95 * (0.25 + y);
+	ALBEDO = mix(mix(fora * 0.55, meio, smoothstep(0.04, 0.34, d)), miolo, smoothstep(0.34, 0.72, d)) * 0.95; ALPHA = smoothstep(0.0, 0.26, d) * (0.92 - 0.25 * y) * forca;
 }

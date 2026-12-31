@@ -13,7 +13,7 @@ const COISAS: Array = [[],
 	[[-30, 13, true], [27, 10, false], [7, -14, true], [-28, -9, false], [31, -13, true]],
 	[[-29, 11, true], [28, 7, false], [6, -11, true], [-29, -6, false], [30, -15, true]],
 	[[-15, 32, false], [5.5, -1, true], [-13.4, 3, false], [13.4, 1, false], [-5.5, 7, true]]]
-const BAUS: Array = [[[27, 19], [-25, -33], [33, -58]], [[-99, 98], [38, 8], [-37, -19]], [[-99, 98], [39, 12], [-38, 8]], [[-99, 98], [38, 14], [-37, -20]], [[8, 113], [-4, 57], [31, 2]], [[7, 50], [-31, 17], [22, -17]], [[-10, -44], [-20, -178], [19, -254]]]
+const BAUS: Array = [[[27, 19], [-25, -33], [33, -58]], [[-99, 98], [38, 8], [-37, -19]], [[-99, 98], [39, 12], [-38, 8]], [[-99, 98], [38, 14], [-37, -20]], [[8, 113], [-4, 57], [31, 2]], [[7, 50], [-31, 17], [22, -17]], [[-10, -44], [-20, -178], [19, -254]], [[9, 27], [-14, -46], [12, -192]]]
 const BAUS_LONGE: Array = [[99, 288], [-99, 222]] # na travessia
 const BAUS_ILHAS: Array = [[-8, 272], [7, 206]]
 const CAPITAES: Array = [[], [1, -14, 9.5, -23.0], [3, -5, 10.0, -16.0], [0, -14, 9.5, -23.5], [0, 4, 9.6, -34.0]] # x, z, raio, até onde deixa passar
@@ -540,7 +540,7 @@ func fala_chefe(b: Boneco) -> bool:
 			jogo._grava())
 		return true
 	if etapa == COLETA:
-		jogo._fala([[n, "Ainda faltam %d. Siga as luzes que sobem para o céu, elas mostram o lugar." % _coisas.size()], ["Tico", "Quebre os vasos no caminho: tem Lasca do Tempo dentro. Com elas eu melhoro o seu equipamento na FORJA!"]])
+		jogo._fala([[n, "Ainda faltam %d. Siga as luzes que sobem para o céu, elas mostram o lugar." % _coisas.size()], ["Tico", "Quebre %s no caminho: tem Lasca do Tempo dentro. Com elas eu melhoro o seu equipamento na FORJA!" % Achado.QUEBRA[Mundo.regiao]]])
 		return true
 	etapa = MISSAO # segue para a conversa da época, que entrega o poder
 	return false
@@ -566,17 +566,7 @@ func _venceu_capitao(p: Vector3) -> void:
 func _monta_vasos() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 90 + Mundo.regiao
-	var f := Forma.new()
-	var cor: Color = [Color(0.42, 0.26, 0.18), Color(0.34, 0.38, 0.45), Color(0.45, 0.37, 0.28), Color(0.48, 0.32, 0.2), Color(0.32, 0.35, 0.4), Color(0.28, 0.22, 0.34), Color(0.42, 0.36, 0.3)][Mundo.regiao]
-	# ânforas antigas; no mar, meio caídas
-	var antes := Vector2(0.05, 0.0)
-	for q: Array in [[0.1, 0.08], [0.23, 0.3], [0.27, 0.48], [0.2, 0.68], [0.085, 0.8], [0.08, 0.95], [0.13, 1.0]]:
-		f.cil(antes.x, q[0], float(q[1]) - antes.y, Vector3(0, (float(q[1]) + antes.y) * 0.5, 0), cor, Vector3.ZERO, Forma.CENA, 14)
-		antes = Vector2(q[0], q[1])
-	for sx: float in [-1.0, 1.0]:
-		f.osso(Vector3(sx * 0.08, 0.92, 0), Vector3(sx * 0.21, 0.86, 0), 0.028, 0.028, cor, Forma.CENA)
-		f.osso(Vector3(sx * 0.21, 0.86, 0), Vector3(sx * 0.21, 0.66, 0), 0.028, 0.024, cor, Forma.CENA)
-	var malha: ArrayMesh = f.malha()
+	var malha: ArrayMesh = Achado.quebravel(Mundo.regiao)
 	var tenta: int = 0
 	while _vasos.size() < (18 if Mundo.regiao in [0, 5] else 34) and tenta < 700:
 		tenta += 1
@@ -606,6 +596,8 @@ func _monta_vasos() -> void:
 		if Mundo.regiao == 6:
 			n.rotation = Vector3(rng.randf_range(0.1, 1.2), rng.randf() * TAU, 0)
 			n.position.y += 0.06
+		if Mundo.regiao != 6:
+			n.rotation.y = rng.randf() * TAU
 		n.visibility_range_end = 45.0
 		add_child(n)
 		_vasos.append(n)
@@ -614,7 +606,7 @@ func _monta_vasos() -> void:
 func _quebra(n: Node3D) -> void:
 	_vasos.erase(n)
 	Som.toca("quebra", -6.0, randf_range(1.2, 1.5))
-	Efeito.faisca(jogo, n.position + Vector3(0, 0.4, 0), Color(1.0, 0.8, 0.5), 12)
+	Efeito.faisca(jogo, n.position + Vector3(0, 0.4, 0), Achado.COR[Mundo.regiao], 12)
 	jogo._solta_coleta("lasca", n.position)
 	if randf() < 0.5:
 		jogo._solta_coleta("lasca", n.position + Vector3(0.5, 0, 0.3))
@@ -627,33 +619,19 @@ func _monta_baus() -> void:
 	var ja: int = int(Save.le("baus", 0))
 	var lista: Array = BAUS[Mundo.regiao] + ((BAUS_LONGE if Mundo.regiao != 4 else BAUS_ILHAS) if Chegada.tem() else [])
 	for i in lista.size():
-		var bit: int = Mundo.regiao * 3 + i if i < 3 else 21 + (Mundo.regiao - 1) * 2 + i - 3
+		var bit: int = 29 + i if Mundo.regiao == 7 else Mundo.regiao * 3 + i if i < 3 else 21 + (Mundo.regiao - 1) * 2 + i - 3
 		var q: Array = lista[i]
 		var x: float = q[0]
 		if absf(x) > 90.0: # ao lado do cerco
 			x = Chegada.eixo(q[1]) + 9.0 * signf(x)
 		var n := Node3D.new()
 		n.position = _livre(x, q[1])
-		var f := Forma.new()
-		var mad := Color(0.45, 0.26, 0.15) if Mundo.regiao != 6 else Color(0.2, 0.16, 0.12)
-		f.caixa(Vector3(1.1, 0.55, 0.72), Vector3(0, 0.28, 0), mad, Vector3.ZERO, 0.05)
-		for sx: float in [-0.42, 0.42]:
-			f.caixa(Vector3(0.1, 0.6, 0.78), Vector3(sx, 0.29, 0), Boneco.LATAO, Vector3.ZERO, 0.02, Forma.METAL)
-		f.no(n)
-		var tampa := Node3D.new()
-		tampa.position = Vector3(0, 0.55, 0.36)
-		n.add_child(tampa)
-		f = Forma.new()
-		f.cil(0.36, 0.36, 1.1, Vector3(0, 0, -0.36), mad.lightened(0.08), Vector3(0, 0, 90), Forma.FOSCO, 14)
-		for sx: float in [-0.42, 0.42]:
-			f.cil(0.39, 0.39, 0.1, Vector3(sx, 0, -0.36), Boneco.LATAO, Vector3(0, 0, 90), Forma.METAL, 14)
-		f.bola(0.1, Vector3(0, 0, -0.76), Color(0.4, 0.9, 1.0), Vector3(1, 1.2, 0.6), Vector3.ZERO, Forma.BRILHO)
-		f.no(tampa)
+		var tampa: Node3D = Achado.cofre(Mundo.regiao, n)
 		add_child(n)
 		var eixo: float = Chegada.eixo(n.position.z)
 		n.rotation_degrees.y = 180.0 if absf(n.position.x - eixo) < 3.0 else 90.0 if n.position.x > eixo else -90.0
 		n.set_meta("bit", bit)
-		n.set_meta("nome", "baú")
+		n.set_meta("nome", Achado.COFRE[Mundo.regiao])
 		n.set_meta("acao", "ABRIR")
 		n.set_meta("tampa", tampa)
 		if ja & (1 << bit):

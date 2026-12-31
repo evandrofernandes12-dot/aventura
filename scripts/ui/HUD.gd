@@ -148,7 +148,8 @@ func avanca() -> void:
 
 func _process(dt: float) -> void:
 	preto = move_toward(preto, preto_alvo, dt * 3.0)
-	_faixa = move_toward(_faixa, 1.0 if jogo.estado == "cena" else 0.0, dt * 3.0)
+	_faixa = move_toward(_faixa, 1.0 if jogo.estado == "cena" or jogo.cine else 0.0, dt * (5.0 if jogo.cine else 3.0))
+	_grito_t += dt / maxf(0.05, Engine.time_scale)
 	_titulo_t = _titulo_t + dt if titulo != "" else 0.0
 	_obj_t = move_toward(_obj_t, 0.0, dt * 0.8)
 	_dano = move_toward(_dano, 0.0, dt * 2.2)
@@ -196,7 +197,7 @@ func _draw() -> void:
 		escreve(self, size * 0.5 - Vector2(0, 34), "Vire o aparelho", 64, OURO, 0.5)
 		escreve(self, size * 0.5 + Vector2(0, 44), "O jogo é com a tela deitada", 40, Color.WHITE, 0.5)
 		return
-	if jogo.estado != "cena":
+	if jogo.estado != "cena" and not jogo.cine:
 		_jogando()
 	if _faixa > 0.0:
 		_cinema()
@@ -209,10 +210,43 @@ func area_pular() -> Rect2:
 	return Rect2(size.x - 262, size.y - 78, 222, 56)
 
 
+const GRITO_DURA: float = 1.7
+var _grito: String = ""
+var _grito_t: float = 99.0
+var _grito_cor := Color.WHITE
+
+
+## Nome do especial atravessando a tela.
+func grita(texto: String, cor: Color) -> void:
+	_grito = texto
+	_grito_cor = cor
+	_grito_t = 0.0
+
+
+func _desenha_grito() -> void:
+	var vem: float = 1.0 - pow(1.0 - clampf(_grito_t / 0.22, 0.0, 1.0), 3.0)
+	var vai: float = smoothstep(GRITO_DURA - 0.3, GRITO_DURA, _grito_t)
+	var y: float = size.y * 0.81
+	var tam: int = 76
+	var w: float = fonte().get_string_size(_grito, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+	var x: float = lerpf(-w - 200.0, size.x * 0.07, vem) + 26.0 * _grito_t + vai * 120.0
+	var a: float = 1.0 - vai
+	# risco inclinado atrás do nome
+	var h2: float = 50.0
+	var fim: float = x + w + 90.0
+	draw_colored_polygon(PackedVector2Array([Vector2(-20, y - h2), Vector2(fim + 34, y - h2), Vector2(fim - 34, y + h2), Vector2(-20, y + h2)]), Color(0.02, 0.02, 0.03, 0.78 * a))
+	draw_colored_polygon(PackedVector2Array([Vector2(-20, y + h2), Vector2(fim - 34, y + h2), Vector2(fim - 38, y + h2 + 7), Vector2(-20, y + h2 + 7)]), Color(_grito_cor, a))
+	draw_set_transform_matrix(Transform2D(Vector2(1, 0), Vector2(-0.24, 1), Vector2(x, y)))
+	escreve(self, Vector2.ZERO, _grito, tam, Color(Color.WHITE.lerp(_grito_cor, 0.18), a), 0.0, 0)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
 func _cinema() -> void:
 	var a: float = size.y * 0.115 * smoothstep(0.0, 1.0, _faixa)
 	draw_rect(Rect2(0, 0, size.x, a), Color.BLACK)
 	draw_rect(Rect2(0, size.y - a, size.x, a + 1), Color.BLACK)
+	if _grito_t < GRITO_DURA:
+		_desenha_grito()
 	if titulo != "":
 		var k: float = smoothstep(0.0, 0.35, _titulo_t)
 		var y: float = size.y * 0.74
@@ -356,7 +390,7 @@ func _mapa() -> void:
 	var r: float = 82.0
 	var c := Vector2(size.x - 138, 106)
 	draw_circle(c, r + 6, Color(OURO, 0.9))
-	draw_circle(c, r, [Color(0.2, 0.36, 0.24, 0.94), Color(0.5, 0.6, 0.75, 0.94), Color(0.16, 0.38, 0.16, 0.94), Color(0.66, 0.46, 0.24, 0.94), Color(0.34, 0.26, 0.62, 0.94), Color(0.2, 0.12, 0.36, 0.94), Color(0.03, 0.15, 0.19, 0.94)][Mundo.regiao])
+	draw_circle(c, r, [Color(0.2, 0.36, 0.24, 0.94), Color(0.5, 0.6, 0.75, 0.94), Color(0.16, 0.38, 0.16, 0.94), Color(0.66, 0.46, 0.24, 0.94), Color(0.34, 0.26, 0.62, 0.94), Color(0.2, 0.12, 0.36, 0.94), Color(0.03, 0.15, 0.19, 0.94), Color(0.08, 0.13, 0.16, 0.94)][Mundo.regiao])
 	var esc: float = r / 46.0
 	var h: Heroi = jogo.heroi
 	var o := Vector2(h.global_position.x, h.global_position.z)
@@ -367,7 +401,7 @@ func _mapa() -> void:
 		var a: Vector2 = conv.call(Vector2(x, Mundo.riacho(x)))
 		var b: Vector2 = conv.call(Vector2(x + 5, Mundo.riacho(x + 5)))
 		if dentro.call(a) and dentro.call(b):
-			draw_line(a, b, [Color(0.3, 0.72, 0.9), Color(0.1, 0.12, 0.3), Color(1.0, 0.42, 0.1), Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE][Mundo.regiao], [7.0, 20.0, 14.0, 1.0, 1.0, 1.0, 1.0][Mundo.regiao])
+			draw_line(a, b, [Color(0.3, 0.72, 0.9), Color(0.1, 0.12, 0.3), Color(1.0, 0.42, 0.1), Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE][Mundo.regiao], [7.0, 20.0, 14.0, 1.0, 1.0, 1.0, 1.0, 1.0][Mundo.regiao])
 	if Mundo.regiao in [4, 5]: # ilhas recortadas pela borda do mapa
 		var borda := PackedVector2Array()
 		for k in 32:
@@ -386,7 +420,7 @@ func _mapa() -> void:
 			var a: Vector2 = conv.call(Mundo.CAMINHO[i].lerp(Mundo.CAMINHO[i + 1], k / 8.0))
 			var b: Vector2 = conv.call(Mundo.CAMINHO[i].lerp(Mundo.CAMINHO[i + 1], (k + 1) / 8.0))
 			if dentro.call(a) and dentro.call(b):
-				draw_line(a, b, Color(0.82, 0.68, 0.46) if Mundo.regiao != 6 else Color(0.2, 0.46, 0.48), 5.0 if Mundo.regiao != 6 else 13.0)
+				draw_line(a, b, Color(0.82, 0.68, 0.46) if Mundo.regiao < 6 else Color(0.2, 0.46, 0.48) if Mundo.regiao == 6 else Color(0.34, 0.37, 0.38), 5.0 if Mundo.regiao < 6 else 13.0)
 	for k: Array in Mundo.CASAS:
 		var p: Vector2 = conv.call(Vector2(k[0], k[1]))
 		if dentro.call(p):

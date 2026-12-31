@@ -406,7 +406,10 @@ func apanha(dano: int, _empurra: Vector3) -> void:
 	if vida <= 0:
 		_limpa()
 		_muda("vencida")
-		jogo.sombra_sumiu(self)
+		if jogo.estado == "jogo" and jogo.heroi.vida > 0:
+			Final.comeca(jogo, self, true, func() -> void: jogo.sombra_sumiu(self))
+		else:
+			jogo.sombra_sumiu(self)
 	elif parte() != antes:
 		_limpa()
 		_muda("brava")
@@ -422,3 +425,7 @@ func devolvida() -> void:
 	apanha(3, Vector3.ZERO)
 	if alerta() and estado == "plasma" and _tiros >= 3:
 		_cansa("Caco devolvido! Ela caiu!")
+
+
+func foco_final() -> Vector3:
+	return global_position + Vector3(0, 2.0, 0)

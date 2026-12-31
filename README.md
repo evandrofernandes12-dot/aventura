@@ -10,8 +10,14 @@ Aventura 3D original para jogar no navegador do celular, do tablet ou do computa
 O tempo rachou. A Rainha Sem Hora abriu fendas que misturam todas as épocas do mundo. Uma delas puxou um herói de outro
 universo, que precisa fechá-las uma a uma com a ajuda do besouro Tico.
 
+## Versão 0.15.0
+**Porto Sem Volta:** fase nova antes do mar (`Porto.gd` = lugar, `Cais.gd` = missão). Vila dos pescadores, estaleiro, quebra-mar e farol: em cada parte há uma
+peça da Máscara das Profundezas (`Mascara.gd`), a última com o Faroleiro Maldito. Sem ela não se entra na Fossa Sombria.
+**Falas de luta:** os heróis falam nos golpes, poderes e especiais (`assets/sons/falas`, geradas por `ferramentas/gera_falas.py`).
+**Cenas de cinema** nos especiais (`Poder.gd`) e na morte dos chefões (`Final.gd`). **Baús e potes** próprios de cada época (`Achado.gd`). **Logo nova.**
+
 ## Versão 0.14.0
-**Fossa Afogada:** época nova no fundo do mar, entre as Ilhas do Amanhã e a Torre (`Abissal.gd` = lugar, `Abismo.gd` = missão). Seis partes: recife morto,
+**Fossa Sombria:** época nova no fundo do mar, entre as Ilhas do Amanhã e a Torre (`Abissal.gd` = lugar, `Abismo.gd` = missão). Seis partes: recife morto,
 floresta de algas, cemitério de navios, cidade afundada, fossa e covil do Kraken. Nada-se segurando PULAR; a barra azul é o ar, que enche nos respiros.
 **Travessia:** as épocas 2 a 5 começam mais longe: emboscada em três levas → três Âncoras da Fenda → o Vigia (`Travessia.gd`).
 
@@ -73,7 +79,7 @@ Os companheiros (leão, coruja e águia) estão fora do jogo por enquanto; o có
 - Todo envio ao ramo `main` testa e publica (`.github/workflows/publicar.yml`).
 - Atalhos: `?ir=vila|campo|circulo|norte|runas|gigante|vale|ovos|muro|rex|deserto|espelhos|templo|futuro|ilhas|guardiao` no link, ou `godot -- ir=campo heroi=trovao foto=/tmp/a.png`.
 - Cenas de cinema: `scripts/nucleo/Cena.gd` (planos de câmera e momentos). Para rever: `?ir=muro&cena=rex` ou `?ir=espelhos&cena=naja`.
-- Logo e ícone: recortes de `testes/Logo.gd` → `ferramentas/monta_logo.py` e `monta_icone.py`.
+- Logo, capa e ícone: `ferramentas/logo3d.py` (Blender, uma vez com `fundo` e outra com `letras`; fonte Cinzel Black, licença OFL) → `logojunta.py` → `monta_capa.py`.
 - Capa do link e tela de carregamento: `ferramentas/capa.jpg`, `ferramentas/fundo.jpg` e `versionar_web.sh`.
 - Não mudar `config/custom_user_dir_name` nem o arquivo de `Save.gd`: o progresso dos jogadores fica ali.
 

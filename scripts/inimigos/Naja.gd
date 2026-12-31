@@ -373,3 +373,15 @@ func apanha(dano: int, _empurra: Vector3) -> void:
 		_muda("morre")
 		Som.toca("naja", 2.0, 0.7)
 		Efeito.faisca(jogo, _cabeca, Boneco.VIOLETA.lightened(0.2), 50)
+
+
+func foco_final() -> Vector3:
+	return _cabeca
+
+
+func epitafio() -> String:
+	return "VIROU AREIA"
+
+
+func tranco(d: Vector3) -> void:
+	_cabeca += d.normalized() * 1.5 + Vector3(0, 0.5, 0)

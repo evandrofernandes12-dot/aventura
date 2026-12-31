@@ -22,6 +22,8 @@ func _process(_dt: float) -> void:
 			return
 		if espera == "palco":
 			_palco()
+		elif espera == "morte": # mostra a cena da morte do chefe
+			_morte()
 		elif espera.is_valid_float(): # filme=segundo em que começa,duração
 			ligado = Time.get_ticks_msec() >= 0 and j.tempo_jogo > float(espera)
 		elif espera == "bando":
@@ -34,8 +36,21 @@ func _process(_dt: float) -> void:
 			ligado = is_instance_valid(j.chefe) and j.chefe.estado == espera
 		return
 	q += 1
+	if espera == "morte" and q == 20:
+		if j.chefe is Rainha:
+			j.chefe.vida = 1
+			j.chefe._muda("tonta")
+			j.chefe.apanha(9, Vector3.ZERO)
+		else:
+			j.chefe.vida = 0
+			j.chefe._muda("morre")
 	if espera == "palco":
-		_camera()
+		if j.arg("faz") == "especial" and q > 24: # a câmera é a do próprio jogo
+			j.hud.visible = true
+			if j.heroi.acao != "especial":
+				j.camera.solta = false
+		else:
+			_camera()
 		if j.arg("faz") == "corre": # sai, corre, faz a curva e freia
 			var u: float = q / 60.0
 			var d := Vector3.ZERO
@@ -50,12 +65,13 @@ func _process(_dt: float) -> void:
 				j.heroi.boneco._quieto = 9.0
 		elif q == 24:
 			Controle.aperta(j.arg("faz"))
-	RenderingServer.render_loop_enabled = q % 2 == 1
-	if q % 2 == 1:
+	var ralo: int = maxi(1, int(j.arg("ralo"))) * 2 # ralo=6: só um quadro em cada seis, para conferir depressa
+	RenderingServer.render_loop_enabled = q % ralo == 1
+	if q % ralo == 1:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_jpg("%s/%05d.jpg" % [pasta, n], 0.93)
 		n += 1
-		if n >= int(dura * 30.0):
+		if n >= int(dura * 60.0 / ralo):
 			get_tree().quit()
 
 
@@ -65,7 +81,18 @@ var _frente := Vector3.FORWARD
 var _base := Vector3.ZERO
 var _foco := Vector3.ZERO
 
+func _morte() -> void:
+	if not is_instance_valid(j.chefe) or j.chefe.estado in ["espera", "dorme", "chega", "nasce"] or j.heroi.global_position.distance_to(j.chefe.global_position) > 9.0:
+		return
+	for n in j.get_children(): # o robô para
+		if n.has_method("_segue") and n.has_method("_clica"):
+			n.set_physics_process(false)
+	Controle.limpa()
+	ligado = true
+
+
 func _palco() -> void:
+	Heroi.carga = 1.0
 	var h: Heroi = j.heroi
 	for n in j.get_children():
 		if n.has_method("_segue") and n.has_method("_clica"): # o robô fica parado

@@ -122,7 +122,18 @@ func alerta() -> bool:
 	return viva() and estado != "ronda"
 
 
+## Para onde a câmera olha na cena da morte.
+func foco_final() -> Vector3:
+	return global_position + Vector3(0, 0.75 * tamanho, 0)
+
+
+func epitafio() -> String:
+	return "VENCIDO"
+
+
 func _muda(e: String) -> void:
+	if e == "morre" and nome_chefe != "" and vida <= 0 and jogo.estado == "jogo" and jogo.heroi.vida > 0:
+		_filma_fim.call_deferred()
 	if e in ["ronda", "tonta", "apanha", "morre", "esquiva"]:
 		_turno = 0.0
 	estado = e
@@ -241,7 +252,7 @@ func _physics_process(dt: float) -> void:
 	para.y = 0
 	var d: float = para.length()
 	var alvo := Vector3.ZERO
-	var pode: bool = h.livre and h.vida > 0 and h.global_position.distance_to(casa) < 24.0 and (Mundo.regiao == 0 or h.global_position.z < 16.5) # a aldeia é segura
+	var pode: bool = h.livre and h.vida > 0 and h.global_position.distance_to(casa) < 24.0 and (Mundo.regiao in [0, 7] or h.global_position.z < 16.5) # a aldeia é segura
 	if ilha.z > 0.0:
 		pode = h.livre and h.vida > 0 and Vector2(h.global_position.x - ilha.x, h.global_position.z - ilha.y).length() < ilha.z + 1.0
 	match estado:
@@ -334,9 +345,15 @@ func _physics_process(dt: float) -> void:
 				else:
 					_muda("persegue")
 		"morre":
-			_corpo.scale = Vector3.ONE * maxf(0.01, 1.0 - smoothstep(0.25, 0.8, t))
-			_corpo.rotation.y += dt * 14.0 * t
-			if t > 0.8:
+			# tomba para trás e se desfaz em pó
+			if t > 0.4:
+				var some: float = smoothstep(0.4, 1.0, t)
+				_corpo.scale = Vector3(1.0 - 0.35 * some, 1.0 - 0.5 * some, maxf(0.05, 1.0 - 0.75 * some))
+				_corpo.position.y = -0.75 * some
+				if fmod(t, 0.1) < dt:
+					Efeito.poeira(jogo, global_position + Vector3(randf_range(-0.6, 0.6), 0.1, randf_range(-0.6, 0.6)) * tamanho, 5, 1.6)
+					Efeito.faisca(jogo, global_position + Vector3(0, 0.4 * tamanho, 0), _racha, 5)
+			if t > 1.0:
 				jogo.sombra_sumiu(self)
 				queue_free()
 				return
@@ -365,6 +382,9 @@ func _physics_process(dt: float) -> void:
 
 ## Até onde este bicho pode ir.
 func limita(p: Vector3) -> Vector3:
+	if Mundo.regiao == 7: # em cima do cais
+		var c7: float = Porto.eixo(p.z)
+		p.x = clampf(p.x, c7 - Porto.largura(p.z), c7 + Porto.largura(p.z))
 	if Mundo.regiao == 6: # dentro do vale, nunca no paredão
 		var l: float = Abissal.largura(p.z) - 0.5
 		var e: float = Abissal.eixo(p.z)
@@ -433,7 +453,11 @@ func _anima(dt: float) -> void:
 			cab = sin(t * 9.0) * 0.5
 			br = -0.3
 			olho = 0.4
-		"apanha", "morre":
+		"morre":
+			inc = 1.5
+			br = -1.5
+			olho = 0.1
+		"apanha":
 			inc = 0.45
 			br = -0.9
 			olho = 0.5
@@ -471,6 +495,22 @@ func apanha(dano: int, empurra: Vector3) -> void:
 		Efeito.faisca(jogo, global_position + Vector3(0, 1.0 * tamanho, 0), Color(0.8, 0.6, 1.0), 26)
 	elif (tamanho < 1.2 and (Nivel.n < 2 or estado != "bote")) or estado not in ["arma", "bote"] or dano >= 2: # a grande não se assusta com golpe fraco
 		_muda("apanha")
+
+
+func _filma_fim() -> void:
+	if jogo.estado == "jogo" and estado == "morre":
+		Final.comeca(jogo, self, extra)
+
+
+## Balança para trás com uma pancada forte (só o corpo; quem anima traz de volta).
+func tranco(d: Vector3) -> void:
+	_corpo.rotation.x += 0.5 if frente().dot(d) < 0.0 else -0.45
+	_cab.rotation.x += 0.4
+
+
+## De quanto espaço a câmera precisa para mostrar o bicho inteiro.
+func tamanho_na_tela() -> float:
+	return tamanho
 
 
 func _pisca() -> void:

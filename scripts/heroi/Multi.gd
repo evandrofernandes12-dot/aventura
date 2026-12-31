@@ -168,6 +168,18 @@ static func _flamejante(b: Boneco) -> void:
 	halo(b._topo, Vector3(0, -0.35, 0.3), 1.1, Color(1.0, 0.34, 0.06), 0.14)
 
 
+static var _pluma: ShaderMaterial
+
+
+## Troca a cor chapada das penas por brasa viva, com fios.
+static func pluma(n: Node) -> void:
+	if _pluma == null:
+		_pluma = ShaderMaterial.new()
+		_pluma.shader = load("res://assets/shaders/pluma.gdshader")
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).material_override = _pluma
+
+
 ## Pena de fogo: três camadas, do vermelho ao miolo claro.
 static func pena(f: Forma, p: Vector3, d: Vector3, comp: float, larg: float, z: float = 0.0) -> void:
 	d = d.normalized()
@@ -213,6 +225,7 @@ static func passaro(pai: Node3D, tam: float = 1.0) -> Node3D:
 		for i in 3 + l % 2:
 			pena(f, Vector3((i - 1.0 - 0.5 * (l % 2)) * 0.14, 0.42 - 0.2 * l, -0.34 + 0.03 * l), Vector3(0, -1, 0), 0.3, 0.17)
 	f.no(n, false)
+	pluma(n)
 	for i in 14: # chamas que sobem das asas
 		var u: float = (i % 7) / 6.0
 		var sx: float = -1.0 if i < 7 else 1.0

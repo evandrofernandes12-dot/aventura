@@ -377,3 +377,11 @@ func devolvida() -> void:
 	if viva() and estado == "plasma" and _tiros >= 3: # a última pedrada derruba
 		_muda("tonta")
 		jogo.hud.avisa("Tiro devolvido! Ele caiu!", 1.6)
+
+
+func foco_final() -> Vector3:
+	return _corpo.global_position + Vector3(0, 0.6, 0)
+
+
+func epitafio() -> String:
+	return "DESLIGADO"

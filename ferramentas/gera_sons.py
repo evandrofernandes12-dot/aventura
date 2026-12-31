@@ -269,3 +269,6 @@ for i, (b, ns) in enumerate(mar):
     for q, j in [(0, 0), (.75, 1), (1.5, 2), (2.25, 1)]: ev.append((i * 3 + q, nota(midi(ns[j]), .7, 4), .15))
 for ini, m, d in [(0, 69, 2.6), (3, 72, 2.6), (6, 77, 1.4), (7.5, 76, 1.4), (9, 68, 2.7), (12, 76, 2.6), (15, 77, 2.6), (18, 74, 2.6), (21, 71, 2.7)]: ev += [(ini, flauta(m, d), .14), (ini, flauta(m - 12, d), .12)]
 salva("musica_kraken", mistura(L, ev), .8)
+t = T(1.6); salva("carrega", (passa_baixa(ruido(1.6), 16) * 2 + .6 * np.sin(fase(48 + 210 * (t / 1.6) ** 3)) + .25 * np.sin(fase(96 + 640 * (t / 1.6) ** 3) + 2 * np.sin(2 * np.pi * 13 * t))) * (t / 1.6) ** 1.5 * np.minimum((1.6 - t) / .05, 1), .7)
+t = T(3.2); x = np.sin(fase(120 * np.exp(-t * 7) + 31)) * np.exp(-t * 1.5) * 1.6 + passa_baixa(ruido(3.2), 60) * np.exp(-t * 1.9) * 5 + ruido(3.2) * np.exp(-t * 26) * .8 + .3 * np.sin(fase(233 - 20 * t)) * np.exp(-t * 2.2)
+salva("golpe_final", np.tanh(x * 1.3) * np.minimum((3.2 - t) / .4, 1), .97)

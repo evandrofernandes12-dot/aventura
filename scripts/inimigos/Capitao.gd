@@ -2,7 +2,7 @@ class_name Capitao
 extends Sombra
 ## Capitão da Rainha: guarda o caminho até o chefão de cada época. Salta, bate no chão (pule a onda!) e fica cansado.
 
-const NOMES: Array[String] = ["", "Capitão Geada", "Capitão Garra", "Capitão das Areias", "Capitão Cromo", "", "Almirante Afogado"]
+const NOMES: Array[String] = ["", "Capitão Geada", "Capitão Garra", "Capitão das Areias", "Capitão Cromo", "", "Almirante Afogado", "Faroleiro Maldito"]
 var _salta: float = 4.0
 var _de := Vector3.ZERO
 var _para := Vector3.ZERO
@@ -15,17 +15,21 @@ var _pulos: int = 0
 
 
 func _ready() -> void:
-	var r: int = clampi(Mundo.regiao, 1, 4) if Mundo.regiao != 6 else 6
+	var r: int = clampi(Mundo.regiao, 1, 4) if Mundo.regiao < 6 else Mundo.regiao
 	if r == 6:
 		traje = "capitao_mar"
+	elif r == 7:
+		traje = "afogado"
 	extra = true
 	nome_chefe = NOMES[r]
 	tamanho = 1.85
-	vida = 26 + r * 4
+	vida = 26 + mini(r, 6) * 4 - (8 if r == 7 else 0)
 	corrida = 4.0
-	PRETO = [Color.BLACK, Color(0.24, 0.36, 0.6), Color(0.36, 0.16, 0.12), Color(0.34, 0.24, 0.14), Color(0.22, 0.2, 0.36), Color.BLACK, Color(0.2, 0.24, 0.24)][r]
-	_racha = [Color.WHITE, Color(0.5, 0.92, 1.0), Color(1.0, 0.45, 0.1), Color(1.0, 0.8, 0.25), Color(1.0, 0.32, 0.68), Color.WHITE, Color(0.45, 0.95, 0.85)][r]
+	PRETO = [Color.BLACK, Color(0.24, 0.36, 0.6), Color(0.36, 0.16, 0.12), Color(0.34, 0.24, 0.14), Color(0.22, 0.2, 0.36), Color.BLACK, Color(0.2, 0.24, 0.24), Color(0.22, 0.2, 0.16)][r]
+	_racha = [Color.WHITE, Color(0.5, 0.92, 1.0), Color(1.0, 0.45, 0.1), Color(1.0, 0.8, 0.25), Color(1.0, 0.32, 0.68), Color.WHITE, Color(0.45, 0.95, 0.85), Color(1.0, 0.62, 0.2)][r]
 	super()
+	if r == 7:
+		_lampiao()
 	_onda_no = MeshInstance3D.new()
 	var t2 := TorusMesh.new()
 	t2.inner_radius = 0.9
@@ -38,6 +42,21 @@ func _ready() -> void:
 	_onda_no.top_level = true
 	_onda_no.visible = false
 	add_child(_onda_no)
+
+
+## O lampião do farol, preso na mão.
+func _lampiao() -> void:
+	var f := Forma.new()
+	var p := Vector3(0.1, -1.02, -0.3)
+	f.osso(p + Vector3(0, 0.4, 0), p + Vector3(0, 0.2, 0), 0.015, 0.015, Porto.FERRO, Forma.METAL)
+	f.cil(0.19, 0.05, 0.15, p + Vector3(0, 0.2, 0), Porto.FERRO, Vector3.ZERO, Forma.METAL, 8)
+	f.cil(0.19, 0.19, 0.07, p - Vector3(0, 0.2, 0), Porto.FERRO, Vector3.ZERO, Forma.METAL, 8)
+	for k in 4:
+		var d := Vector3(cos(k * PI * 0.5), 0, sin(k * PI * 0.5)) * 0.16
+		f.osso(p + d - Vector3(0, 0.18, 0), p + d + Vector3(0, 0.16, 0), 0.018, 0.018, Porto.FERRO, Forma.METAL)
+	f.cil(0.1, 0.08, 0.28, p, Color(1.0, 0.62, 0.22), Vector3.ZERO, Forma.BRILHO, 8)
+	f.no(_br[1])
+	Multi.halo(_br[1], p, 1.3, Color(1.0, 0.55, 0.2), 0.6)
 
 
 func aberto() -> bool:

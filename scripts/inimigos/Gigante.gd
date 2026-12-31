@@ -360,3 +360,15 @@ func devolvida() -> void:
 	if viva():
 		_muda("tonta")
 		jogo.hud.avisa("O Gigante ficou tonto! Ataque!", 2.0)
+
+
+func foco_final() -> Vector3:
+	return global_position + Vector3(0, 3.1, 0) * (0.4 + 0.6 * _corpo.scale.y)
+
+
+func tamanho_na_tela() -> float:
+	return 3.0
+
+
+func epitafio() -> String:
+	return "VOLTOU A SER GELO"

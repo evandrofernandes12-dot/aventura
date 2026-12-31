@@ -28,7 +28,7 @@ static func nasce(j: Jogo, p: Vector3, qual: String, atraso: float = 0.0, demora
 
 ## Tipo que combina com a época.
 static func da_epoca() -> String:
-	return ["fenda", "gelo", "fenda", "areia", "luz", "fenda", "fenda"][Mundo.regiao]
+	return ["fenda", "gelo", "fenda", "areia", "luz", "fenda", "fenda", "fenda"][Mundo.regiao]
 
 
 static func _aro(dentro: float) -> Mesh:

@@ -1,6 +1,6 @@
 class_name Abissal
 extends RefCounted
-## A Fossa Afogada: um vale comprido no fundo do mar, em seis partes. O chão é uma fórmula, como nas outras épocas.
+## A Fossa Sombria: um vale comprido no fundo do mar, em seis partes. O chão é uma fórmula, como nas outras épocas.
 ## recife morto → floresta de algas → cemitério de navios → cidade afundada → fossa → covil do Kraken
 
 const ARENA := Vector2(0, -376)

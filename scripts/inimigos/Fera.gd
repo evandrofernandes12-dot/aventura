@@ -56,7 +56,7 @@ func _sh(nome: String) -> ShaderMaterial:
 	if nome in ["fera", "ferro"]:
 		var c: Color = Mundo.clima()["baixo"]
 		var v: float = maxf(c.r, maxf(c.g, c.b))
-		var b: Color = Color(c.r / v, c.g / v, c.b / v).lerp(Color(0.75, 0.85, 1.0), 0.45) * [0.34, 0.2, 0.2, 0.3, 0.6, 0.5, 0.4][Mundo.regiao]
+		var b: Color = Color(c.r / v, c.g / v, c.b / v).lerp(Color(0.75, 0.85, 1.0), 0.45) * [0.34, 0.2, 0.2, 0.3, 0.6, 0.5, 0.4, 0.45][Mundo.regiao]
 		m.set_shader_parameter("borda", Vector3(b.r, b.g, b.b))
 	return m
 

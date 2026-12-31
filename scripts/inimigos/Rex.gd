@@ -498,3 +498,11 @@ func apanha(dano: int, _empurra: Vector3) -> void:
 		create_tween().tween_method(_feitico, 1.0, 0.0, 2.4)
 		Som.toca("escudo", 2.0, 0.6)
 		Efeito.faisca(jogo, global_position + Vector3(0, 3.6, 0) + frente() * 1.5, Boneco.VIOLETA.lightened(0.2), 50)
+
+
+func foco_final() -> Vector3:
+	return _cab.global_position
+
+
+func epitafio() -> String:
+	return "LIVRE DA RAINHA"

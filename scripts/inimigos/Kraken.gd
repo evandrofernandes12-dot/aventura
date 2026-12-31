@@ -298,3 +298,15 @@ func _anima(dt: float) -> void:
 	_cab.rotation = Vector3(lerpf(_cab.rotation.x, inc, a), lerpf(_cab.rotation.y, gira, a), 0.03 * sin(_tempo * 0.8))
 	_boca.rotation.x = lerpf(_boca.rotation.x, -boca_a * 0.6, 1.0 - exp(-9.0 * dt))
 	_olhos.scale = Vector3(1, lerpf(_olhos.scale.y, olho, a), 1)
+
+
+func foco_final() -> Vector3:
+	return Vector3(_corpo.global_position.x, global_position.y + 4.2, _corpo.global_position.z)
+
+
+func tamanho_na_tela() -> float:
+	return 3.6
+
+
+func epitafio() -> String:
+	return "AFUNDOU PARA SEMPRE"

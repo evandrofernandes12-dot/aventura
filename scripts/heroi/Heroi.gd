@@ -166,7 +166,7 @@ func _dura(a: String) -> float:
 		if quem == "mago" and is_instance_valid(_alvo) and _alvo.nome_chefe != "": # as correntes seguem sozinhas
 			return 0.85
 		return float({"valete": 1.0, "mago": 1.45, "trovao": 1.2, "flamejante": 1.5}[quem])
-	return float(Poder.DURA[quem]) - 0.1 if a == "especial" else float(DURACAO.get(a, 1.0))
+	return Poder.INTRO[quem] + float(Poder.DURA[quem]) - 0.1 if a == "especial" else float(DURACAO.get(a, 1.0))
 
 
 func _comeca(a: String) -> void:
@@ -283,7 +283,7 @@ func _physics_process(dt: float) -> void:
 	var lim: Rect2 = Mundo.limite()
 	global_position.x = clampf(global_position.x, lim.position.x, lim.end.x)
 	global_position.z = clampf(global_position.z, lim.position.y, lim.end.y)
-	global_position = jogo.jornada.prende(Chegada.prende(global_position)) if Mundo.regiao != 6 else Abissal.prende(jogo, global_position)
+	global_position = jogo.jornada.prende(Chegada.prende(global_position)) if Mundo.regiao < 6 else Abissal.prende(jogo, global_position) if Mundo.regiao == 6 else Porto.prende(jogo, global_position)
 	var chao: float = Mundo.altura(global_position.x, global_position.z)
 	if global_position.y < chao - 1.5 and Mundo.regiao not in [4, 5]: # nunca deixa cair para baixo do mundo
 		global_position.y = chao + 0.3
@@ -335,6 +335,14 @@ func _physics_process(dt: float) -> void:
 		_ve = 0.15
 		var s2: Sombra = jogo.mais_perto(global_position, 11.0) if livre else null
 		boneco.olhar = Tiro.peito(s2) if s2 != null and s2.alerta() else null
+	if acao == "especial": # primeiro ele se concentra (cena), depois solta
+		var ini: float = Poder.INTRO[quem]
+		if tempo < ini:
+			pose = "invoca"
+			dur = ini
+		else:
+			boneco.anima(dt, 0.0, is_on_floor(), velocity.y, pose, (tempo - ini) / (dur - ini))
+			return
 	boneco.anima(dt, vel if acao in ["", "voa", "magia"] else 0.0, is_on_floor(), velocity.y, pose, tempo / dur, defende)
 
 
@@ -395,12 +403,14 @@ func _comandos(d: Vector3) -> void:
 	if (acao in ["", "magia"] or (golpe and _bateu)) and recarga <= 0.0 and firme() and Controle.usou("poder"):
 		_mira(d, float(Classe.DADOS[quem]["alcance"]))
 		_comeca("poder")
+		Som.fala(quem, "poder")
 		recarga = float(Classe.DADOS[quem]["recarga"]) * (0.6 if sabe(3) else 1.0)
 		defende = false
 		return
 	if (acao in ["", "magia"] or (golpe and _bateu)) and recarga2 <= 0.0 and firme() and Controle.usou("golpe"):
 		_mira(d, 13.0)
 		_comeca("golpe")
+		Som.fala(quem, "golpe")
 		recarga2 = float(Classe.DADOS[quem]["recarga2"]) * (0.75 if sabe(3) else 1.0)
 		defende = false
 		Som.toca("impulso" if quem == "trovao" else "magia", -5.0, 0.6)
@@ -426,6 +436,7 @@ func _comandos(d: Vector3) -> void:
 func _atira(d: Vector3) -> void:
 	_mira(d, float(Classe.DADOS[quem]["alcance"]))
 	_comeca("magia")
+	Som.fala(quem, "ata", 0.3)
 	boneco.lado = -boneco.lado
 	defende = false
 
@@ -531,7 +542,6 @@ func _especial() -> void:
 	var s: Sombra = jogo.mais_perto(global_position, 13.0)
 	if s != null:
 		olha(Vector3(s.global_position.x - global_position.x, 0, s.global_position.z - global_position.z))
-	jogo.hud.avisa(Classe.DADOS[quem]["grito"], 1.8)
 	poder = Poder.solta(self, {"valete": "baralho", "mago": "runona", "trovao": "tempestade", "flamejante": "fenix"}[quem], s)
 
 
@@ -553,6 +563,7 @@ func _corta(d: Vector3, n: int) -> void:
 	_ultimo_corte = n
 	_mira(d, 4.6)
 	_comeca("corte%d" % n)
+	Som.fala(quem, "ata", 0.8 if n == 3 else 0.25)
 	defende = false
 	Som.toca("corte_forte" if n == 3 else "corte", -3.0)
 
@@ -618,6 +629,7 @@ func _acoes(dt: float) -> void:
 ## Golpe da Fenda: bate no chão e abre uma rachadura.
 func _impacto() -> void:
 	_comeca("impacto")
+	Som.fala(quem, "ata", 0.8)
 	velocity = Vector3.ZERO
 	Som.toca("fenda", 2.0)
 	jogo.camera.treme(0.45)
@@ -767,9 +779,11 @@ func recebe(dano: int, de: Vector3) -> String:
 	if vida <= 0:
 		desmonta()
 		_comeca("caiu")
+		Som.fala(quem, "caiu")
 		jogo.heroi_caiu()
 	elif montaria == null and acao not in ["rolar", "queda", "impacto"]:
 		_comeca("dano")
+		Som.fala(quem, "dano", 0.45)
 	return "acertou"
 
 

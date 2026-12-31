@@ -62,7 +62,7 @@ static func poeira(pai: Node, pos: Vector3, n: int, forca: float) -> void:
 		_guardado["po_abre"] = abre
 		_guardado["po_malha"] = QuadMesh.new()
 		(_guardado["po_malha"] as QuadMesh).material = m
-	(_guardado["po"] as StandardMaterial3D).albedo_color = [Color(0.55, 0.46, 0.36), Color(0.74, 0.8, 0.9), Color(0.5, 0.43, 0.34), Color(0.72, 0.58, 0.4), Color(0.55, 0.55, 0.62), Color(0.48, 0.41, 0.58), Color(0.2, 0.3, 0.3)][Mundo.regiao]
+	(_guardado["po"] as StandardMaterial3D).albedo_color = [Color(0.55, 0.46, 0.36), Color(0.74, 0.8, 0.9), Color(0.5, 0.43, 0.34), Color(0.72, 0.58, 0.4), Color(0.55, 0.55, 0.62), Color(0.48, 0.41, 0.58), Color(0.2, 0.3, 0.3), Color(0.24, 0.28, 0.3)][Mundo.regiao]
 	var p := _particulas(pai, pos + Vector3(0, 0.15, 0), n, 0.13, _guardado["po"], 0.85)
 	p.mesh = _guardado["po_malha"]
 	p.color_ramp = _guardado["po_some"]

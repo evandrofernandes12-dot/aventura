@@ -171,19 +171,19 @@ func _herois(j: Jogo, s: Sombra) -> void:
 		await _toca("especial", 20)
 		ok(c + " solta o especial", h.acao == "especial" and Heroi.carga == 0.0, [h.acao, Heroi.carga])
 		ok(c + " fica protegido no especial", h.recebe(4, h.global_position + h.frente()) == "" and h.vida == h.vida_max())
-		h._protegido = 4.5 # quem escapa do especial revida; aqui só interessa o golpe
-		await quadros(230)
+		h._protegido = 8.0 # quem escapa do especial revida; aqui só interessa o golpe
+		await quadros(360)
 		ok(c + " especial pega todos em volta", v - s.vida == 6 and x - outra.vida == 6, [v - s.vida, x - outra.vida])
 		ok(c + " especial termina limpo", h.acao == "" and h.poder == null and not j.camera.solta and h.boneco.position.y == 0.0 and is_equal_approx(j.mundo._sol.light_energy, j.mundo._claro[0]), [h.acao, j.camera.solta, h.boneco.position.y])
 		# contra chefe: não prende, e o dano passa pela couraça
 		s.nome_chefe = "TESTE"
 		Heroi.carga = 1.0
-		h._protegido = 5.0
+		h._protegido = 9.0
 		s.set_physics_process(false)
 		var onde: Vector3 = s.global_position
-		await _toca("especial", 60)
+		await _toca("especial", 170)
 		ok(c + " especial não prende chefe", not (is_instance_valid(h.poder) and h.poder._presos.has(s)) and s.global_position.distance_to(onde) < 0.05)
-		await quadros(200)
+		await quadros(230)
 		s.nome_chefe = ""
 		h.global_position.y += 0.1
 		h._protegido = 0.0

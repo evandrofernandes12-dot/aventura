@@ -1,6 +1,6 @@
 class_name Abismo
 extends Node3D
-## A Fossa Afogada em ação: seis partes seguidas, cada uma com seus bichos, sua tarefa e um portão no fim.
+## A Fossa Sombria em ação: seis partes seguidas, cada uma com seus bichos, sua tarefa e um portão no fim.
 ## Também cuida do ar, dos respiros e da escuridão, que aumenta conforme desce.
 
 enum { RECIFE, ALGAS, NAVIOS, CIDADE, FOSSA, KRAKEN, FEITO } # fica gravado: só acrescentar no fim
